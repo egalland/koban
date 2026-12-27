@@ -42,8 +42,17 @@ export function Presenter({
   useEffect(() => {
     if (mode !== "flat" || !anchor.current) return;
     const el = anchor.current;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const start = performance.now();
+    let last = -1;
     const render = () => {
-      const pose = state.current.pose();
+      if (document.hidden) return;
+      const direction = state.current;
+      const rest = !direction.talking && !reduced.matches;
+      const blink = rest && (performance.now() - start) % 3370 > 3255;
+      const pose = blink ? 9 : direction.pose();
+      if (last === pose) return;
+      last = pose;
       el.style.backgroundPosition = (pose % 5) * 25 + "% " + (pose < 5 ? 0 : 100) + "%";
     };
     render();

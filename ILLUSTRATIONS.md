@@ -41,6 +41,6 @@ Use case: product-shot game asset. A single gorgeous ochre gold Japanese koban, 
 
 ## Modèles en volume
 
-Les modèles sont construits dans [le module de scène](app/scene). Le relief de chaque pièce est éclairé sur un disque elliptique. Chaque trappe reçoit deux battants avec un axe indépendant. L’estampe est répartie sur les pans successifs du paravent. Genzō est assemblé à partir de surfaces et de mèches courbes, avec des articulations pour les yeux, les sourcils, le visage, la barbe et l’éventail.
+Les modèles sont construits dans [le module de scène](app/scene). Le relief de chaque pièce est éclairé sur un disque elliptique. Chaque trappe reçoit deux battants avec un axe indépendant. L’estampe est répartie sur les pans successifs du paravent. Le visage de Genzō reprend le dessin de trois quarts. Le nez, les pommettes et les arcades sont sculptés dans une même surface. Des traits d’encre et des lavis suivent le volume du visage et le sens des mèches. Les paupières glissent sur le regard, les sourcils réagissent au verdict et les mouvements de la mâchoire entraînent la barbe.
 
-[Les poses de repli](public/genzo-poses.webp) ont été rendues à partir de ce modèle pour les appareils qui ne disposent pas de WebGL 2.
+[Les poses de repli](public/genzo-poses.webp) ont été rendues à partir de ce modèle pour les appareils qui ne disposent pas de WebGL 2. La planche contient dix cases de 420 × 340 pixels sur deux rangées. Les neuf premières suivent les mouvements de bouche de la partition vocale. La dernière sert au clignement des yeux au repos, sauf si la réduction des animations est activée.

@@ -74,6 +74,12 @@ Le dernier test utilise le serveur local en marche. Adapte le port si nécessair
 - `lib/narrator.ts` joue les répliques par Web Audio. Les pauses et le débit dépendent du moment du jeu. La synthèse vocale du navigateur reste disponible pour les textes ajoutés et les voix de l’appareil.
 - Le serveur garde temporairement les pseudos, les mises, les dernières positions des curseurs et l’état du salon. Quitter avec le dernier joueur supprime le salon. Les salons sans activité sortent de la liste en moins d’une minute, expirent après une heure et sont purgés lors des créations suivantes.
 
+## Du dessin au personnage animé
+
+Le [portrait de l’accueil](public/genzo.webp) a servi de modèle pour le visage de trois quarts, le sourcil relevé, la moustache et le chignon noué de rouge. Active la voix depuis l’accueil pour passer du dessin au personnage animé. En partie, Genzō reste sur scène même en mode silencieux.
+
+Dans `app/scene/`, `complexion.ts` sculpte les traits et place les ombres et les rides sur la peau. `brush.ts` trace les hachures. `crown.ts`, `fibres.ts` et `mane.ts` construisent les mèches et les tresses. `expression.ts` anime les paupières, les iris et la bouche. `genzo.ts` coordonne les mouvements avec les répliques et les réactions de Genzō au résultat de la manche.
+
 ## Voix de Genzō
 
 Les textes sont écrits à l’avance. Les 1 051 extraits comprennent les questions, les propositions, les explications, les annonces et les montants de la cagnotte. Le jeu récupère les pistes utiles à la manche. Il ne demande ni microphone ni clé de service vocal.

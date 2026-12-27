@@ -178,7 +178,7 @@ export function batch(root: T.Object3D) {
       o.updateMatrix();
       const g = o.geometry.index ? o.geometry.clone() : o.geometry.toNonIndexed();
       if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
-      if (!("map" in mat && mat.map)) g.deleteAttribute("uv");
+      if (!(mat instanceof T.ShaderMaterial) && !("map" in mat && mat.map)) g.deleteAttribute("uv");
       g.applyMatrix4(o.matrix);
       root.remove(o);
       o.geometry.dispose();

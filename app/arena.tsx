@@ -215,10 +215,11 @@ export default function Arena({
       {room.offline && <div className="connection">Reconnexion au salon…</div>}
       {g.phase === "lobby" ? (
         <div className="waitroom wrap">
+          {/* Keep the same WebGL stage when the host starts the timed vote. */}
+          <div key="presenter" className="lobbyHost">
+            <Presenter voice={voice} phase={g.phase} center />
+          </div>
           <div className="waitBanner">
-            <div className="lobbyHost">
-              <Presenter voice={voice} phase={g.phase} center />
-            </div>
             <h1>{v.title}</h1>
           </div>
           <section className="lobbyCard">
@@ -269,7 +270,7 @@ export default function Arena({
               )}
             </div>
           </div>
-          <div className="speaker" data-zone="question">
+          <div key="presenter" className="speaker" data-zone="question">
             <Presenter voice={voice} phase={g.phase} mood={done ? (g.won ? 1 : -1) : 0} />
             <div className="actorGap" aria-hidden="true" />
             <section className="bubble">

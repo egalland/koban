@@ -215,6 +215,11 @@ export function theatre(
   window.addEventListener("blur", leave);
   canvas.addEventListener("webglcontextlost", fail);
   const offset = performance.now();
+  // Never queue a second portrait behind a frame that the GPU has not
+  // completed. Keep input, shared hands and the quiz clock responsive.
+  const gl = r.getContext() as WebGL2RenderingContext;
+  let previousFrame: WebGLSync | null = null;
+  let cooldown = 0;
   let id = 0,
     lastPose = -1,
     lastPhase = "",
@@ -229,6 +234,13 @@ export function theatre(
       talking = data.talking;
     if (quiet && !needs && pose === lastPose && talking === lastTalk && lastPhase === data.phase) return;
     if (!needs && now - prev < (talking ? 25 : 38)) return;
+    if (!needs && data.phase === lastPhase && now < cooldown) return;
+    if (previousFrame) {
+      if (gl.clientWaitSync(previousFrame, 0, 0) === gl.TIMEOUT_EXPIRED) return;
+      gl.deleteSync(previousFrame);
+      previousFrame = null;
+    }
+    const before = performance.now();
     const delta = clamp((now - prev) / 145);
     prev = now;
     needs = false;
@@ -259,13 +271,25 @@ export function theatre(
       m.scale.setScalar(i % 3 ? 0.62 : 0.87);
     });
     r.render(scene, camera);
-    canvas.dataset.ready = "true";
+    previousFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    const cost = performance.now() - before;
+    cooldown = cost > 45 ? performance.now() + Math.min(talking ? 56 : 135, cost) : 0;
+    if (!canvas.dataset.ready) canvas.dataset.ready = "true";
   };
   resize();
-  id = requestAnimationFrame(animate);
+  // Keep the illustrated pose visible while the browser compiles the shaders.
+  void r
+    .compileAsync(scene, camera)
+    .then(() => {
+      if (alive) id = requestAnimationFrame(animate);
+    })
+    .catch(() => {
+      if (alive) fail();
+    });
   return () => {
     alive = false;
     cancelAnimationFrame(id);
+    if (previousFrame) gl.deleteSync(previousFrame);
     window.removeEventListener("pointermove", move);
     window.removeEventListener("blur", leave);
     canvas.removeEventListener("webglcontextlost", fail);

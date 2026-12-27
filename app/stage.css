@@ -96,7 +96,7 @@
 }
 .theatre:not(:has(canvas[data-ready])) .actorSpace,
 .theatre.flat .actorSpace {
-  background-image: url(/genzo-poses.webp);
+  background-image: url(/genzo-poses.webp?v=3);
   background-repeat: no-repeat;
   aspect-ratio: 420/340;
   height: 100%;
