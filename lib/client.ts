@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Command, Listing, Point, Reply, Session, View } from "./types";
 import { Narrator, reading, welcome, hurry, mise, frenchVoices } from "./narrator";
+import { encores, type Line } from "./lines";
 
 const sessionKey = "koban.salons.1";
 export const read = (key: string, def = "") => {
@@ -274,6 +275,7 @@ export function useRoom(notify: (s: string) => void) {
 export function useVoice(v: View | null, seconds: number, notify: (s: string) => void) {
   const [n] = useState(() => new Narrator());
   const [enabled, on] = useState(false),
+    [animated, animate] = useState(true),
     [talking, speaking] = useState(false),
     [speed, rate] = useState(1);
   const [available, setAvailable] = useState<string[]>([]),
@@ -285,11 +287,13 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       notify("Voix française indisponible ici. Essaie une voix dans les réglages du jeu.");
     });
     n.configure(Math.min(1.3, Math.max(0.8, Number(read("speed", "1")) || 1)), read("speaker"));
+    n.setReactions(read("reactions", "1") !== "0");
     const refresh = () => setAvailable(frenchVoices().map((v) => v.name));
     const init = window.setTimeout(() => {
       refresh();
       rate(n.speed);
       pick(n.voice);
+      animate(n.reactions);
       on(read("voice") === "1");
     }, 0);
     window.speechSynthesis?.addEventListener?.("voiceschanged", refresh);
@@ -308,12 +312,20 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       document.removeEventListener("keydown", n.unlock, true);
     };
   }, [n, enabled]);
-  function replay() {
+  const previewIndex = useRef(0);
+  function perform(lines: Line[]) {
     if (!enabled) {
       on(true);
       save("voice", "1");
     }
-    n.speak(v ? reading(v.game, v.solo) : welcome);
+    n.speak(lines);
+  }
+  function replay() {
+    perform(v ? reading(v.game, v.solo) : welcome);
+  }
+  function encore() {
+    if (v || !animated || chosen) return;
+    perform(encores[previewIndex.current++ % encores.length]);
   }
   function toggle() {
     if (enabled) {
@@ -347,8 +359,16 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     enabled,
     talking,
     pose: n.pose,
+    direction: n.direction,
+    animated,
+    setAnimated: (active: boolean) => {
+      n.setReactions(active);
+      animate(active);
+      save("reactions", active ? "1" : "0");
+    },
     toggle,
     replay,
+    encore,
     speed,
     available,
     chosen,

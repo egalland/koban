@@ -15,6 +15,7 @@ from piper_tts import PiperVoice, SynthesisConfig
 from num2words import num2words
 from hashlib import sha256
 import lameenc
+from interpretation import direct
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = Path(sys.argv[1])
@@ -152,12 +153,19 @@ def render(row):
     lips.write_text(visemes)
     return raw,visemes
 
+master = json.loads((ROOT / "scripts/voix/maitre.json").read_text(encoding="utf-8-sig"))
+performance = (DEST / "maitre.mp3").read_bytes()
 packs={}
 manifest={}
 for i,row in enumerate(lines):
     block=packs.setdefault(row['part'],bytearray())
-    raw,visemes=render(row)
-    manifest[row['key']]=[row['part'],len(block),len(raw),visemes]
+    if row["style"]=="actor":
+        start,size,visemes,envelope=master[row["key"]]
+        raw=performance[start:start+size]
+        assert len(raw)==size and start==len(block)
+    else:
+        raw,visemes,envelope=direct(row,*render(row))
+    manifest[row['key']]=[row['part'],len(block),len(raw),visemes,envelope]
     block.extend(raw)
     if i%50==0:print(i,row['part'],row['text'],flush=True)
 for path,data in packs.items():

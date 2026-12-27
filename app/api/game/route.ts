@@ -1,9 +1,11 @@
+import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { scoreSQL, settleScores, type ScoreMember } from "@/lib/scoring-server";
 import { pointOf, renew, readyHand } from "@/lib/coins";
 import { env } from "cloudflare:workers";
 import { advance, empty, play, reveal, type Hidden } from "@/lib/game";
 import { CAP, type Command, type Person, type Pointer, type Reply, type View, type Point } from "@/lib/types";
 export const dynamic = "force-dynamic";
-type Member = Person & { key: string; joined: number; ops: string[] };
+type Member = Person & ScoreMember & { key: string; joined: number; ops: string[] };
 type State = { title: string; locked: boolean; solo: boolean; people: Member[]; game: Hidden };
 type Row = { id: string; code: string; state: string; version: number; updated: number };
 type Ping = { player: string; point: string | null; seen: number };
@@ -41,6 +43,7 @@ function member(input: Command, people: Member[], now: number): Member {
 }
 function view(r: Row, s: State, me: string, now: number, points: Ping[] = []): View {
   const people = s.people.map(({ id, name, color }) => ({ id, name, color }));
+  const identity = s.people.find((p) => p.id === me);
   const cursors: Pointer[] = points.flatMap(({ player, seen, point }) =>
     point && player !== me && seen > now - 12800 && people.some((p) => p.id === player)
       ? [{ ...JSON.parse(point), player, at: seen }]
@@ -51,6 +54,15 @@ function view(r: Row, s: State, me: string, now: number, points: Ping[] = []): V
     code: s.solo ? "" : r.code,
     me,
     people,
+    credit:
+      s.game.phase !== "end"
+        ? undefined
+        : identity?.watched === s.game.round
+          ? "spectator"
+          : identity?.owner
+            ? "account"
+            : "guest",
+    receipts: identity?.receipts,
     title: s.title,
     locked: s.locked,
     solo: s.solo,
@@ -82,10 +94,12 @@ export async function GET() {
 async function handle(input: Command) {
   const db = env.DB!;
   const { action, room, key } = input;
+  const owner = (await getChatGPTUser())?.userId;
   const now = Date.now();
   if (action === "create" || action === "solo") {
     const p = member(input, [], now),
       solo = action === "solo";
+    p.owner = owner;
     const s: State = {
       title: clean(input.title, 36) || "Dojo de " + p.name,
       locked: solo || input.locked === true,
@@ -131,7 +145,7 @@ async function handle(input: Command) {
     if (join && (s.solo || (s.locked && code !== r.code) || (room && room !== r.id)))
       return json({ error: "Code incorrect ou salon verrouillé." }, 403);
     let p = join ? undefined : s.people.find((u) => u.key === key);
-    if (!join && !p) return gone();
+    if (!join && (!p || (p.owner && p.owner !== owner))) return gone();
     let points: Ping[] = [];
     if (!s.solo) {
       const read = db.prepare("SELECT player,point,seen FROM presence WHERE room=?").bind(r.id);
@@ -151,7 +165,9 @@ async function handle(input: Command) {
     if (join && !s.people.length) return json({ error: "Ce salon vient de fermer." }, 404);
     let dirty = before !== s.people.length || now - r.updated > 12000;
     let error: string | undefined;
+    const wasPlaying = s.game.phase !== "end";
     if (advance(s.game, s.people, now)) dirty = true;
+    const final = wasPlaying && s.game.phase === "end" ? settleScores(s.game, s.people) : null;
     if (p && action === "sync") {
       if (input.resume === true && s.game.hands.some((h) => h.player === p!.id)) {
         s.game.hands = s.game.hands.filter((h) => h.player !== p!.id);
@@ -161,6 +177,9 @@ async function handle(input: Command) {
     if (join) {
       if (s.people.length >= CAP) return json({ error: "Le salon est complet." }, 409);
       p = member(input, s.people, now);
+      p.owner = owner;
+      // Arriver après la clôture des mises ne rapporte rien pour ce verdict.
+      if (s.game.phase === "end" || s.game.phase === "suspense") p.watched = s.game.round;
       s.people.push(p);
       dirty = true;
     } else if (p && action === "leave") {
@@ -187,7 +206,12 @@ async function handle(input: Command) {
             .prepare("UPDATE rooms SET state=?,version=version+1,updated=? WHERE id=? AND version=?")
             .bind(JSON.stringify(s), now, r.id, r.version)
         : db.prepare("DELETE FROM rooms WHERE id=? AND version=?").bind(r.id, r.version);
-      const updated = await query.run();
+      const awards = final
+        ? final.owners.map((id) =>
+            db.prepare(scoreSQL).bind(id, Number(final.gain > 0), final.gain, final.gain, r.id, r.version),
+          )
+        : [];
+      const updated = awards.length ? (await db.batch([...awards, query]))[awards.length] : await query.run();
       if (updated.meta.changes !== 1) continue;
       r.version++;
       if (action === "leave") {

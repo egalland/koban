@@ -1,9 +1,10 @@
 import type { Board, Person, Command, Phase } from "./types.ts";
 import { amount, letters, sum, ended } from "./types.ts";
 import { bank, GRIP_MS, validZone, readyHand, pickCoins, pointOf, validSize, settle } from "./coins.ts";
+import { replique, type Occasion } from "./repliques.ts";
 import { questions } from "./questions.ts";
 
-export type Hidden = Board & { deck: number[]; used: number[]; fixed: boolean };
+export type Hidden = Board & { deck: number[]; used: number[]; said: string[]; fixed: boolean };
 const pick = <T>(set: T[]) => set[Math.floor(Math.random() * set.length)];
 function shuffled<T>(a: T[]) {
   const copy = a.slice();
@@ -41,6 +42,7 @@ export function empty(): Hidden {
     quip: "",
     deck: [],
     used: [],
+    said: [],
     fixed: false,
   };
 }
@@ -50,7 +52,7 @@ function stage(g: Hidden, phase: Phase, t: number, seconds = 0) {
   g.since = t;
   g.until = seconds ? t + seconds * 1000 : 0;
 }
-function themes(g: Hidden, n: number, t: number) {
+function themes(g: Hidden, n: number, t: number, equipe: boolean) {
   const level = n <= 2 ? 1 : n <= 4 ? 2 : n < 8 ? 3 : 4;
   const recent = g.history.slice(-2).map((h) => h.theme);
   const pool = questions
@@ -62,20 +64,29 @@ function themes(g: Hidden, n: number, t: number) {
     const fresh = same.filter((q) => !g.used.includes(q.id));
     return pick(fresh.length ? fresh : same).id;
   });
-  const carry = { seal: g.seal, bonus: g.bonus, history: g.history, total: g.won || g.total, used: g.used };
+  const carry = {
+    seal: g.seal,
+    bonus: g.bonus,
+    history: g.history,
+    total: g.won || g.total,
+    used: g.used,
+    said: g.said,
+  };
   Object.assign(g, empty(), carry, { n, themes: names, deck });
   g.pieces = bank(g.total);
-  g.quip =
-    n === 1
-      ? "Deux thèmes, un seul chemin. Lequel choisis-tu ?"
-      : n === 8
-        ? "La finale. Une seule trappe gardera tout ton or."
-        : pick([
-            "Un bon choix vaut mieux qu’un long discours. Sauf les miens.",
-            "Deux chemins. Mon genou me conseille le plus court.",
-            "Suis ton instinct. Sauf s’il te conseille de fuir.",
-            "Choisis ton terrain. Je m’occupe des pièges.",
-          ]);
+  const occasion: Occasion =
+    n === 8
+      ? g.seal && Math.random() < 0.67
+        ? "finaleSceau"
+        : "finale"
+      : n === 7
+        ? "approche"
+        : equipe
+          ? "equipe"
+          : n === 1
+            ? "ouverture"
+            : "choix";
+  g.quip = replique(g, occasion, equipe);
   stage(g, "theme", t, 15);
 }
 function choose(g: Hidden, people: Person[], t: number) {
@@ -96,35 +107,24 @@ function choose(g: Hidden, people: Person[], t: number) {
 function bet(g: Hidden, t: number) {
   stage(g, "bet", t, g.n <= 4 ? 45 : g.n < 8 ? 30 : 0);
 }
-function result(g: Hidden, t: number) {
+function result(g: Hidden, t: number, equipe: boolean) {
   const saved = g.piles[g.correct];
   if (g.n <= 4 && g.on !== g.correct) g.seal = false;
   g.won = saved * (g.seal && g.n === 8 ? 2 : 1);
   g.skip = saved === g.total && g.n < 7;
   g.history.push({ n: g.n, theme: g.theme, saved: g.won, skip: g.skip });
-  g.quip = !saved
-    ? pick([
-        "Mes trappes ont mieux mangé que moi ce soir.",
-        "Tout a disparu. Même mon sourire.",
-        "On dit que l’or ne fait pas le bonheur. Vérifions.",
-      ])
-    : g.n === 8
-      ? g.seal
-        ? "Tu as sauvé le sceau ! Le shōgun double ta fortune."
-        : "L’or est à toi ! Je garde les trappes."
-      : g.skip
-        ? pick([
-            "Coup parfait ! Tu sautes la prochaine question.",
-            "Tout juste ! Même pas une pièce pour ma retraite.",
-            "Sans faute ! Je range la prochaine question.",
-          ])
-        : saved === g.total
-          ? "Impeccable. Place à la finale !"
-          : pick([
-              "Un peu moins d’or, un peu plus de sagesse.",
-              "L’or qui reste fera moins mal au dos.",
-              "Bien vu. Il reste de quoi payer le thé.",
-            ]);
+  function reaction(): Occasion {
+    if (!saved) return !sum(g.piles) ? "tropTard" : g.n === 8 ? "perduFinale" : "perdu";
+    if (g.n === 8) {
+      if (g.won === 100) return "exploit";
+      return g.seal ? "victoireDouble" : "victoire";
+    }
+    if (g.skip) return equipe && Math.random() < 0.6 ? "parfaitEquipe" : "parfait";
+    if (saved === g.total) return "avantFinale";
+    if (saved === 1) return "derniere";
+    return saved <= g.total * 0.35 ? "grossePerte" : "sauf";
+  }
+  g.quip = replique(g, reaction(), equipe);
   stage(g, saved === 0 || g.n === 8 ? "end" : "answer", t);
 }
 
@@ -135,16 +135,17 @@ export function advance(g: Hidden, people: Person[], now: number) {
     if (g.phase === "theme") choose(g, people, t);
     else if (g.phase === "think") bet(g, t);
     else if (g.phase === "bet") stage(g, "suspense", t, 2.8);
-    else if (g.phase === "suspense") result(g, t);
+    else if (g.phase === "suspense") result(g, t, people.length > 1);
     else break;
     changed = true;
   }
   return changed;
 }
 export function reveal(g: Hidden): Board {
-  const shown: Board & { deck?: number[]; used?: number[] } = { ...g };
+  const shown: Board & { deck?: number[]; used?: number[]; said?: string[] } = { ...g };
   delete shown.deck;
   delete shown.used;
+  delete shown.said;
   if (!ended(g.phase)) {
     shown.correct = -1;
     shown.fact = "";
@@ -163,13 +164,13 @@ export function play(g: Hidden, people: Person[], p: Person, c: Command, t: numb
   if (["start", "next", "ready", "validate", "reset"].includes(action) && !host)
     return "Seul l’hôte peut le faire.";
   if ((action === "start" && g.phase === "lobby") || (action === "reset" && g.phase === "end")) {
-    const used = g.used;
-    Object.assign(g, empty(), { used });
-    themes(g, 1, t);
+    const { used, said } = g;
+    Object.assign(g, empty(), { used, said });
+    themes(g, 1, t, people.length > 1);
     return;
   }
   if (action === "next" && g.phase === "answer") {
-    themes(g, g.n + (g.skip ? 2 : 1), t);
+    themes(g, g.n + (g.skip ? 2 : 1), t, people.length > 1);
     return;
   }
   if (action === "vote" && g.phase === "theme" && (to === 0 || to === 1)) {

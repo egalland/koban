@@ -2,6 +2,7 @@ import "./globals.css";
 import "./play.css";
 import "./mobile.css";
 import "./stage.css";
+import "./palmares.css";
 export const metadata = {
   title: "Kōban — Le quiz du shōgun",
   description:

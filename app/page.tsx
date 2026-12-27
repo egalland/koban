@@ -1,4 +1,5 @@
 "use client";
+import { Palmares, useScores, ScoreNotice } from "./palmares";
 import { Presenter } from "./presenter";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -20,13 +21,16 @@ import {
   ChevronDown,
   AudioLines,
   Swords,
+  Trophy,
+  Drama,
+  Smile,
 } from "lucide-react";
 import { read, save, useRoom, useVoice } from "@/lib/client";
 import { CAP, type Listing } from "@/lib/types";
 import { Kabuto, Torii, Mon, Coin } from "./marks";
 import Arena from "./arena";
 
-type Pop = "create" | "profile" | "rules" | "settings" | "leave" | "join" | "invite" | null;
+type Pop = "scores" | "create" | "profile" | "rules" | "settings" | "leave" | "join" | "invite" | null;
 const names = ["Rōnin", "Kitsune", "Tanuki", "Sakura", "Akira", "Kaede", "Kumo", "Tora", "Ren", "Yuki"];
 const labels = {
   lobby: "En attente",
@@ -106,6 +110,12 @@ function Rules() {
         jusqu’à ce qu’elle soit posée. L’hôte peut lancer les mises et les valider en avance. Un salon
         verrouillé reste visible. Son code est obligatoire pour y entrer.
       </p>
+      <p>
+        <b>Le palmarès</b> • Une finale gagnée vaut une victoire et rapporte tout le trésor final à chaque
+        participant, même en équipe. Le sceau est déjà inclus. Rejoindre après la clôture des mises ne
+        rapporte rien pour ce verdict. Connecte-toi avant de jouer pour conserver les résultats sur ton
+        compte.
+      </p>
     </div>
   );
 }
@@ -128,6 +138,7 @@ export default function Home() {
   }, []);
   const room = useRoom(notify);
   const { view: v, open, act, rooms, loading, offline } = room;
+  const stats = useScores(v, pop === "scores");
   const voice = useVoice(v, room.seconds, notify);
   const host = v && v.me === v.people[0].id;
   useEffect(() => {
@@ -138,6 +149,11 @@ export default function Home() {
       edit(start);
     }, 0);
     const route = () => {
+      if (location.hash === "#palmares") {
+        show("scores");
+        history.replaceState(null, "", location.pathname);
+        return;
+      }
       const match = location.hash.match(/^#salon=([a-z0-9]{6})$/i);
       if (match) {
         changeCode(match[1].toUpperCase());
@@ -286,6 +302,17 @@ export default function Home() {
             </button>
           )}
           <nav>
+            {!v && (
+              <button
+                className="scoresNav"
+                onClick={() => prompt("scores")}
+                aria-label="Palmarès"
+                title="Palmarès"
+              >
+                <Trophy aria-hidden="true" />
+                <span>Palmarès</span>
+              </button>
+            )}
             <button onClick={() => prompt("rules")} aria-label="Règles du jeu">
               <ScrollText />
               <span>Règles du jeu</span>
@@ -451,10 +478,16 @@ export default function Home() {
           room={room}
           voice={voice}
           share={sharing}
+          scoreNotice={<ScoreNotice stats={stats} open={() => prompt("scores")} credit={v.credit} />}
           notify={notify}
           showInvite={() => prompt("invite")}
           quit={() => room.leave()}
         />
+      )}
+      {pop === "scores" && (
+        <Modal title="Palmarès du dojo" close={hide}>
+          <Palmares stats={stats} nick={nick} home={!v} />
+        </Modal>
       )}
       {pop === "rules" && (
         <Modal title="Règles du jeu" close={hide}>
@@ -469,7 +502,7 @@ export default function Home() {
           <div className="previewHost">
             <Presenter voice={voice} phase="welcome" center />
           </div>
-          <button className="access" onClick={voice.toggle}>
+          <button className="access" aria-pressed={voice.enabled} onClick={voice.toggle}>
             {voice.enabled ? <Volume2 /> : <VolumeX />}
             <span>Lecture du présentateur</span>
             <span className={"switch " + (voice.enabled ? "on" : "")} />
@@ -478,7 +511,7 @@ export default function Home() {
             Voix française
             <div className="select">
               <select value={voice.chosen} onChange={(e) => voice.choose(e.target.value)}>
-                <option value="">Genzō · voix grave du dojo</option>
+                <option value="">Genzō · vieux maître du dojo</option>
                 {voice.available.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
@@ -497,14 +530,43 @@ export default function Home() {
               onChange={(e) => voice.setSpeed(Number(e.target.value))}
             />
           </label>
-          <p className="hint">
-            La voix de Genzō est intégrée au jeu. Les autres voix viennent de ton appareil. Tes réglages sont
-            personnels.
-          </p>
-          <button className="ink" onClick={voice.replay}>
-            <Volume2 />
-            {v ? "Relire la réplique" : "Écouter un extrait"}
-          </button>
+          {voice.chosen ? (
+            <p className="hint">
+              Les voix de ton appareil lisent le texte. Choisis Genzō pour retrouver ses rires et ses
+              interjections.
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="access actingToggle"
+              aria-label="Rires et réactions"
+              aria-pressed={voice.animated}
+              onClick={() => voice.setAnimated(!voice.animated)}
+            >
+              <Drama aria-hidden="true" />
+              <span>
+                Rires et réactions<small>Toux, rires et expressions japonaises de Genzō</small>
+              </span>
+              <span className={"switch " + (voice.animated ? "on" : "")} aria-hidden="true" />
+            </button>
+          )}
+          <div className="samples">
+            <button type="button" className="ink" onClick={voice.replay}>
+              <Volume2 aria-hidden="true" />
+              {v ? "Relire la réplique" : "Écouter un extrait"}
+            </button>
+            {!v && !voice.chosen && voice.animated && (
+              <button
+                type="button"
+                className="ink red"
+                onClick={voice.encore}
+                title="Jouer une autre mimique de Genzō"
+              >
+                <Smile aria-hidden="true" />
+                Une mimique
+              </button>
+            )}
+          </div>
         </Modal>
       )}
       {pop === "profile" && (

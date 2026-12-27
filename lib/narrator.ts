@@ -1,4 +1,4 @@
-import { lineKey, type Line } from "./lines";
+import { lineKey, type Line, type Performance } from "./lines";
 export { welcome, mise, hurry, reading, type Line } from "./lines";
 
 export function frenchVoices() {
@@ -17,12 +17,12 @@ export function frenchVoices() {
     .sort((a, b) => score(b) - score(a));
 }
 
-type Entry = [string, number, number, string];
+type Entry = [string, number, number, string, string];
 type Score = Record<string, Entry>;
 const parts = new Map<string, Promise<ArrayBuffer>>();
 let index: Promise<Score> | undefined;
 async function asset(name: string) {
-  const r = await fetch("/voix/" + name, { signal: AbortSignal.timeout(6000) });
+  const r = await fetch("/voix/" + name + "?v=4", { signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw Error("Piste indisponible");
   return r;
 }
@@ -60,17 +60,34 @@ export class Narrator {
   sequence = 0;
   timer = 0;
   active = false;
+  reactions = true;
   speed = 1;
   voice = "";
   speaking: (value: boolean) => void = () => {};
   error: () => void = () => {};
   private ctx?: AudioContext;
   private source?: AudioBufferSourceNode;
-  private mouth?: { start: number; rate: number; frames: string };
+  private mouth?: { start: number; rate: number; frames: string; power: string; line: Line };
   private utterance?: SpeechSynthesisUtterance;
   private started = 0;
   private suspended?: () => void;
 
+  setReactions(enabled: boolean) {
+    this.reactions = enabled;
+    if (!enabled && this.mouth?.line.extra) this.source?.stop();
+  }
+  direction = (): Performance | undefined => {
+    const m = this.mouth;
+    if (!m || !this.ctx) return;
+    const frame = Math.max(0, (this.ctx.currentTime - m.start) * m.rate * 30);
+    const k = Math.floor(frame);
+    const power = (i: number) => Number.parseInt(m.power[i] || "0", 16) / 15;
+    return {
+      act: m.line.act,
+      progress: Math.min(1, frame / m.frames.length),
+      energy: power(k) + (power(k + 1) - power(k)) * (frame - k),
+    };
+  };
   // Lire l'horloge de la carte son, même si le rendu 3D a sauté une image.
   pose = () => {
     if (this.mouth && this.ctx) {
@@ -135,9 +152,10 @@ export class Narrator {
         this.error();
       }
     };
-    const run = (i: number) => {
+    const run = (i: number): void => {
       if (!ok()) return;
       const l = lines[i];
+      if (l?.extra && (!this.reactions || this.voice || !this.ctx)) return run(i + 1);
       if (!l) {
         this.active = false;
         this.speaking(false);
@@ -154,6 +172,10 @@ export class Narrator {
       };
       const fallback = () => {
         if (!ok()) return;
+        if (l.extra) {
+          next();
+          return;
+        }
         if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return fail();
         const list = frenchVoices();
         const voice = list.find((v) => v.name === this.voice) || list[0];
@@ -192,7 +214,7 @@ export class Narrator {
         if (!ok()) return;
         const item = sheet[lineKey(l.text)];
         if (!item) return fallback();
-        const [name, start, len, frames] = item;
+        const [name, start, len, frames, power] = item;
         const track = pack(name);
         if (i === 0)
           for (const phrase of lines.slice(1)) {
@@ -208,14 +230,20 @@ export class Narrator {
           this.suspended = undefined;
           const source = (this.source = ctx.createBufferSource());
           source.buffer = buffer;
-          const rate = l.speed * this.speed * (1 + (l.pitch - 0.93) * 0.18);
+          if (l.extra && !this.reactions) {
+            next();
+            return;
+          }
+          const chosen = l.speed * this.speed * (1 + (l.pitch - 0.93) * 0.18);
+          // La révélation arrive après 2,8 s, même au débit le plus lent.
+          const rate = l.act === "secret" ? Math.max(chosen, buffer.duration / 2.54) : chosen;
           source.playbackRate.value = rate;
           source.connect(ctx.destination);
           source.onended = () => {
             source.disconnect();
             next();
           };
-          this.mouth = { start: ctx.currentTime, rate, frames };
+          this.mouth = { start: ctx.currentTime, rate, frames, power, line: l };
           source.start();
           this.speaking(true);
         };

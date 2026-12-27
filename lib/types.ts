@@ -1,3 +1,4 @@
+import type { Receipt } from "./score.ts";
 export type Phase = "lobby" | "theme" | "think" | "bet" | "suspense" | "answer" | "end";
 export type Person = { id: string; name: string; color: number };
 export type Point = { zone: string; x: number; y: number; drag?: number; grip?: string };
@@ -49,6 +50,8 @@ export type View = {
   solo: boolean;
   locked: boolean;
   me: string;
+  credit?: "guest" | "account" | "spectator";
+  receipts?: Receipt[];
   people: Person[];
   cursors: Pointer[];
   game: Board;

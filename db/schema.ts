@@ -25,3 +25,17 @@ export const presence = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.room, table.player] })],
 );
+
+// Seul le serveur écrit les résultats. Un pseudonyme nul garde le score privé.
+export const scores = sqliteTable(
+  "scores",
+  {
+    owner: text("owner").primaryKey(),
+    played: integer("played").notNull().default(0),
+    wins: integer("wins").notNull().default(0),
+    total: integer("total").notNull().default(0),
+    best: integer("best").notNull().default(0),
+    alias: text("alias"),
+  },
+  (table) => [index("score_rank").on(table.wins, table.total)],
+);

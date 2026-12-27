@@ -164,6 +164,7 @@ export default function Arena({
   room,
   voice,
   share,
+  scoreNotice,
   showInvite,
   quit,
   notify,
@@ -171,6 +172,7 @@ export default function Arena({
   room: Room;
   voice: Voice;
   share: ReactNode;
+  scoreNotice: ReactNode;
   showInvite: () => void;
   quit: () => void;
   notify: (s: string) => void;
@@ -575,6 +577,7 @@ export default function Arena({
                   {g.seal && g.n <= 4 && <span> Touche le sceau pour le fixer.</span>}
                 </div>
               ) : null}
+              {g.phase === "end" && scoreNotice}
               {g.phase === "end" && (
                 <div className="recap">
                   {g.history.map((r) => (

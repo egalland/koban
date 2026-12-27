@@ -1,7 +1,14 @@
 import * as T from "three";
 import { group, renderer, batch, dispose, geometry, clamp, lights, studio, turn } from "./form";
 import { genzo } from "./genzo";
-export type Direction = { pose: () => number; talking: boolean; mood: number; phase: string };
+import type { Performance } from "../../lib/lines";
+export type Direction = {
+  pose: () => number;
+  direction?: () => Performance | undefined;
+  talking: boolean;
+  mood: number;
+  phase: string;
+};
 const { mesh, box, disk, hoop, ball, profile } = studio();
 const black = "~#211419",
   red = "~#9f2616",
@@ -174,8 +181,9 @@ export function theatre(
     const scale = 4.24 / bound.height;
     width = bound.width * scale;
     actor.position.x = (a.x + a.width / 2 - bound.x) * scale - width / 2;
-    actor.position.y = 0.008;
-    const s = clamp((a.width * scale) / 3.506, 0.743, 1);
+    // Keep the entire gesture in the stage, from the topknot down to the sleeves.
+    const s = clamp((a.width * scale) / 4.326, 0.762, 0.897);
+    actor.position.y = Math.min(0.195, 1.99 - 2.009 * s);
     actor.scale.setScalar(s);
     if (w !== bound.width || h !== bound.height) {
       w = bound.width;
@@ -247,7 +255,7 @@ export function theatre(
     px += (x - px) * delta;
     py += (y - py) * delta;
     const t = (now - offset) * 0.001;
-    run(t, { ...data, pose, tx: px, ty: py, quiet });
+    run(t, { ...data, pose, acting: data.direction?.(), tx: px, ty: py, quiet });
     lastPose = pose;
     lastPhase = data.phase;
     lastTalk = talking;
