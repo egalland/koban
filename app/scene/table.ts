@@ -1,0 +1,244 @@
+import type { Box, Field, Frame, Draw, CoinPose } from "@/lib/placement";
+import { clip, rested, box } from "../../lib/placement";
+import { ended, type Point, type Phase } from "../../lib/types";
+import { lacquer } from "./lacquer";
+import { paper } from "./paper";
+
+const mix = (from: number, to: number, d: number) => from + (to - from) * d;
+const curve = (x: number) => 1 - Math.pow(1 - clip(x), 3);
+
+export function table(canvas: HTMLCanvasElement, latest: () => Field) {
+  const root = canvas.parentElement!;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let wake = true,
+    dead = false;
+  const invalidate = () => {
+    wake = true;
+  };
+  let draw: Draw,
+    surface = canvas;
+  const flat = () => {
+    draw?.close();
+    if (surface !== canvas) surface.remove();
+    surface = document.createElement("canvas");
+    surface.className = canvas.className;
+    surface.ariaHidden = "true";
+    root.insertBefore(surface, canvas);
+    canvas.style.visibility = "hidden";
+    draw = paper(surface, invalidate);
+  };
+  try {
+    draw = lacquer(canvas, invalidate);
+  } catch {
+    flat();
+  }
+  let width = 0,
+    height = 0,
+    ratio = 1;
+  let boxes: Box[] = [],
+    bank: Box | undefined,
+    targets: Record<string, Box> = {};
+  let resize = true,
+    visible = true;
+  const measure = () => {
+    const r = surface.getBoundingClientRect();
+    width = r.width;
+    height = r.height;
+    if (!width || !height) return;
+    boxes = Array.from(root.querySelectorAll<HTMLElement>(".pit"), (node) =>
+      box(node.getBoundingClientRect(), r),
+    );
+    const reserve = root.querySelector<HTMLElement>(".treasury");
+    bank = reserve ? box(reserve.getBoundingClientRect(), r) : undefined;
+    targets = {};
+    for (const node of root.querySelectorAll<HTMLElement>("[data-zone]"))
+      targets[node.dataset.zone!] = box(node.getBoundingClientRect(), r);
+    ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(1500000 / (width * height)));
+    draw.resize(width, height, boxes, bank, ratio);
+    resize = false;
+    wake = true;
+  };
+  const lost = () => {
+    if (!dead) {
+      flat();
+      resize = true;
+    }
+  };
+  canvas.addEventListener("webglcontextlost", lost);
+  const changed = () => {
+    resize = true;
+  };
+  const ro = new ResizeObserver(changed);
+  ro.observe(root);
+  root.querySelectorAll<HTMLElement>(".pit,.treasury").forEach((node) => ro.observe(node));
+  const io = new IntersectionObserver((events) => {
+    visible = events[0].isIntersecting;
+    wake = true;
+  });
+  io.observe(canvas);
+  const coords = (p: Point) => {
+    const z = targets[p.zone];
+    if (!z) return;
+    return { x: z.x + z.w * p.x, y: z.y + z.h * p.y };
+  };
+  const frame: Frame = { doors: [], winning: -1, coins: [], time: 0, emphasis: 0, hover: -2 };
+  let id = 0,
+    previous = 0,
+    stamp = "",
+    phase: Phase = "lobby",
+    round = "",
+    changedAt = 0,
+    finish = 0,
+    drag = "",
+    hover = -2;
+  const moved = new Map<number, { start: number; initial: CoinPose }>();
+  const last = new Map<number, CoinPose>();
+  const types = new Map<number, string>();
+  function animate(now: number) {
+    if (dead) return;
+    id = requestAnimationFrame(animate);
+    if (!visible || document.hidden) return;
+    const field = latest(),
+      { view: v, local } = field,
+      g = v.game;
+    const quiet = reduced.matches;
+    if (g.phase !== phase || round !== g.round) {
+      phase = g.phase;
+      moved.clear();
+      changedAt = now;
+      resize = true;
+      finish = now + (ended(phase) ? 1900 : 330);
+      if (round !== g.round) {
+        round = g.round;
+        moved.clear();
+        types.clear();
+        last.clear();
+      }
+    }
+    if (resize) measure();
+    if (!width || !height || !boxes.length) return;
+    const hands = g.hands || [];
+    const signature = String(v.version);
+    if (signature !== stamp || hover !== field.hover || drag !== (local?.grip || "")) {
+      stamp = signature;
+      hover = field.hover;
+      drag = local?.grip || "";
+      finish = Math.max(finish, now + 415);
+    }
+    if (
+      !wake &&
+      !hands.length &&
+      !local &&
+      !moved.size &&
+      now > finish &&
+      previous > finish &&
+      phase !== "suspense"
+    )
+      return;
+    if (!wake && now - previous < (local ? 10 : hands.length ? 16 : 21)) return;
+    const step = 1 - Math.exp(-Math.min((now - previous) * 0.018, 2));
+    previous = now;
+    wake = false;
+    const t = (now - changedAt) * 0.001;
+    const done = ended(phase);
+    const items = new Map<number, { i: number; own: boolean; x: number; y: number; n: number }>();
+    const carry = (point: Point, ids: number[], own: boolean) => {
+      const pos = coords(point);
+      if (!pos) return;
+      ids.forEach((id, i) => items.set(id, { ...pos, i, own, n: ids.length }));
+    };
+    for (const hand of hands) {
+      if (hand.player === v.me && local?.grip === hand.grip) continue;
+      const pointer = v.cursors.find((q) => q.player === hand.player && q.grip === hand.grip);
+      carry(pointer || hand.point, hand.ids, false);
+    }
+    if (local && !done && phase === "bet") {
+      const real = hands.find((h) => h.grip === local.grip && h.player === v.me);
+      carry(local.point, real?.ids || local.ids, true);
+    }
+    frame.winning = done ? g.correct : -1;
+    frame.time = quiet ? 0 : t;
+    frame.emphasis =
+      phase === "suspense" ? (quiet ? 0.24 : 0.56 + 0.44 * Math.sin(t * 8)) : done ? curve(t * 1.6) : 0;
+    frame.hover = hover;
+    frame.doors = boxes.map((_, i) =>
+      done && g.correct !== i ? (quiet ? 1 : curve((t - i * 0.138 - 0.074) / 0.662)) : 0,
+    );
+    const coins: CoinPose[] = [];
+    for (let id = 0; id < g.pieces.length; id++) {
+      const piece = g.pieces[id],
+        z = piece.zone;
+      const rect = z === -1 ? bank : boxes[z];
+      if (!rect) continue;
+      const item = items.get(id);
+      const f: CoinPose = { ...rested(g, id, rect), id, float: 0, tilt: 0.29, face: 0, shade: 1 };
+      const prev = last.get(id);
+      const kind = item ? "up" : z + "-" + piece.slot;
+      if (item) {
+        moved.delete(id);
+        const row = Math.floor(item.i / 5),
+          col = item.i % 5;
+        const w = Math.min(width / 11, Math.max(31, Math.min(49, height * 0.143)));
+        const x = clip(
+          item.x + (col - Math.min(item.n - 1, 4) / 2) * w * 0.159 + row * w * 0.084,
+          w * 0.6,
+          width - w * 0.6,
+        );
+        const y = clip(item.y - w * 0.253 + col * w * 0.079 - row * w * 0.121, 0.851 * w, height - w * 0.852);
+        const ease = quiet || item.own || !prev ? 1 : step;
+        f.x = mix(prev?.x ?? x, x, ease);
+        f.y = mix(prev?.y ?? y, y, ease);
+        f.angle = -0.121 - col * 0.045 + (quiet ? 0 : Math.sin(now * 0.004 + row) * 0.081);
+        f.w = w;
+        f.layer = 40 + item.i;
+        f.float = 1;
+        f.tilt = quiet ? 0.15 : 0.175 + Math.sin(now * 0.005) * 0.137;
+      } else if (done && z !== g.correct) {
+        const fall = quiet ? 1 : clip((t - z * 0.138 - 0.105 - (id % 7) * 0.024) / 0.74);
+        if (fall === 1) continue;
+        f.x = mix(f.x, rect.x + rect.w * 0.5, fall * 0.918);
+        f.y = mix(f.y, rect.y + rect.h * 0.5, fall) + fall * fall * rect.h * 0.116;
+        f.w *= 1 - fall * fall;
+        f.angle += fall * (id % 2 ? 2 : -2.2);
+        f.tilt += fall * 4.52;
+        f.face = 0.67 * fall;
+        f.shade = 1 - 0.92 * fall;
+      } else if (!quiet) {
+        if (prev && types.get(id) !== kind) moved.set(id, { start: now, initial: prev });
+        const motion = moved.get(id);
+        if (motion) {
+          const u = clip((now - motion.start) / 220);
+          const q = curve(u),
+            a = motion.initial;
+          const hump = Math.sin(Math.PI * u);
+          f.x = mix(a.x, f.x, q);
+          f.y = mix(a.y, f.y, q) - hump * Math.min(31, height * 0.1);
+          f.w = mix(a.w, f.w, q) + hump * 5;
+          f.angle = mix(a.angle, f.angle, q) + hump * 0.28;
+          f.tilt += hump * 0.273;
+          f.float = 1 - u;
+          if (u >= 1) moved.delete(id);
+        }
+        if (done && t < 1.6) {
+          f.y -= Math.sin(clip((t - 0.58 - (id % 5) * 0.032) / 0.48) * Math.PI) * 6;
+        }
+      }
+      last.set(id, f);
+      types.set(id, kind);
+      coins.push(f);
+    }
+    frame.coins = coins;
+    draw.render(frame);
+  }
+  id = requestAnimationFrame(animate);
+  return () => {
+    dead = true;
+    cancelAnimationFrame(id);
+    ro.disconnect();
+    io.disconnect();
+    draw.close();
+    if (surface !== canvas) surface.remove();
+    canvas.style.removeProperty("visibility");
+    canvas.removeEventListener("webglcontextlost", lost);
+  };
+}

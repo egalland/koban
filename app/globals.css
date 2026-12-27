@@ -292,6 +292,7 @@ svg {
 }
 .intro h1 img {
   display: block;
+  height: auto;
   width: 100%;
   height: auto;
   opacity: 0.95;

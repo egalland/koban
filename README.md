@@ -9,8 +9,18 @@ Maître Genzō confie 250 000 kōbans à ton équipe. Tu peux aussi relever le d
 - Clique sur ton pseudo pour le modifier. Tu peux jouer sans compte.
 - Lance une partie en solo ou crée un salon pour deux à six joueurs. Les salons ouverts et verrouillés apparaissent à l’accueil. Les parties solo restent hors de l’annuaire.
 - Partage le code à six caractères ou le lien d’invitation. L’accès à un salon verrouillé exige ce code. L’hôte peut changer le verrouillage en cours de partie.
-- Les mises et les curseurs sont partagés. Chaque curseur se positionne par rapport à la trappe qu’il désigne. Les autres joueurs peuvent utiliser un téléphone ou une fenêtre de taille différente.
-- Active la voix depuis la barre supérieure. La roue dentée donne accès au débit et aux voix françaises que propose ton appareil. Le haut-parleur de la bulle relit la réplique. Le jeu reste intégralement lisible en silence.
+- Chaque partenaire dispose de sa propre main. Son curseur coloré indique son nom et le montant qu’il transporte. La position reste relative à la trappe ou à la réserve, y compris si l’un joue sur ordinateur et l’autre sur téléphone.
+- Active la voix depuis la barre supérieure. La voix grave de Genzō est intégrée. La roue dentée permet de l’écouter, de régler le débit ou de choisir une autre voix française de ton appareil. Le haut-parleur de la bulle relit la réplique. Le jeu reste intégralement lisible en silence.
+
+## Prendre les pièces
+
+Le plateau présente 50 pièces de 5 000 kōbans. Utilise le sélecteur pour prendre une pièce, cinq, dix ou tout l’or disponible à cet endroit. La sélection est personnelle.
+
+- À la souris, maintiens le bouton gauche sur une pièce. Au doigt, touche-la et fais-la glisser. Relâche sur la trappe ou la réponse choisie.
+- Reprends une pile pour la déplacer vers une autre trappe ou la réserve. Tu peux aussi la repositionner sur la même trappe.
+- Appuie sur Échap ou relâche hors du plateau pour annuler. Si le temps s’écoule pendant le geste, le dernier emplacement confirmé fait foi.
+- Les mains sont indépendantes. Les pièces tenues sont réservées au joueur qui les a saisies. L’hôte peut valider une fois toutes les pièces reposées et la réserve vide.
+- Au clavier, utilise Tab puis Entrée sur les quantités, les réponses ou les commandes + et −.
 
 ## Sauver le trésor
 
@@ -34,7 +44,7 @@ Le jeu s’inspire des [règles historiques du jeu télévisé](https://fr.wikip
 
 ## Développement
 
-Le projet utilise React, Vinext, un Worker Cloudflare et D1. Avec Node.js 24 et npm, exécute ces commandes dans une copie neuve du dépôt.
+Le projet utilise React, Vinext, Three.js, un Worker Cloudflare et D1. Avec Node.js 24 et npm, exécute ces commandes dans une copie neuve du dépôt.
 
 ```sh
 npm ci
@@ -46,7 +56,7 @@ npm run dev
 Applique la migration une seule fois à chaque base locale neuve. Pour tester la synchronisation, ouvre le serveur de développement dans deux onglets indépendants.
 
 ```sh
-node --test tests/game.test.mjs
+node --test tests/*.test.mjs
 node node_modules/typescript/bin/tsc --noEmit
 node tests/rooms.mjs http://127.0.0.1:5173
 ```
@@ -59,7 +69,27 @@ Le dernier test utilise le serveur local en marche. Adapte le port si nécessair
 - `lib/game.ts` gère les chronomètres, le vote, les mises, les bonus et la finale. Le temps de référence vient du serveur.
 - `app/api/game/route.ts` enregistre les parties et les présences. Le serveur vérifie la version du salon avant chaque écriture. Si deux joueurs misent en même temps, la deuxième action repart de la nouvelle répartition.
 - `lib/client.ts` actualise les curseurs et la partie. Les préférences sont locales. Le jeton d’un joueur reste propre à sa session dans l’onglet. Le code d’invitation est distinct de ce jeton.
-- `lib/narrator.ts` lit les répliques et les choix via la synthèse vocale du navigateur. Les pauses, le débit et l’intonation varient suivant la phase. Aucune génération de texte en cours de partie.
+- `lib/coins.ts` réserve les identifiants des pièces en main et contrôle les dépôts. Une prise se libère au dépôt, à l’annulation, à la reconnexion, au départ, au gong ou après 7,2 secondes sans renouvellement.
+- `app/scene/` construit le présentateur, l’armure, l’éventail, le paravent, les lanternes, les trappes et les pièces en géométrie 3D. Sur les appareils sans WebGL 2, le plateau utilise Canvas 2D et Genzō dispose de poses rendues à partir de son modèle. Les préférences de réduction des animations sont respectées.
+- `lib/narrator.ts` joue les répliques par Web Audio. Les pauses et le débit dépendent du moment du jeu. La synthèse vocale du navigateur reste disponible pour les textes ajoutés et les voix de l’appareil.
 - Le serveur garde temporairement les pseudos, les mises, les dernières positions des curseurs et l’état du salon. Quitter avec le dernier joueur supprime le salon. Les salons sans activité sortent de la liste en moins d’une minute, expirent après une heure et sont purgés lors des créations suivantes.
 
-Les polices DM Sans et Alegreya sont hébergées avec leurs licences dans `public/`. Les [illustrations et leurs consignes de création](ILLUSTRATIONS.md) sont documentées séparément.
+## Voix de Genzō
+
+Les textes sont écrits à l’avance. Les 1 051 extraits comprennent les questions, les propositions, les explications, les annonces et les montants de la cagnotte. Le jeu récupère les pistes utiles à la manche. Il ne demande ni microphone ni clé de service vocal.
+
+La voix française [Gilles medium](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/fr/fr_FR/gilles/medium/MODEL_CARD) est synthétisée localement avec Piper au moment de la préparation. Les [données vocales sont répertoriées CC0 par Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md#voices-fine-tuned-from-rdh). Le dépôt contient les pistes MP3 et la partition des mouvements de bouche à 30 images par seconde. Le moteur de synthèse et son modèle sont uniquement nécessaires pour régénérer les pistes.
+
+Pour modifier les répliques, mets à jour `lib/lines.ts`, `lib/game.ts` ou `lib/questions.ts`. Dans un environnement Python 3.13 séparé, télécharge [le modèle Gilles et son fichier de configuration](https://huggingface.co/rhasspy/piper-voices/tree/6992629d6fdfcf57cbf19cae34e747a532a390f6/fr/fr_FR/gilles/medium) dans un même dossier, puis adapte ces chemins.
+
+```sh
+python -m pip install -r scripts/voix/requirements.txt
+python scripts/voix/preparer.py ../modeles/fr_FR-gilles-medium.onnx ../cache-voix
+node --test tests/voice.test.mjs
+```
+
+Le script vérifie l’empreinte du modèle et ne recalcule que les répliques absentes du cache. Les tests contrôlent la couverture du catalogue, les positions en octets et les durées des mouvements.
+
+## Crédits
+
+[Three.js](public/Three-LICENSE.txt) fournit le moteur de rendu sous licence MIT. Les polices DM Sans et Alegreya sont hébergées avec leurs licences dans `public/`. Les [illustrations et leurs consignes de création](ILLUSTRATIONS.md) sont documentées séparément.

@@ -1,13 +1,5 @@
 "use client";
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type PointerEvent,
-  type CSSProperties,
-} from "react";
+import { useLayoutEffect, useRef, type ReactNode, type CSSProperties } from "react";
 import {
   AudioLines,
   Check,
@@ -36,7 +28,9 @@ import {
   Infinity as Infinite,
   BookOpen,
 } from "lucide-react";
-import { letters, amount, sum, colors, CAP, ended, type View, type Point, type Board } from "@/lib/types";
+import { letters, amount, colors, CAP, ended, type View, type Board } from "@/lib/types";
+import { Presenter } from "./presenter";
+import { useGold } from "./use-gold";
 import type { useRoom, useVoice } from "@/lib/client";
 import { Coin, Kabuto, Torii, Mon } from "./marks";
 type Room = ReturnType<typeof useRoom>;
@@ -90,15 +84,6 @@ function Gauge({ g, seconds }: { g: Board; seconds: number }) {
     </div>
   );
 }
-function Gold({ count }: { count: number }) {
-  return (
-    <div className="gold" aria-hidden="true">
-      {Array.from({ length: Math.min(count, 5) }, (_, i) => (
-        <div key={i} style={{ height: Math.min(36, 9 + 4 * Math.floor((count - i - 1) / 5)) }} />
-      ))}
-    </div>
-  );
-}
 function Course({ g }: { g: Board }) {
   return (
     <div className="course">
@@ -130,17 +115,6 @@ function Course({ g }: { g: Board }) {
       </div>
     </div>
   );
-}
-function pointerAt(root: HTMLElement, x: number, y: number): Point {
-  const area = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-zone]");
-  const target = area && root.contains(area) ? area : root;
-  const r = target.getBoundingClientRect();
-  const cap = (f: number) => Math.min(1, Math.max(0, f));
-  return {
-    zone: target.dataset.zone || "stage",
-    x: cap((x - r.left) / r.width),
-    y: cap((y - r.top) / r.height),
-  };
 }
 function SharedCursors({ v }: { v: View }) {
   const layer = useRef<HTMLDivElement>(null);
@@ -186,7 +160,6 @@ function SharedCursors({ v }: { v: View }) {
     </div>
   );
 }
-type Grab = { index: number; x: number; y: number; started: boolean; pointer: number; amount: number };
 export default function Arena({
   room,
   voice,
@@ -207,76 +180,16 @@ export default function Arena({
     { act, seconds } = room;
   const host = v.people[0].id === v.me,
     solo = v.solo;
-  const [unit, select] = useState(5),
-    [drag, setDrag] = useState<Grab | null>(null);
-  const grabbed = useRef<Grab | null>(null),
-    prevent = useRef(0);
+  const { unit, select, left, pointer, canvas, move, grab, bindings, holding, drag, prevent } = useGold(
+    room,
+    notify,
+  );
   const active = g.phase === "bet",
     done = ended(g.phase),
     think = g.phase === "think";
   const theme = g.phase === "theme",
     last = g.n === 8,
     bonusIndex = g.n <= 4 ? 0 : 1;
-  const left = g.total - sum(g.piles);
-  const step = last ? 50 : unit;
-  useEffect(() => {
-    select(5);
-    prevent.current = 0;
-    setDrag(null);
-    grabbed.current = null;
-    window.scrollTo(0, 0);
-  }, [g.round]);
-  useEffect(() => {
-    if (!active) {
-      grabbed.current = null;
-      setDrag(null);
-    }
-  }, [active]);
-  function move(from: number, to: number, size = step) {
-    if (!active || Date.now() < prevent.current) return;
-    if (to >= 0 && from === -1 && !left && !last)
-      return notify("Tout l’or est placé. Utilise − ou déplace une pile.");
-    act({ action: "move", from, to, amount: size });
-  }
-  function grab(e: PointerEvent<HTMLElement>, index: number) {
-    if (!active || e.button !== 0 || !(index < 0 ? left : g.piles[index])) return;
-    const rect = e.currentTarget;
-    rect.setPointerCapture(e.pointerId);
-    grabbed.current = {
-      index,
-      x: e.clientX,
-      y: e.clientY,
-      started: false,
-      pointer: e.pointerId,
-      amount: Math.min(step, index === -1 ? left : g.piles[index]),
-    };
-  }
-  function trace(e: PointerEvent<HTMLElement>) {
-    const ref = grabbed.current;
-    const { clientX: x, clientY: y } = e;
-    if (ref?.pointer === e.pointerId && (ref.started || Math.hypot(x - ref.x, y - ref.y) > 6)) {
-      ref.started = true;
-      setDrag({ ...ref, x, y });
-    }
-    if (!solo) {
-      const p = pointerAt(e.currentTarget, x, y);
-      if (ref?.started) p.drag = ref.amount;
-      room.point.current = p;
-    }
-  }
-  function release(e: PointerEvent<HTMLElement>) {
-    const ref = grabbed.current;
-    if (!ref || ref.pointer !== e.pointerId) return;
-    setDrag(null);
-    grabbed.current = null;
-    if (!ref.started) return;
-    const target = pointerAt(e.currentTarget, e.clientX, e.clientY);
-    room.point.current = target;
-    const to =
-      target.zone === "bank" ? -1 : target.zone.startsWith("option") ? Number(target.zone.slice(6)) : -2;
-    if (to !== ref.index && to >= -1) move(ref.index, to);
-    prevent.current = Date.now() + 150;
-  }
   const speech = (
     <button
       aria-label="Relire la réplique"
@@ -286,9 +199,6 @@ export default function Arena({
     >
       {voice.talking ? <AudioLines className="talk" /> : <Volume2 />}
     </button>
-  );
-  const portrait = (
-    <div className={"portrait " + (voice.talking ? "talking" : "")} role="img" aria-label="Maître Genzō" />
   );
   const players = (
     <div className="roster">
@@ -301,25 +211,14 @@ export default function Arena({
   );
   const wonAll = g.won === g.total && g.n < 8;
   return (
-    <main
-      className={"playfield " + g.phase}
-      onPointerDown={trace}
-      onPointerMove={trace}
-      onPointerUp={release}
-      onPointerLeave={() => {
-        if (!grabbed.current) room.point.current = null;
-      }}
-      onPointerCancel={() => {
-        grabbed.current = null;
-        setDrag(null);
-        room.point.current = null;
-      }}
-    >
+    <main className={"playfield " + g.phase + (drag ? " dragging" : "")} {...bindings}>
       {room.offline && <div className="connection">Reconnexion au salon…</div>}
       {g.phase === "lobby" ? (
         <div className="waitroom wrap">
           <div className="waitBanner">
-            <img src="/koban.webp" alt="Kōban" />
+            <div className="lobbyHost">
+              <Presenter voice={voice} phase={g.phase} center />
+            </div>
             <h1>{v.title}</h1>
           </div>
           <section className="lobbyCard">
@@ -355,6 +254,7 @@ export default function Arena({
         <div className="board wrap">
           <div className="hud" data-zone="progress">
             <Course g={g} />
+            {!done && <Gauge g={g} seconds={seconds} />}
             <div className="treasure">
               <Coin />
               <div>
@@ -370,7 +270,8 @@ export default function Arena({
             </div>
           </div>
           <div className="speaker" data-zone="question">
-            {portrait}
+            <Presenter voice={voice} phase={g.phase} mood={done ? (g.won ? 1 : -1) : 0} />
+            <div className="actorGap" aria-hidden="true" />
             <section className="bubble">
               <div className="source">
                 Maître Genzō {speech}
@@ -414,161 +315,196 @@ export default function Arena({
             </section>
           ) : (
             <>
-              <div className={"traps n" + g.options.length}>
-                {g.options.map((answer, i) => {
-                  const count = g.piles[i],
-                    yes = done && g.correct === i;
-                  return (
-                    <article
-                      key={g.round + i}
-                      className={
-                        "trap " + (count ? "filled " : "") + (done ? (yes ? "correct" : "drop") : "")
-                      }
-                      data-zone={"option" + i}
-                    >
-                      <button
-                        className="face"
-                        aria-label={letters[i] + " · " + answer + (active ? " • Miser" : "")}
-                        aria-disabled={!active}
-                        onClick={() => move(-1, i)}
+              <section className="felt" aria-label="Plateau de mise" data-zone="felt">
+                <canvas className="tableView" ref={canvas} aria-hidden="true" />
+                <div className={"traps n" + g.options.length}>
+                  {g.options.map((answer, i) => {
+                    const count = g.piles[i],
+                      yes = done && g.correct === i;
+                    return (
+                      <article
+                        key={g.round + i}
+                        className={
+                          "trap " + (count ? "filled " : "") + (done ? (yes ? "correct" : "drop") : "")
+                        }
+                        data-zone={"option" + i}
                       >
-                        <span className="letter">{yes ? <Check /> : letters[i]}</span>
-                        <b>{answer}</b>
-                      </button>
-                      <div className="pit">
-                        <div className="hatch" />
                         <button
-                          className="pile"
-                          disabled={!active}
-                          onPointerDown={(e) => grab(e, i)}
+                          className="face"
+                          aria-label={letters[i] + " · " + answer + (active ? " • Miser" : "")}
+                          aria-disabled={!active}
                           onClick={() => move(-1, i)}
-                          aria-label={"Mise " + letters[i] + ", " + amount(count)}
                         >
-                          <Gold count={count} />
-                          <strong>{count ? amount(count) : "0"}</strong>
+                          <span className="letter">{yes ? <Check /> : letters[i]}</span>
+                          <b>{answer}</b>
                         </button>
-                      </div>
-                      {!done ? (
-                        <div className="adjust">
+                        <div className="pit" data-zone={"tray" + i}>
                           <button
-                            title="Reprendre la mise"
-                            aria-label={"Reprendre sur " + letters[i]}
-                            disabled={!active || !count}
-                            onClick={() => move(i, -1)}
-                          >
-                            <Minus />
-                          </button>
-                          {g.n <= 4 && g.seal ? (
-                            <button
-                              disabled={!active || !count}
-                              className={"seal " + (g.on === i ? "selected" : "")}
-                              aria-label={"Placer le sceau sur " + letters[i]}
-                              aria-pressed={g.on === i}
-                              title="Fixer le sceau sur cette trappe"
-                              onClick={() => act({ action: "seal", to: i })}
-                            >
-                              <Mon />
-                            </button>
-                          ) : (
-                            <span />
-                          )}
-                          <button
-                            title="Ajouter une mise"
-                            aria-label={"Ajouter sur " + letters[i]}
-                            disabled={!active || (!last && !left)}
+                            className="pile"
+                            disabled={!active}
+                            onPointerDown={(e) => grab(e, i)}
                             onClick={() => move(-1, i)}
+                            aria-label={"Mise " + letters[i] + ", " + amount(count)}
                           >
-                            <Plus />
+                            <span className="sr">{count} pièces</span>
                           </button>
                         </div>
+                        {!done ? (
+                          <div className="adjust">
+                            <button
+                              title="Reprendre la mise"
+                              aria-label={"Reprendre sur " + letters[i]}
+                              disabled={!active || !count}
+                              onClick={() => move(i, -1)}
+                            >
+                              <Minus />
+                            </button>
+                            <strong className={"pileValue " + (count ? "" : "noGold")}>
+                              {count ? amount(count) : "0"}
+                            </strong>
+                            {g.n <= 4 && g.seal ? (
+                              <button
+                                disabled={!active || !count}
+                                className={"seal " + (g.on === i ? "selected" : "")}
+                                aria-label={"Placer le sceau sur " + letters[i]}
+                                aria-pressed={g.on === i}
+                                title="Fixer le sceau sur cette trappe"
+                                onClick={() => act({ action: "seal", to: i })}
+                              >
+                                <Mon />
+                              </button>
+                            ) : (
+                              <span />
+                            )}
+                            <button
+                              title="Ajouter une mise"
+                              aria-label={"Ajouter sur " + letters[i]}
+                              disabled={!active || (!last && !left)}
+                              onClick={() => move(-1, i)}
+                            >
+                              <Plus />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="outcome">
+                            {yes ? "Bonne réponse" : count ? "− " + amount(count) : "Trappe vide"}
+                          </span>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+                {!done ? (
+                  <div className="wager" data-zone="bank">
+                    <div className="cashBox">
+                      <button
+                        className="reserve"
+                        onPointerDown={(e) => grab(e, -1)}
+                        onClick={() => {
+                          if (active && Date.now() >= prevent.current)
+                            notify("Choisis un montant puis touche une réponse, ou fais glisser l’or.");
+                        }}
+                      >
+                        <Coin />
+                        <div>
+                          <small>À miser</small>
+                          <strong>{amount(left)}</strong>
+                          <span>
+                            {left} pièce{left > 1 ? "s" : ""}
+                          </span>
+                        </div>
+                      </button>
+                      <button
+                        className="treasury"
+                        data-zone="gold"
+                        disabled={!active || !left}
+                        onPointerDown={(e) => grab(e, -1)}
+                        aria-label={"Prendre l’or · " + left + " pièces disponibles"}
+                        onClick={() => {
+                          if (active && Date.now() >= prevent.current)
+                            notify("Maintiens la pièce et glisse-la sur une réponse.");
+                        }}
+                      />
+                    </div>
+                    <div className="wagerBar">
+                      {last ? (
+                        <div className="allIn">Tout ou rien</div>
                       ) : (
-                        <span className="outcome">
-                          {yes ? "Bonne réponse" : count ? "− " + amount(count) : "Trappe vide"}
+                        <div className="stakes" data-zone="size">
+                          <span>Par prise</span>
+                          {[1, 5, 10, 50].map((n) => (
+                            <button
+                              key={n}
+                              aria-label={
+                                n === 50 ? "Tout" : n + " pièce" + (n > 1 ? "s" : "") + " · " + amount(n)
+                              }
+                              title={n === 50 ? "Tout le trésor" : amount(n) + " kōbans"}
+                              aria-pressed={unit === n}
+                              disabled={g.phase === "suspense"}
+                              onClick={() => select(n)}
+                            >
+                              {n === 50 ? (
+                                "Tout"
+                              ) : (
+                                <>
+                                  <Coin />
+                                  {n}
+                                </>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <div className="tools">
+                        {!last && (
+                          <button
+                            title="Bonus temps"
+                            disabled={!active || !g.bonus[bonusIndex]}
+                            onClick={() => act({ action: "bonus" })}
+                          >
+                            <Timer />
+                            +10 s
+                          </button>
+                        )}
+                        <button
+                          disabled={!active || left === g.total || holding}
+                          aria-label="Reprendre toutes les mises"
+                          title="Tout reprendre"
+                          onClick={() => act({ action: "clear" })}
+                        >
+                          <RotateCcw />
+                        </button>
+                      </div>
+                      {g.phase === "suspense" ? (
+                        <strong className="waiting">La bonne réponse est…</strong>
+                      ) : host ? (
+                        <button
+                          className="ink red confirm"
+                          disabled={active && (left !== 0 || holding)}
+                          onClick={() => act({ action: think ? "ready" : "validate" })}
+                        >
+                          {think ? (
+                            <>
+                              <Play />
+                              Miser maintenant
+                            </>
+                          ) : (
+                            <>
+                              <Check />
+                              Valider les mises
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <span className="waiting">
+                          {think ? "Réflexion en équipe" : "L’hôte valide les mises"}
                         </span>
                       )}
-                    </article>
-                  );
-                })}
-              </div>
-              {!done ? (
-                <div className="wager" data-zone="bank">
-                  <button
-                    className="reserve"
-                    onPointerDown={(e) => grab(e, -1)}
-                    onClick={() => {
-                      if (active && Date.now() >= prevent.current)
-                        notify("Choisis un montant puis touche une réponse, ou fais glisser l’or.");
-                    }}
-                  >
-                    <Coin />
-                    <div>
-                      <small>À miser</small>
-                      <strong>{amount(left)}</strong>
                     </div>
-                  </button>
-                  {last ? (
-                    <div className="allIn">Tout ou rien</div>
-                  ) : (
-                    <div className="stakes">
-                      {[1, 5, 10, 50].map((n) => (
-                        <button
-                          key={n}
-                          aria-pressed={unit === n}
-                          disabled={g.phase === "suspense"}
-                          onClick={() => select(n)}
-                        >
-                          {n === 50 ? "Tout" : amount(n)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="tools">
-                    {!last && (
-                      <button
-                        title="Bonus temps"
-                        disabled={!active || !g.bonus[bonusIndex]}
-                        onClick={() => act({ action: "bonus" })}
-                      >
-                        <Timer />
-                        +10 s
-                      </button>
-                    )}
-                    <button
-                      disabled={!active || left === g.total}
-                      aria-label="Reprendre toutes les mises"
-                      title="Tout reprendre"
-                      onClick={() => act({ action: "clear" })}
-                    >
-                      <RotateCcw />
-                    </button>
                   </div>
-                  {g.phase === "suspense" ? (
-                    <strong className="waiting">La bonne réponse est…</strong>
-                  ) : host ? (
-                    <button
-                      className="ink red confirm"
-                      disabled={active && left !== 0}
-                      onClick={() => act({ action: think ? "ready" : "validate" })}
-                    >
-                      {think ? (
-                        <>
-                          <Play />
-                          Miser maintenant
-                        </>
-                      ) : (
-                        <>
-                          <Check />
-                          Valider les mises
-                        </>
-                      )}
-                    </button>
-                  ) : (
-                    <span className="waiting">
-                      {think ? "Réflexion en équipe" : "L’hôte valide les mises"}
-                    </span>
-                  )}
-                </div>
-              ) : (
+                ) : null}
+              </section>
+              {done && (
                 <section className={"verdict " + (!g.won ? "defeat" : "")}>
                   <div className="resultTitle">
                     {g.phase === "end" ? (
@@ -633,11 +569,9 @@ export default function Arena({
                     : think
                       ? "Observe les réponses. Les mises ouvriront dans " + seconds + " s."
                       : left
-                        ? "Touche une réponse ou glisse l’or. Laisse une trappe vide."
-                        : "Tout est placé. Ajuste tes mises avec − et +."}
-                  {g.seal && g.n <= 4 && (
-                    <span> Le sceau suit la plus grosse mise. Touche-le pour le fixer.</span>
-                  )}
+                        ? "Glisse les pièces ou touche une réponse. Garde une trappe vide."
+                        : "Déplace les pièces entre les trappes ou reprends-les avec −."}
+                  {g.seal && g.n <= 4 && <span> Touche le sceau pour le fixer.</span>}
                 </div>
               ) : null}
               {g.phase === "end" && (
@@ -670,10 +604,10 @@ export default function Arena({
           )}
         </div>
       )}
-      {drag && (
-        <div className="moving" style={{ left: drag.x, top: drag.y }}>
+      {drag > 0 && (
+        <div ref={pointer} className="moving">
           <Coin />
-          {amount(drag.amount)}
+          {amount(drag)}
         </div>
       )}
       {!solo && <SharedCursors v={v} />}

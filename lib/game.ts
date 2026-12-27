@@ -1,5 +1,6 @@
 import type { Board, Person, Command, Phase } from "./types.ts";
 import { amount, letters, sum, ended } from "./types.ts";
+import { bank, GRIP_MS, validZone, readyHand, pickCoins, pointOf, validSize, settle } from "./coins.ts";
 import { questions } from "./questions.ts";
 
 export type Hidden = Board & { deck: number[]; used: number[]; fixed: boolean };
@@ -29,6 +30,8 @@ export function empty(): Hidden {
     question: "",
     options: [],
     piles: [],
+    pieces: bank(50),
+    hands: [],
     moves: [],
     history: [],
     correct: -1,
@@ -42,6 +45,7 @@ export function empty(): Hidden {
   };
 }
 function stage(g: Hidden, phase: Phase, t: number, seconds = 0) {
+  if (phase !== "bet") g.hands = [];
   g.phase = phase;
   g.since = t;
   g.until = seconds ? t + seconds * 1000 : 0;
@@ -60,6 +64,7 @@ function themes(g: Hidden, n: number, t: number) {
   });
   const carry = { seal: g.seal, bonus: g.bonus, history: g.history, total: g.won || g.total, used: g.used };
   Object.assign(g, empty(), carry, { n, themes: names, deck });
+  g.pieces = bank(g.total);
   g.quip =
     n === 1
       ? "Deux thèmes, un seul chemin. Lequel choisis-tu ?"
@@ -124,7 +129,7 @@ function result(g: Hidden, t: number) {
 }
 
 export function advance(g: Hidden, people: Person[], now: number) {
-  let changed = false;
+  let changed = readyHand(g, people, now);
   while (g.until && now >= g.until) {
     const t = g.until;
     if (g.phase === "theme") choose(g, people, t);
@@ -137,7 +142,9 @@ export function advance(g: Hidden, people: Person[], now: number) {
   return changed;
 }
 export function reveal(g: Hidden): Board {
-  const { deck, used, fixed, ...shown } = g;
+  const shown: Board & { deck?: number[]; used?: number[] } = { ...g };
+  delete shown.deck;
+  delete shown.used;
   if (!ended(g.phase)) {
     shown.correct = -1;
     shown.fact = "";
@@ -149,6 +156,7 @@ function log(g: Hidden, p: Person, what: string) {
   g.moves.length = Math.min(8, g.moves.length);
 }
 export function play(g: Hidden, people: Person[], p: Person, c: Command, t: number): string | undefined {
+  readyHand(g, people, t);
   const host = people[0].id === p.id;
   const { action, to = -2, from = -1, amount: size = 0 } = c;
   if (c.round !== g.round) return "La manche a changé.";
@@ -175,6 +183,8 @@ export function play(g: Hidden, people: Person[], p: Person, c: Command, t: numb
   }
   if (g.phase !== "bet") return "Les mises sont fermées.";
   const left = g.total - sum(g.piles);
+  if ((action === "validate" || action === "clear") && g.hands.length)
+    return "Attends que toutes les pièces soient reposées.";
   if (action === "validate") {
     if (left !== 0) return "Place tout l’or avant de valider.";
     stage(g, "suspense", t, 2.8);
@@ -190,6 +200,7 @@ export function play(g: Hidden, people: Person[], p: Person, c: Command, t: numb
   }
   if (action === "clear") {
     g.piles.fill(0);
+    g.pieces = bank(g.total);
     g.on = -1;
     g.fixed = false;
     log(g, p, "reprend toutes les mises");
@@ -202,40 +213,58 @@ export function play(g: Hidden, people: Person[], p: Person, c: Command, t: numb
     log(g, p, "place le sceau sur " + letters[to]);
     return;
   }
-  if (
-    action !== "move" ||
-    (!valid(to) && to !== -1) ||
-    (!valid(from) && from !== -1) ||
-    from === to ||
-    ![1, 5, 10, 50].includes(size)
-  )
-    return "Mise invalide.";
-  let moved = Math.min(size, from === -1 ? left : g.piles[from]);
-  const next = g.piles.slice();
-  if (g.n === 8) {
-    next.fill(0);
-    moved = g.total;
-    if (to !== -1) next[to] = moved;
-  } else {
-    if (!moved)
-      return from === -1
-        ? "Tout l’or est placé. Retire une mise pour la déplacer."
-        : "Cette trappe est vide.";
-    if (from >= 0) next[from] -= moved;
-    if (to >= 0) next[to] += moved;
+  if (action === "lift") {
+    const point = pointOf(c.point);
+    if (
+      !point ||
+      !validZone(g, from) ||
+      !validSize(size) ||
+      typeof c.grip !== "string" ||
+      !/^[a-zA-Z0-9-]{1,40}$/.test(c.grip)
+    )
+      return "Prise invalide.";
+    if (g.hands.some((h) => h.player === p.id)) return "Tu tiens déjà de l’or.";
+    const ids = pickCoins(g, from, size, c.coin);
+    if (!ids.length) return "Cette pièce a déjà été prise.";
+    g.hands.push({ player: p.id, grip: c.grip, from, ids, point, expires: t + GRIP_MS });
+    return;
   }
-  if (next.every(Boolean)) return "Garde au moins une trappe vide.";
-  g.piles = next;
-  if (g.n <= 4 && g.seal) {
-    if (!next[g.on]) g.fixed = false;
-    if (!g.fixed) g.on = next.some(Boolean) ? next.indexOf(Math.max(...next)) : -1;
-  }
-  log(
-    g,
-    p,
-    (to < 0 ? "reprend " : from < 0 ? "mise " : "déplace ") +
-      amount(moved) +
-      (from < 0 ? "" : " de " + letters[from]) +
-      (to < 0 ? "" : " sur " + letters[to]),
-  );
+  let source = from;
+  let ids: number[] = [];
+  if (action === "drop" || action === "cancel") {
+    const hand = g.hands.find((h) => h.player === p.id && h.grip === c.grip);
+    if (!hand) return action === "cancel" ? undefined : "La pièce n’est plus dans ta main.";
+    g.hands = g.hands.filter((h) => h !== hand);
+    if (action === "cancel") return;
+    if (!validZone(g, to)) return "Cette mise est hors du plateau.";
+    source = hand.from;
+    ids = hand.ids;
+    if (source === to && to === -1) return;
+  } else if (action === "move") {
+    if (!validZone(g, from) || !validZone(g, to) || from === to || !validSize(size)) return "Mise invalide.";
+    if (g.n === 8) {
+      if (g.hands.length) return "Le trésor est dans une autre main.";
+      ids = g.pieces.map((_, i) => i);
+    } else {
+      ids = pickCoins(g, from, size);
+      if (!ids.length)
+        return g.hands.some((h) => h.from === from)
+          ? "Ces pièces sont déjà en main."
+          : from === -1
+            ? "Tout l’or est placé. Retire une mise pour la déplacer."
+            : "Cette trappe est vide.";
+    }
+  } else return "Commande inconnue.";
+  if (g.n === 8 && ids.length !== g.total) return "La finale se joue en une seule mise.";
+  const error = settle(g, ids, to, c.slot);
+  if (error) return error;
+  if (source !== to)
+    log(
+      g,
+      p,
+      (to < 0 ? "reprend " : source < 0 ? "mise " : "déplace ") +
+        amount(ids.length) +
+        (source < 0 ? "" : " de " + letters[source]) +
+        (to < 0 ? "" : " sur " + letters[to]),
+    );
 }

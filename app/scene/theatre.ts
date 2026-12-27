@@ -1,0 +1,277 @@
+import * as T from "three";
+import { group, renderer, batch, dispose, geometry, clamp, lights, studio, turn } from "./form";
+import { genzo } from "./genzo";
+export type Direction = { pose: () => number; talking: boolean; mood: number; phase: string };
+const { mesh, box, disk, hoop, ball, profile } = studio();
+const black = "~#211419",
+  red = "~#9f2616",
+  gold = "+#e2a840";
+function lantern(root: T.Object3D, x: number) {
+  const lamp = group(root, x, 2.18, 1.58);
+  const line = (y: number, r: number, h: number, c: string) => disk(lamp, c, 0, y, 0, r, r, h);
+  line(-0.19, 0.038, 0.49, black);
+  line(-0.363, 0.144, 0.082, gold);
+  line(-0.447, 0.263, 0.102, black);
+  const coat: [number, number, number, number?][] = [];
+  for (let i = 0; i < 17; i++) {
+    const t = i / 16,
+      r = 0.243 + 0.207 * Math.pow(Math.sin(t * Math.PI), 0.468);
+    coat.push([-1.623 + t * 1.164, r, r]);
+    if (i % 2 === 0) hoop(lamp, "*#921810", 0, -1.623 + t * 1.164, 0, r, 0.014).rotation.x = Math.PI / 2;
+  }
+  profile(lamp, "=#e94a29", coat);
+  line(-1.655, 0.265, 0.119, black);
+  line(-1.734, 0.153, 0.041, gold);
+  line(-1.843, 0.045, 0.243, red);
+  disk(lamp, red, 0, -2.047, 0, 0.043, 0.125, 0.436);
+  ball(lamp, gold, 0, -1.91, 0, 0.081);
+  ball(lamp, "=#ffb951", 0, -1.048, 0.43, 0.236, 0.253, 0.039);
+  hoop(lamp, "=#3c1910", 0, -1.048, 0.466, 0.223, 0.017);
+  for (let i = 0; i < 8; i++) {
+    const a = (turn * i) / 8;
+    ball(
+      lamp,
+      "=#471b12",
+      0.107 * Math.sin(a),
+      -1.048 + 0.107 * Math.cos(a),
+      0.475,
+      0.035,
+      0.063,
+      0.012,
+      10,
+    ).rotation.z = -a;
+  }
+  return lamp;
+}
+function screen(p: T.Object3D, map: T.Texture, w: number, small: boolean) {
+  const scenery = group(p);
+  // One continuous print across the alternating planes of a byōbu.
+  const points: number[] = [],
+    tri: number[] = [],
+    colors: number[] = [],
+    uv: number[] = [];
+  const n = small ? 8 : 16;
+  const phys = w + 1,
+    aspect = phys / 4.61;
+  const crop = 1;
+  const fraction = clamp(aspect / 3, 0.61, 1);
+  const side = clamp(aspect / 3, 1, 1.76);
+  const u = (t: number) => {
+    const step = Math.min(t, 1 - t);
+    const dist = step < 0.194 ? step * side : 0.194 * side + ((0.5 - 0.194 * side) * (step - 0.194)) / 0.306;
+    return 0.5 + ((t < 0.5 ? dist : 1 - dist) - 0.5) * fraction;
+  };
+  for (let i = 0; i < n; i++) {
+    const start = -phys / 2 + (phys * i) / n,
+      x = start + phys / n,
+      z = -3.52 + (i % 2 ? 0.445 : 0),
+      z2 = -7.04 + 0.445 - z;
+    const shade = i % 2 ? 0.81 : 1;
+    points.push(start, -2.32, z, x, -2.32, z2, start, 2.32, z, x, 2.32, z2);
+    const id = i * 4;
+    tri.push(id, id + 1, id + 2, id + 2, id + 1, id + 3);
+    const a = u(i / n),
+      b = u((i + 1) / n);
+    uv.push(a, 0.5 - crop * 0.5, b, 0.5 - crop * 0.5, a, 0.5 + crop * 0.5, b, 0.5 + crop * 0.5);
+    for (const t of [0.86, 0.86, 1, 1]) colors.push(t * shade, t * shade, t * shade);
+    box(scenery, "=#7a4926", start, 0, z + 0.003, 0.017, 4.7, 0.018);
+    for (const y of [-1.53, 1.72]) box(scenery, gold, start, y, z + 0.016, 0.041, 0.241, 0.026);
+  }
+  mesh(scenery, geometry(points, tri, colors, uv), new T.MeshBasicMaterial({ map, vertexColors: true }));
+  const porch = group(p, 0, 0, -1.56);
+  // Joinery, crossbars and gilt caps.
+  box(porch, black, 0, -1.996, 0, w + 1, 0.47, 0.251);
+  box(porch, red, 0, -1.882, 0.151, w + 1, 0.089, 0.133);
+  box(porch, gold, 0, -1.79, 0.188, w + 1, 0.033, 0.074);
+  box(porch, black, 0, -1.448, 0, w + 1, 0.136, 0.184);
+  box(porch, red, 0, -1.39, 0.098, w + 1, 0.122, 0.11);
+  box(porch, gold, 0, -1.309, 0.065, w + 1, 0.031, 0.108);
+  for (let i = 0; i <= Math.ceil(w); i++) {
+    const x = i - w / 2;
+    box(porch, black, x, -1.664, 0, 0.105, 0.493, 0.122);
+    if (i % 3 === 0) {
+      box(porch, red, x, -1.48, 0.174, 0.198, 0.942, 0.198);
+      ball(porch, gold, x, -1.017, 0.166, 0.126, 0.23, 0.13);
+      box(porch, black, x, -1.17, 0.166, 0.271, 0.111, 0.251);
+    }
+  }
+  for (const s of [-1, 1]) {
+    const x = (w / 2 - 0.138) * s;
+    disk(porch, red, x, 0, 0.563, 0.239, 0.278, 5);
+    for (const y of [-1.471, -1.298, 1.923]) {
+      disk(porch, black, x, y, 0.565, 0.298, 0.298, 0.142);
+      disk(porch, gold, x, y + 0.056, 0.565, 0.302, 0.302, 0.027);
+    }
+  }
+  box(porch, black, 0, 2.077, 0, w + 1, 0.23, 0.52);
+  box(porch, gold, 0, 1.968, 0.285, w + 1, 0.027, 0.039);
+  const lamps = small ? [] : [lantern(porch, -w / 2 + 0.752), lantern(porch, w / 2 - 0.752)];
+  batch(p);
+  return { porch, scenery, lamps };
+}
+function air(root: T.Object3D) {
+  const pts: number[] = [],
+    tri: number[] = [];
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const t = turn * (i / 14 - 0.25),
+      r = i % 2 === 0 ? 0.077 : 0.189;
+    pts.push(r * Math.cos(t), r * Math.sin(t), i % 2 ? 0.012 : 0.051);
+    tri.push(14, i, (i + 1) % count);
+  }
+  pts.push(0, 0, 0);
+  const geo = geometry(pts, tri);
+  const leaves = Array.from({ length: 11 }, (_, i) => {
+    const leaf = new T.Mesh(
+      geo,
+      new T.MeshLambertMaterial({ side: T.DoubleSide, color: [0xd23a12, 0xff861a, 0xffb52c][i % 3] }),
+    );
+    root.add(leaf);
+    return leaf;
+  });
+  return leaves;
+}
+export function theatre(
+  canvas: HTMLCanvasElement,
+  anchor: HTMLElement,
+  latest: () => Direction,
+  fail: () => void,
+) {
+  const r = renderer(canvas, false);
+  const scene = new T.Scene();
+  lights(scene);
+  const camera = new T.OrthographicCamera(-1, 1, 2.12, -2.12, 0.1, 80);
+  camera.position.z = 12;
+  // Fewer subdivisions on the small bust, full meshes in the large portrait.
+  const { actor, run } = genzo(scene, canvas.clientHeight * (devicePixelRatio || 1) < 470);
+  const leaves = air(scene);
+  const tex = new T.TextureLoader().load(
+    "/vagues.webp",
+    () => {
+      needs = true;
+    },
+    undefined,
+    () => {},
+  );
+  tex.colorSpace = T.SRGBColorSpace;
+  const bg = group(scene);
+  let set: ReturnType<typeof screen> | undefined;
+  let width = 0,
+    h = 0,
+    w = 0,
+    x = 0,
+    y = 0,
+    px = 0,
+    py = 0,
+    prev = 0,
+    needs = true,
+    alive = true,
+    displayed = true;
+  const resize = () => {
+    const bound = canvas.getBoundingClientRect();
+    const a = anchor.getBoundingClientRect();
+    if (!bound.width || !bound.height) return;
+    const scale = 4.24 / bound.height;
+    width = bound.width * scale;
+    actor.position.x = (a.x + a.width / 2 - bound.x) * scale - width / 2;
+    actor.position.y = 0.008;
+    const s = clamp((a.width * scale) / 3.506, 0.743, 1);
+    actor.scale.setScalar(s);
+    if (w !== bound.width || h !== bound.height) {
+      w = bound.width;
+      h = bound.height;
+      r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8, Math.sqrt(1000000 / (w * h))));
+      r.setSize(w, h, false);
+      camera.left = -width / 2;
+      camera.right = width / 2;
+      camera.updateProjectionMatrix();
+      if (set) {
+        dispose(bg, true);
+        bg.clear();
+      }
+      set = screen(bg, tex, width, width < 10);
+    }
+    needs = true;
+  };
+  const move = (e: PointerEvent) => {
+    const a = anchor.getBoundingClientRect();
+    x = clamp(((e.clientX - a.left - a.width / 2) / window.innerWidth) * 1.32, -1, 1);
+    y = clamp(((e.clientY - a.top - a.height * 0.455) / window.innerHeight) * 1.82, -1, 1);
+  };
+  const leave = () => {
+    x = 0;
+    y = 0;
+  };
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const ro = new ResizeObserver(resize);
+  ro.observe(anchor);
+  ro.observe(canvas);
+  const io = new IntersectionObserver((events) => {
+    displayed = events[0].isIntersecting;
+    needs = true;
+  });
+  io.observe(canvas);
+  window.addEventListener("pointermove", move, { passive: true });
+  window.addEventListener("blur", leave);
+  canvas.addEventListener("webglcontextlost", fail);
+  const offset = performance.now();
+  let id = 0,
+    lastPose = -1,
+    lastPhase = "",
+    lastTalk = false;
+  const animate = (now: number) => {
+    if (!alive) return;
+    id = requestAnimationFrame(animate);
+    if (!displayed || document.hidden || !set) return;
+    const data = latest(),
+      quiet = reduce.matches;
+    const pose = data.pose(),
+      talking = data.talking;
+    if (quiet && !needs && pose === lastPose && talking === lastTalk && lastPhase === data.phase) return;
+    if (!needs && now - prev < (talking ? 25 : 38)) return;
+    const delta = clamp((now - prev) / 145);
+    prev = now;
+    needs = false;
+    px += (x - px) * delta;
+    py += (y - py) * delta;
+    const t = (now - offset) * 0.001;
+    run(t, { ...data, pose, tx: px, ty: py, quiet });
+    lastPose = pose;
+    lastPhase = data.phase;
+    lastTalk = talking;
+    if (!quiet) {
+      set.scenery.position.x = px * -0.188;
+      set.scenery.position.y = py * 0.119;
+      set.porch.position.x = px * -0.041;
+      set.lamps.forEach((l, i) => {
+        l.rotation.z = 0.112 * Math.sin(t * 1.611 + i * 2.7) + px * 0.027;
+      });
+    }
+    leaves.forEach((m, i) => {
+      const u = (t * (0.078 + (i % 4) * 0.009) + i * 0.384) % 1;
+      m.visible = !quiet;
+      m.position.set(
+        (((i * 0.394) % 1) - 0.5) * width + 0.635 * Math.sin(t * 0.774 + i) + u * 1.15 - px * 0.23,
+        2.48 - u * 5.11 + 0.187 * Math.cos(i + t * 2.07),
+        i % 3 ? -0.976 : -0.53,
+      );
+      m.rotation.set(i + t * 1.11, t * 1.523 + i * 0.619, t * 1.041 + i * 0.284);
+      m.scale.setScalar(i % 3 ? 0.62 : 0.87);
+    });
+    r.render(scene, camera);
+    canvas.dataset.ready = "true";
+  };
+  resize();
+  id = requestAnimationFrame(animate);
+  return () => {
+    alive = false;
+    cancelAnimationFrame(id);
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("blur", leave);
+    canvas.removeEventListener("webglcontextlost", fail);
+    ro.disconnect();
+    io.disconnect();
+    dispose(scene);
+    r.dispose();
+  };
+}

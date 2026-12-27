@@ -56,6 +56,37 @@ try {
   assert.equal(remote.drag, 5);
   assert.equal(remote.player, guest.me);
   console.log("Six mises simultanées, protection contre les doublons et curseur avec pile vérifiés.");
+  const spot = { zone: "gold", x: 0.32, y: 0.47 };
+  const coin = twice.view.game.pieces.findIndex((q) => q.zone === -1);
+  const claims = await Promise.all(
+    [0, 1].map((i) =>
+      call(i, "lift", { coin, round, from: -1, point: spot, grip: "p" + i, op: "hand" + i, amount: 1 }),
+    ),
+  );
+  assert.equal(claims.filter((r) => !r.error).length, 1);
+  const winner = claims.findIndex((r) => !r.error);
+  assert.equal((await call(winner, "cancel", { round, grip: "p" + winner })).view.game.hands.length, 0);
+  const held = await Promise.all(
+    players.map((_, i) =>
+      call(i, "lift", { round, point: spot, from: -1, grip: "pair-" + i, op: "lift-" + i, amount: 1 }),
+    ),
+  );
+  for (const h of held) assert.ok(!h.error, h.error);
+  const all = (await call(0, "sync")).view.game.hands;
+  assert.equal(all.length, 6);
+  assert.equal(new Set(all.map((h) => h.ids[0])).size, 6);
+  assert.match((await call(0, "clear", { round })).error, /reposées/);
+  const placed = await Promise.all(
+    players.map((_, i) => call(i, "drop", { round, to: i % 3, slot: i, grip: "pair-" + i, op: "drop-" + i })),
+  );
+  for (const d of placed) assert.ok(!d.error, d.error);
+  const settled = (await call(0, "sync")).view.game;
+  assert.equal(settled.hands.length, 0);
+  assert.deepEqual(settled.piles, [12, 12, 12, 0]);
+  assert.equal(settled.pieces.filter((q) => q.zone === -1).length, 14);
+  const replay = (await call(2, "drop", { round, to: 2, slot: 2, grip: "pair-2", op: "drop-2" })).view.game;
+  assert.deepEqual(replay.pieces, settled.pieces);
+  console.log("Conflit de prise, six mains en parallèle, dépôts simultanés et répétition réseau vérifiés.");
   await call(0, "leave");
   const next = await call(1, "sync");
   assert.equal(next.view.people[0].id, guest.me);

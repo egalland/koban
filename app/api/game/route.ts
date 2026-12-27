@@ -1,3 +1,4 @@
+import { pointOf, renew, readyHand } from "@/lib/coins";
 import { env } from "cloudflare:workers";
 import { advance, empty, play, reveal, type Hidden } from "@/lib/game";
 import { CAP, type Command, type Person, type Pointer, type Reply, type View, type Point } from "@/lib/types";
@@ -41,7 +42,7 @@ function member(input: Command, people: Member[], now: number): Member {
 function view(r: Row, s: State, me: string, now: number, points: Ping[] = []): View {
   const people = s.people.map(({ id, name, color }) => ({ id, name, color }));
   const cursors: Pointer[] = points.flatMap(({ player, seen, point }) =>
-    point && player !== me && seen > now - 3200 && people.some((p) => p.id === player)
+    point && player !== me && seen > now - 12800 && people.some((p) => p.id === player)
       ? [{ ...JSON.parse(point), player, at: seen }]
       : [],
   );
@@ -60,19 +61,8 @@ function view(r: Row, s: State, me: string, now: number, points: Ping[] = []): V
   };
 }
 function pointJson(input?: Point | null) {
-  if (
-    !input ||
-    typeof input.zone !== "string" ||
-    !/^([a-z0-9-]{1,14})$/.test(input.zone) ||
-    ![input.x, input.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)
-  )
-    return null;
-  return JSON.stringify({
-    zone: input.zone,
-    x: +input.x.toFixed(3),
-    y: +input.y.toFixed(3),
-    drag: [1, 5, 10, 50].includes(input.drag || 0) ? input.drag : 0,
-  });
+  const p = pointOf(input);
+  return p ? JSON.stringify(p) : null;
 }
 
 export async function GET() {
@@ -162,6 +152,12 @@ async function handle(input: Command) {
     let dirty = before !== s.people.length || now - r.updated > 12000;
     let error: string | undefined;
     if (advance(s.game, s.people, now)) dirty = true;
+    if (p && action === "sync") {
+      if (input.resume === true && s.game.hands.some((h) => h.player === p!.id)) {
+        s.game.hands = s.game.hands.filter((h) => h.player !== p!.id);
+        dirty = true;
+      } else if (renew(s.game, p, pointOf(input.point), now)) dirty = true;
+    }
     if (join) {
       if (s.people.length >= CAP) return json({ error: "Le salon est complet." }, 409);
       p = member(input, s.people, now);
@@ -169,12 +165,15 @@ async function handle(input: Command) {
       dirty = true;
     } else if (p && action === "leave") {
       s.people = s.people.filter((q) => q.id !== p!.id);
+      readyHand(s.game, s.people, now);
       dirty = true;
     } else if (p && action !== "sync" && !(op && p.ops.includes(op))) {
       if (action === "lock" && p.id === s.people[0].id && !s.solo) {
         s.locked = !!input.locked;
       } else {
+        const hands = s.game.hands.length;
         error = play(s.game, s.people, p, input, now);
+        if (hands !== s.game.hands.length) dirty = true;
       }
       if (!error) {
         dirty = true;

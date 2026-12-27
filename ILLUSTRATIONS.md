@@ -1,6 +1,6 @@
 # Illustrations de Kōban
 
-Les trois éléments graphiques ont été générés avec l’outil intégré ImageGen, puis encodés en WebP pour le jeu. Les consignes d’origine sont reproduites ici.
+Les six illustrations et textures ont été générées avec l’outil intégré ImageGen, puis encodées en WebP pour le jeu. Les consignes d’origine sont reproduites ici.
 
 ## Maître Genzō
 
@@ -20,3 +20,27 @@ Use case: logo-brand. Design a custom hand-lettered game title wordmark. Transpa
 [Décor des salons et du plateau](public/brumes.webp)
 
 Use case: stylized-concept. A very wide horizontal traditional Japanese ink wash landscape, 3 to 1 panoramic (very long and low). A decorative background for a game, on luminous very pale warm ivory washi paper. A dreamlike tranquil lakeshore of Japan at early morning. Far left quarter of the picture, a masterfully painted small scarlet vermilion torii gate in shallow water on a bank edged by a sweeping black ink pine tree and rocks, delicate reflections and a thin brush arc of a few tiny black distant birds. On the FAR RIGHT ONLY an intricate black-ink Japanese pagoda and buildings nestled among pines on a hillside, with winding trails of mist. Faintest possible hint of vague grayscale mountains in the background. The entire middle half must be empty light cream paper with almost nothing in it, because a small text will be placed there later. The scenery should be concentrated near left and right at mid-height. Grey and black diluted ink, the torii is the only accent of muted red. Meditative, sophisticated lively and loose expressive brush strokes, atmospheric, beautiful detail, ample soft white space. Loose fading edges to wash into ivory paper. No human, NO TEXT, NO glyphs, no writing, no seals, no framing borders.
+
+## Estampe sur le paravent
+
+[La vague et le mont Fuji](public/vagues.webp)
+
+Use case: stylized-concept. A stunning long panoramic Japanese ukiyo-e woodblock printed landscape on thick warm washi paper. 3:1 aspect ratio. An original design in the spirit of Japanese 19th-century blue wave coastal prints. Intended to be printed on a grand folding screen behind a stage, paint just the actual panoramic artwork edge to edge, NO real screen or frame, no divisions. Entering from the extreme LEFT edge, a beautifully iconic energetic huge indigo curling wave with very intricate sculptural cream foam fingers carved in navy woodcut outlines; sprays of cream droplets. Far RIGHT another slightly smaller blue crashing wave curls inward with a few red maple leaves. Waves should be within the OUTSIDE quarters of the artwork. Between them rolls a gracefully patterned lapis and deep teal sea below, a shimmering ochre horizontal horizon with low banks of swirling cream japanese clouds, layers of silhouetted misty golden hills and distant indigo cliffs, and a distinct small elegant snow-capped Fuji on the horizon centered at x=61%, y=54%, with a vibrant vermilion red sun centered above halfway at x=75%, y=30%. Several tiny black flying birds. Warm ochre ivory paper sky with streaks of antique metallic gold leaf, beautiful contrast with the intricate rich deep indigo on water. Profound depth through layered outlined shape silhouettes and fine traditional hatching, woodgrain and slight antique print ink irregularities. Emblematic, crisp, richly detailed, graphic and alive, gorgeous restrained color balance. There are NO PEOPLE, NO writing of any kind, no calligraphy, no letters, no seals, absolutely no text, no signs, no borders, no architecture or UI.
+
+## Motifs des trappes
+
+[La grue, la carpe, le dragon et le tigre](public/trappes.webp)
+
+Use case: stylized-concept. A game texture atlas, a landscape 2:1 image of FOUR EQUAL rectangular horizontal panels arranged in a perfectly aligned 2 BY 2 GRID. Top-down orthographic flat lacquer surface, edge to edge, absolutely no perspective, no shadows or gaps between panels. A single solid very dark indigo-black Japanese satin urushi lacquer ground, with delicate nearly black indigo tone-on-tone traditional Japanese blue seigaiha pattern on all four panels. No text. Each rectangular panel features a masterful intricate Edo era GOLD MAKI-E painting in metallic gold and burnished brass with fine hatching. Concentrate each animal emblem in a balanced circle at the exact center of each rectangle (midpoint of each quadrant), diameter 70% of rectangle height, with fine gold windswept cloud filigree trailing out towards the left and right sides. Each occupies one quadrant. TOP LEFT a beautiful flying crane with spread wings amongst gold clouds. TOP RIGHT a gold Japanese carp fish arcing high over stylized gold waves. BOTTOM LEFT a sinuous coiled east Asian dragon amidst curling mist. BOTTOM RIGHT a crouching majestic Japanese tiger in bamboo. Very legible powerful silhouettes, rich crossed gold line work, tasteful ornate luxe Japanese lacquer box illustration, restrained graphic visual hierarchy, plenty of dark navy negative space. No characters, no white, no writing, no letters, no seals, absolutely no borders, no bars, no inset margin or paper. The four tiles meet EXACTLY on the horizontal and vertical midlines.
+
+## Face gravée des pièces
+
+[Le kōban à la fleur de chrysanthème](public/koban-or.webp)
+
+Use case: product-shot game asset. A single gorgeous ochre gold Japanese koban, vertically elongated oval, rounded flat lightly irregular hammered rim, on a transparent background. Directly overhead with absolutely NO perspective, seen perfectly face on from above, perfectly upright (long axis vertical) centralized and isolated. The exterior silhouette is a smooth clean ellipse, 68% as wide as it is tall, very rounded top and bottom. Fill the image with the face of the ONE oval gold piece. A minted gold double raised rim, glowing lemon gold burnished highlights, dark amber lowlights. Meticulously detailed but boldly legible, designed for use as a texture on a small three dimensional videogame coin. Parallel engraved horizontal fine fluted chisel marks in the gold field like a traditional Japanese koban, an embossed 12-petal imperial chrysanthemum rosette mon in a fine raised circular bezel as the large central motif, tiny raised diamond on top and bottom. Beautifully stylized high contrast PBR satin precious yellow gold with warm reflected light. Entirely solid gold. No text, no writing or letters, no numbers, no symbols outside the engraving, no holes in the coin. No shadow outside, no black background, no cast shadow, no view of the side, just the top face, real transparency.
+
+## Modèles en volume
+
+Les modèles sont construits dans [le module de scène](app/scene). Le relief de chaque pièce est éclairé sur un disque elliptique. Chaque trappe reçoit deux battants avec un axe indépendant. L’estampe est répartie sur les pans successifs du paravent. Genzō est assemblé à partir de surfaces et de mèches courbes, avec des articulations pour les yeux, les sourcils, le visage, la barbe et l’éventail.
+
+[Les poses de repli](public/genzo-poses.webp) ont été rendues à partir de ce modèle pour les appareils qui ne disposent pas de WebGL 2.

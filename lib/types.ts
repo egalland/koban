@@ -1,6 +1,15 @@
 export type Phase = "lobby" | "theme" | "think" | "bet" | "suspense" | "answer" | "end";
 export type Person = { id: string; name: string; color: number };
-export type Point = { zone: string; x: number; y: number; drag?: number };
+export type Point = { zone: string; x: number; y: number; drag?: number; grip?: string };
+export type Hand = {
+  player: string;
+  grip: string;
+  from: number;
+  ids: number[];
+  expires: number;
+  point: Point;
+};
+export type Piece = { zone: number; slot: number };
 export type Pointer = Point & { player: string; at: number };
 export type Session = { room: string; key: string };
 export type Listing = { id: string; title: string; count: number; locked: boolean; phase: Phase };
@@ -22,6 +31,9 @@ export type Board = {
   question: string;
   options: string[];
   piles: number[];
+  pieces: Piece[];
+  hands: Hand[];
+  fixed: boolean;
   moves: Log[];
   history: Round[];
   correct: number;
@@ -57,6 +69,10 @@ export type Command = {
   amount?: number;
   point?: Point | null;
   op?: string;
+  resume?: boolean;
+  coin?: number;
+  slot?: number;
+  grip?: string;
 };
 export type Reply = { view?: View; session?: Session; error?: string; rooms?: Listing[]; expired?: boolean };
 export const K = 5000,

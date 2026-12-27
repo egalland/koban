@@ -94,11 +94,14 @@ export function useRoom(notify: (s: string) => void) {
   const inside = !!view;
   useEffect(() => {
     if (inside) return;
-    void list();
+    const start = window.setTimeout(list, 0);
     const id = setInterval(() => {
       if (!document.hidden) void list();
     }, 6000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      window.clearTimeout(start);
+    };
   }, [inside, list]);
   const open = useCallback(
     async (c: Command) => {
@@ -134,30 +137,48 @@ export function useRoom(notify: (s: string) => void) {
         const current: Session = JSON.parse(value);
         if (current.room && current.key) {
           sess.current = current;
-          void open({ ...current, action: "sync", point: null });
+          const id = window.setTimeout(
+            () => void open({ ...current, action: "sync", point: null, resume: true }),
+            0,
+          );
+          return () => window.clearTimeout(id);
         }
       }
     } catch {}
   }, [open]);
-  function act(c: Command) {
-    const session = sess.current;
-    if (!session || !live.current) return;
-    const cmd = { ...session, ...c, op: crypto.randomUUID(), round: live.current.game.round };
-    const ticket = mode.current;
-    queue.current = queue.current.then(async () => {
-      if (mode.current !== ticket) return;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const start = Date.now();
-        try {
-          const reply = await send(cmd);
-          if (mode.current === ticket) accept(reply, start);
-          return;
-        } catch {
-          if (attempt && mode.current === ticket) notify("Mauvaise connexion. Vérifie la dernière mise.");
+  const act = useCallback(
+    (c: Command): Promise<Reply | undefined> => {
+      const session = sess.current;
+      if (!session || !live.current) return Promise.resolve(undefined);
+      const cmd = { ...session, ...c, op: crypto.randomUUID(), round: live.current.game.round };
+      const ticket = mode.current;
+      const op = queue.current.then(async () => {
+        if (mode.current !== ticket) return;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const start = Date.now();
+          try {
+            const reply = await send(cmd);
+            if (mode.current === ticket) {
+              accept(reply, start);
+              return reply;
+            }
+            return;
+          } catch {
+            if (attempt && mode.current === ticket) notify("Mauvaise connexion. Vérifie la dernière mise.");
+          }
         }
-      }
-    });
-  }
+      });
+      queue.current = op.then(
+        () => {},
+        () => {},
+      );
+      return op;
+    },
+    [accept, notify],
+  );
+  const locate = useCallback((p: Point | null) => {
+    point.current = p;
+  }, []);
   function leave() {
     const current = sess.current;
     ++mode.current;
@@ -187,24 +208,34 @@ export function useRoom(notify: (s: string) => void) {
         v = live.current;
       const timeout = v.game.until ? v.game.until - start - offset.current : Infinity;
       const moving = point.current !== lastSent.current;
+      const holding = !!point.current?.grip;
       const delay = document.hidden
-        ? 4800
+        ? 4000
         : v.solo
-          ? 11000
+          ? holding
+            ? 1550
+            : 11000
           : moving
-            ? 135
-            : v.game.phase === "lobby"
-              ? 720
-              : 340;
+            ? 80
+            : v.game.hands?.length
+              ? 100
+              : v.game.phase === "lobby"
+                ? 620
+                : v.game.phase === "bet"
+                  ? 195
+                  : 360;
       if (start - previous < delay && timeout > 0) {
-        scheduled = window.setTimeout(poll, 60);
+        scheduled = window.setTimeout(
+          poll,
+          Math.max(12, Math.min(v.solo ? 100 : 38, delay - (start - previous), timeout)),
+        );
         return;
       }
       running = true;
       previous = start;
       const cmd: Command = { ...sess.current, action: "sync" };
-      if (!v.solo && (moving || start - heartbeat.current > 7500)) {
-        cmd.point = moving ? point.current : null;
+      if ((!v.solo || holding) && (moving || start - heartbeat.current > (holding ? 1750 : 5300))) {
+        cmd.point = document.hidden ? null : point.current;
         lastSent.current = point.current;
         heartbeat.current = start;
       }
@@ -217,7 +248,7 @@ export function useRoom(notify: (s: string) => void) {
         failed = true;
       } finally {
         running = false;
-        if (!stopped) scheduled = window.setTimeout(poll, failed ? 1500 : 55);
+        if (!stopped) scheduled = window.setTimeout(poll, failed ? 1500 : 20);
       }
     }
     function wake() {
@@ -237,7 +268,7 @@ export function useRoom(notify: (s: string) => void) {
       document.removeEventListener("visibilitychange", wake);
     };
   }, [inside, accept]);
-  return { view, seconds, open, act, leave, rooms, list, loading, offline, point };
+  return { view, seconds, open, act, leave, rooms, list, loading, offline, locate };
 }
 
 export function useVoice(v: View | null, seconds: number, notify: (s: string) => void) {
@@ -248,25 +279,35 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
   const [available, setAvailable] = useState<string[]>([]),
     [chosen, pick] = useState("");
   useEffect(() => {
-    n.speaking = speaking;
-    n.error = () => {
+    n.subscribe(speaking, () => {
       on(false);
       save("voice", "0");
       notify("Voix française indisponible ici. Essaie une voix dans les réglages du jeu.");
-    };
-    n.speed = Number(read("speed", "1")) || 1;
-    rate(n.speed);
-    n.voice = read("speaker");
-    pick(n.voice);
+    });
+    n.configure(Math.min(1.3, Math.max(0.8, Number(read("speed", "1")) || 1)), read("speaker"));
     const refresh = () => setAvailable(frenchVoices().map((v) => v.name));
-    refresh();
-    on(read("voice") === "1");
+    const init = window.setTimeout(() => {
+      refresh();
+      rate(n.speed);
+      pick(n.voice);
+      on(read("voice") === "1");
+    }, 0);
     window.speechSynthesis?.addEventListener?.("voiceschanged", refresh);
     return () => {
-      n.stop();
+      window.clearTimeout(init);
+      n.release();
       window.speechSynthesis?.removeEventListener?.("voiceschanged", refresh);
     };
   }, [n, notify]);
+  useEffect(() => {
+    if (!enabled) return;
+    document.addEventListener("pointerdown", n.unlock, true);
+    document.addEventListener("keydown", n.unlock, true);
+    return () => {
+      document.removeEventListener("pointerdown", n.unlock, true);
+      document.removeEventListener("keydown", n.unlock, true);
+    };
+  }, [n, enabled]);
   function replay() {
     if (!enabled) {
       on(true);
@@ -305,6 +346,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
   return {
     enabled,
     talking,
+    pose: n.pose,
     toggle,
     replay,
     speed,
@@ -312,13 +354,14 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     chosen,
     setSpeed: (s: number) => {
       rate(s);
-      n.speed = s;
+      n.configure(s, n.voice);
       save("speed", String(s));
     },
     choose: (name: string) => {
       pick(name);
-      n.voice = name;
+      n.configure(n.speed, name);
       save("speaker", name);
+      if (enabled) n.speak(v ? reading(v.game, v.solo) : welcome);
     },
   };
 }

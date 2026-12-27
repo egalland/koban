@@ -1,4 +1,5 @@
 "use client";
+import { Presenter } from "./presenter";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   UsersRound,
@@ -73,7 +74,7 @@ function Rules() {
   return (
     <div className="rules">
       <p>
-        <b>Le trésor</b> • Tu commences avec 50 piles de 5 000 kōbans fictifs. L’or qui survit à la huitième
+        <b>Le trésor</b> • Tu commences avec 50 pièces de 5 000 kōbans fictifs. L’or qui survit à la huitième
         question est à toi.
       </p>
       <p>
@@ -86,9 +87,9 @@ function Rules() {
         deux groupes.
       </p>
       <p>
-        <b>Les trappes</b> • Choisis une somme et touche une réponse, ou fais glisser l’or. Tu peux reprendre
-        une mise avec le bouton moins. Laisse toujours une trappe vide. Seul l’or sur la bonne réponse est
-        sauvé. Tout ce qui reste en réserve au gong est perdu.
+        <b>Les trappes</b> • Prends 1, 5 ou 10 pièces, ou tout l’or. Glisse-les sur une trappe, entre deux
+        trappes ou vers la réserve. Tu peux aussi toucher une réponse, + ou −. Laisse toujours une trappe
+        vide. Seul l’or sur la bonne réponse est sauvé. Tout ce qui reste en réserve au gong est perdu.
       </p>
       <p>
         <b>Le sceau du shōgun</b> • Il suit ta plus grosse mise aux quatre premières questions. Touche le
@@ -101,8 +102,9 @@ function Rules() {
       </p>
       <p>
         <b>En équipe</b> • Jusqu’à six personnes partagent le même trésor et voient les curseurs des autres.
-        L’hôte peut lancer les mises et les valider en avance. Un salon verrouillé reste visible. Son code est
-        obligatoire pour y entrer.
+        Chacun peut déplacer ses pièces au même moment. Une pièce tenue reste à son emplacement d’origine
+        jusqu’à ce qu’elle soit posée. L’hôte peut lancer les mises et les valider en avance. Un salon
+        verrouillé reste visible. Son code est obligatoire pour y entrer.
       </p>
     </div>
   );
@@ -129,10 +131,12 @@ export default function Home() {
   const voice = useVoice(v, room.seconds, notify);
   const host = v && v.me === v.people[0].id;
   useEffect(() => {
-    const start = read("name") || names[Math.floor(Math.random() * names.length)];
-    name(start);
-    save("name", start);
-    edit(start);
+    const init = window.setTimeout(() => {
+      const start = read("name") || names[Math.floor(Math.random() * names.length)];
+      name(start);
+      save("name", start);
+      edit(start);
+    }, 0);
     const route = () => {
       const match = location.hash.match(/^#salon=([a-z0-9]{6})$/i);
       if (match) {
@@ -142,9 +146,13 @@ export default function Home() {
         history.replaceState(null, "", location.pathname);
       }
     };
-    route();
+    const routed = window.setTimeout(route, 0);
     window.addEventListener("hashchange", route);
-    return () => window.removeEventListener("hashchange", route);
+    return () => {
+      window.clearTimeout(init);
+      window.clearTimeout(routed);
+      window.removeEventListener("hashchange", route);
+    };
   }, []);
   const hide = () => {
     show(null);
@@ -302,11 +310,19 @@ export default function Home() {
       {!v ? (
         <main>
           <section className="hero">
-            <div className="painting" />
+            {voice.enabled && pop !== "settings" ? (
+              <div className="painting onAir">
+                <Presenter voice={voice} phase="welcome" mood={0.72} />
+              </div>
+            ) : (
+              <div className="painting" />
+            )}
             <div className="wrap">
               <div className="intro">
                 <h1>
-                  <img src="/koban.webp" alt="Kōban" fetchPriority="high" />
+                  <picture>
+                    <img width={1150} height={383} src="/koban.webp" alt="Kōban" fetchPriority="high" />
+                  </picture>
                 </h1>
                 <div className="subtitle">
                   <span />
@@ -450,6 +466,9 @@ export default function Home() {
       )}
       {pop === "settings" && (
         <Modal title="Voix de Genzō" close={hide}>
+          <div className="previewHost">
+            <Presenter voice={voice} phase="welcome" center />
+          </div>
           <button className="access" onClick={voice.toggle}>
             {voice.enabled ? <Volume2 /> : <VolumeX />}
             <span>Lecture du présentateur</span>
@@ -459,7 +478,7 @@ export default function Home() {
             Voix française
             <div className="select">
               <select value={voice.chosen} onChange={(e) => voice.choose(e.target.value)}>
-                <option value="">Automatique</option>
+                <option value="">Genzō · voix grave du dojo</option>
                 {voice.available.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
@@ -479,8 +498,8 @@ export default function Home() {
             />
           </label>
           <p className="hint">
-            Les voix dépendent de ton appareil. Ces réglages ne changent ni le chrono ni le son des autres
-            joueurs.
+            La voix de Genzō est intégrée au jeu. Les autres voix viennent de ton appareil. Tes réglages sont
+            personnels.
           </p>
           <button className="ink" onClick={voice.replay}>
             <Volume2 />

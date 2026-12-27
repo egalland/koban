@@ -1,0 +1,1429 @@
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.playing {
+  --header: clamp(50px, 7dvh, 64px);
+}
+.playing .wrap {
+  width: min(94%, 1280px);
+}
+.playfield .board {
+  padding: 0 0 16px;
+}
+.playfield .hud {
+  min-height: clamp(52px, 7.3dvh, 74px);
+}
+.playing .top {
+  background: #fff5e3b8;
+}
+.playing .top .round {
+  height: 36px;
+  width: 36px;
+}
+.treasure small {
+  font-size: 0.77rem;
+}
+.treasure b {
+  font-size: clamp(1.16rem, 1.9vw, 1.6rem);
+}
+.speaker,
+.previewHost,
+.lobbyHost {
+  position: relative;
+  isolation: isolate;
+  border: 2px solid #40251d;
+  outline: 1px solid #ecc489;
+  outline-offset: -4px;
+  box-shadow:
+    0 4px 0 #41170927,
+    0 8px 17px #3a130d21;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #d1a569;
+}
+.speaker {
+  --spot: 30%;
+  margin: 0 0 clamp(10px, 1.85dvh, 23px);
+  gap: 0;
+  min-height: clamp(165px, 26dvh, 285px);
+  padding: 16px 0;
+}
+.theme .speaker {
+  --spot: 38%;
+  min-height: clamp(216px, 37dvh, 398px);
+}
+.theme .bubble h1 {
+  font-size: clamp(1.66rem, 2.4vw, 2.39rem);
+  line-height: 1.13;
+}
+.themePanel {
+  padding: clamp(7px, 2.2dvh, 32px) 0;
+}
+.twoThemes button {
+  min-height: clamp(126px, 19dvh, 182px);
+}
+.twoThemes {
+  margin: clamp(14px, 2.7dvh, 32px) auto 13px;
+}
+.theatre,
+.tableView,
+.theatre canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.theatre {
+  background: #dcab70 url(/vagues.webp) center/100% 100% no-repeat;
+  z-index: -1;
+}
+.theatre .actorSpace {
+  position: absolute;
+  width: var(--spot, 100%);
+  height: 100%;
+  top: 0;
+  left: 2%;
+}
+.theatre.center .actorSpace {
+  left: 0;
+}
+.theatre:not(:has(canvas[data-ready])) .actorSpace,
+.theatre.flat .actorSpace {
+  background-image: url(/genzo-poses.webp);
+  background-repeat: no-repeat;
+  aspect-ratio: 420/340;
+  height: 100%;
+  width: auto;
+  left: calc(2% + var(--spot, 100%) / 2);
+  transform: translateX(-50%);
+  background-size: 500% 200%;
+  background-position: 0 0;
+}
+.theatre.center:not(:has(canvas[data-ready])) .actorSpace,
+.theatre.center.flat .actorSpace {
+  left: 50%;
+}
+.theatre.flat canvas {
+  display: none;
+}
+.lobbyHost {
+  height: clamp(140px, 22vh, 232px);
+  max-width: 780px;
+  margin: 0 auto 16px;
+}
+.lobbyHost + img {
+  display: none;
+}
+.previewHost {
+  height: clamp(96px, 19dvh, 180px);
+  margin-bottom: 13px;
+}
+.actorGap {
+  width: calc(var(--spot) + 1%);
+  flex: none;
+  pointer-events: none;
+}
+.bubble {
+  margin-right: clamp(90px, 18%, 218px);
+  background: linear-gradient(112deg, #fff3d4, #fff8e6 36%, #fff5dcf5);
+  border: 1px solid #6d3e1d;
+  box-shadow:
+    0 2px 0 #fff0bd inset,
+    0 -3px 0 #c9894642 inset,
+    0 5px 16px #2b140d66,
+    0 0 0 4px #f7da99ad;
+  padding: clamp(12px, 1.8dvh, 23px) clamp(18px, 2vw, 34px);
+  border-radius: 8px;
+}
+.bubble:before {
+  background: #fff3d6;
+  border-color: #6d3e1d;
+  box-shadow: -3px 3px 0 #f7da99ad;
+}
+.bubble h1 {
+  color: #291b13;
+  font-size: clamp(1.28rem, 2.03vw, 1.945rem);
+  text-wrap: pretty;
+  letter-spacing: -0.02em;
+}
+.source {
+  color: #a72413;
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+.repeat {
+  border-radius: 50%;
+  background: #c4471a11;
+}
+.gauge {
+  position: absolute;
+  right: 4.7%;
+  width: 11%;
+  min-width: 0;
+  align-items: center;
+  color: #fff4d8;
+  gap: 6px;
+}
+.gauge strong {
+  border: 3px solid #472419;
+  box-shadow:
+    0 0 0 2px #efbb61,
+    0 5px 8px #2e140a75;
+  color: #321b0d;
+  width: clamp(64px, 6.1vw, 90px);
+  height: auto;
+  aspect-ratio: 1/1;
+}
+.gauge.urgent strong {
+  color: var(--red);
+}
+.gauge b {
+  background: #20161be8;
+  color: #fff0d6;
+  padding: 3px 10px 4px;
+  line-height: 1.2;
+  border-radius: 4px;
+  font-size: 0.81rem;
+}
+.answer .bubble,
+.end .bubble {
+  margin-right: 9%;
+}
+.felt {
+  position: relative;
+  isolation: isolate;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.tableView {
+  z-index: 3;
+}
+.traps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.24vw, 18px);
+  margin-inline: auto;
+}
+.traps.n3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 1050px;
+}
+.traps.n2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 810px;
+}
+.trap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: #23191a;
+  border-radius: 8px;
+  border: 1px solid #392312;
+  overflow: hidden;
+  box-shadow:
+    0 3px 0 #361a13,
+    0 5px 0 #e4a95c,
+    0 8px 12px #4523124d;
+  transition: box-shadow 0.16s;
+}
+.trap.filled {
+  box-shadow:
+    0 0 0 2px #da8e2c,
+    0 4px 0 #7a411e,
+    0 7px 12px #41201145;
+}
+.bet .trap:hover {
+  box-shadow:
+    0 0 0 2px #ad3920,
+    0 4px 0 #682e16,
+    0 7px 12px #4e291642;
+}
+.trap .face {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto 1fr;
+  gap: clamp(7px, 0.92vw, 14px);
+  justify-items: start;
+  text-align: left;
+  min-height: clamp(56px, 8.35dvh, 91px);
+  background: linear-gradient(175deg, #fff9eb 48%, #f4dfbc);
+  box-shadow:
+    inset 0 0 0 3px #fff3d9,
+    inset 0 0 0 4px #c59d6766;
+  padding: 10px clamp(9px, 1vw, 15px);
+  color: #281c17;
+  line-height: 1.11;
+}
+.face b {
+  font-size: clamp(1rem, 1.43vw, 1.31rem);
+  font-weight: 805;
+  letter-spacing: -0.016em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.letter {
+  font-weight: 850;
+  font-size: clamp(0.86rem, 1.18vw, 1.09rem);
+  background: #291e1a;
+  color: #fff4db;
+  box-shadow:
+    inset 0 0 0 2px #291b19,
+    inset 0 0 0 3px #d8a352;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: clamp(28px, 2.61vw, 38px);
+  aspect-ratio: 1;
+}
+.face[aria-disabled="true"],
+.face[aria-disabled="true"]:hover {
+  cursor: default;
+  color: inherit;
+}
+.trap .pit {
+  height: clamp(99px, min(16.1dvh, 10.8vw), 167px);
+  background: #1d1415;
+  margin: 0;
+}
+.trap .pile {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.bet .filled .pile,
+.bet .treasury:enabled,
+.bet .reserve {
+  cursor: grab;
+}
+.dragging * {
+  cursor: grabbing !important;
+}
+.pile:focus-visible,
+.treasury:focus-visible {
+  outline: 3px solid #f7561d;
+  outline-offset: 0;
+}
+.adjust,
+.outcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: clamp(41px, 5.9dvh, 56px);
+  background: linear-gradient(0deg, #281c1a, #402a22);
+  box-shadow: inset 0 2px 3px #130c0b80;
+  padding: 4px 10px;
+  color: #ffe4ad;
+}
+.adjust button {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  min-width: 39px;
+  background: #ffffff0d;
+  border: 1px solid #c09a64;
+  color: #fff5da;
+  border-radius: 5px;
+}
+.adjust button:hover:enabled {
+  color: #ffdc95;
+  background: #ffe5a924;
+  border-color: #ffcf74;
+}
+.adjust button:disabled {
+  opacity: 0.41;
+}
+.adjust .seal {
+  border: 0;
+  background: none;
+  color: #dbb67a;
+  min-width: 30px;
+}
+.adjust .seal.selected {
+  color: #ffdf80;
+  filter: drop-shadow(0 0 5px #ef8629);
+}
+.seal svg {
+  width: 25px;
+  height: 25px;
+}
+.pileValue {
+  flex: 1;
+  text-align: center;
+  letter-spacing: -0.01em;
+  font-size: clamp(1.1rem, 1.5vw, 1.36rem);
+  font-weight: 830;
+  line-height: 1.08;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 #210c05;
+}
+.pileValue.noGold {
+  font-weight: 680;
+  opacity: 0.73;
+}
+.correct.trap {
+  box-shadow:
+    0 0 0 3px #29614e,
+    0 6px 12px #2b201460;
+}
+.correct .face {
+  background: #ebf4de;
+  box-shadow: inset 0 0 0 4px #7f9d7355;
+  color: #103d33;
+}
+.correct .letter,
+.correct .outcome {
+  background: #204739;
+  color: #ffefb9;
+}
+.outcome {
+  justify-content: center;
+  font-weight: 780;
+  font-size: 1.03rem;
+}
+.drop .face {
+  background: #ede3d2;
+  color: #746657;
+}
+.wager {
+  margin-top: clamp(14px, 2.14dvh, 25px);
+  display: block;
+  border: 1px solid #926736;
+  border-radius: 8px;
+  background: linear-gradient(#fff4d9, #fff9ed);
+  box-shadow:
+    0 3px 0 #7e4c2121,
+    0 6px 12px #3a241319;
+  overflow: hidden;
+}
+.cashBox {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 10px;
+  background: linear-gradient(98deg, #382522, #281812 60%, #56312b);
+  color: #fff3d7;
+}
+.treasury {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  height: clamp(76px, 11.9dvh, 121px);
+  touch-action: none;
+  display: block;
+  background: #241620;
+}
+.reserve {
+  flex: none;
+  padding: 0 0 0 clamp(6px, 1vw, 15px);
+  text-align: left;
+  gap: 10px;
+  touch-action: none;
+}
+.reserve .coin {
+  width: clamp(30px, 3.8vw, 52px);
+  height: auto;
+}
+.reserve small {
+  font-size: 0.88rem;
+  color: #ffe8bc;
+}
+.reserve strong {
+  display: block;
+  line-height: 1.12;
+  font-size: clamp(1.2rem, 2vw, 1.69rem);
+  color: #ffcd62;
+  white-space: nowrap;
+}
+.reserve span {
+  font-size: 0.804rem;
+  color: #e5c195;
+}
+.reserve:hover:enabled {
+  color: #fff5df;
+}
+.wagerBar,
+.stakes,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.wagerBar {
+  padding: 8px clamp(10px, 1.36vw, 22px);
+  gap: 12px;
+  justify-content: space-between;
+}
+.stakes > span,
+.allIn {
+  font-weight: 770;
+  font-size: 0.96rem;
+  margin-right: 6px;
+}
+.stakes button,
+.tools button {
+  background: #fff7e6;
+  border: 1px solid #bb9364;
+  border-radius: 5px;
+  font-weight: 790;
+  font-size: 1rem;
+  min-height: 40px;
+  padding: 5px clamp(9px, 1.15vw, 19px);
+  gap: 5px;
+}
+.stakes button[aria-pressed="true"] {
+  background: #35231e;
+  color: #ffe6a5;
+  border-color: #352921;
+}
+.stakes .coin {
+  width: 1.25em;
+  height: 1.25em;
+}
+.tools button:disabled,
+.stakes button:disabled {
+  opacity: 0.5;
+}
+.tools button {
+  background: none;
+  color: var(--red);
+  padding: 6px 11px;
+}
+.tools button:last-child {
+  color: var(--ink);
+}
+.wager .confirm {
+  min-height: 44px;
+  font-size: 1.045rem;
+  padding: 10px 22px;
+}
+.board .explain {
+  margin-top: 10px;
+  font-size: 0.94rem;
+}
+.board .activity {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+.events {
+  margin-top: 6px;
+}
+.pointers b,
+.moving {
+  font-variant-numeric: tabular-nums;
+}
+.pointers b {
+  margin: 0;
+}
+.pointers > span {
+  will-change: transform;
+}
+@media (max-width: 1100px) {
+  .bubble {
+    margin-right: 16%;
+    padding: 13px 15px;
+  }
+  .gauge {
+    right: 3.26%;
+  }
+  .source {
+    font-size: 0.84rem;
+    margin-bottom: 4px;
+  }
+  .reserve .coin {
+    width: 34px;
+  }
+  .stakes > span {
+    display: none;
+  }
+  .cashBox {
+    gap: 12px;
+  }
+  .adjust {
+    padding: 4px 7px;
+    gap: 4px;
+  }
+  .adjust button {
+    min-width: 32px;
+  }
+  .adjust .seal {
+    min-width: 26px;
+  }
+  .seal svg {
+    width: 21px;
+    height: 21px;
+  }
+}
+@media (max-width: 920px) {
+  .playing .wrap {
+    width: 96%;
+  }
+  .theme .speaker {
+    --spot: 34%;
+  }
+  .theme .bubble h1 {
+    font-size: 1.42rem;
+  }
+  .course > b {
+    font-size: 1.37rem;
+  }
+  .stake button,
+  .tools button,
+  .stakes button {
+    min-height: 36px;
+    font-size: 0.94rem;
+    padding: 5px 9px;
+  }
+  .wager .confirm {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 0.95rem;
+  }
+  .reserve .coin {
+    display: none;
+  }
+  .pileValue {
+    font-size: 0.95rem;
+  }
+  .trap .face {
+    padding-inline: 7px;
+    gap: 5px;
+  }
+  .face b {
+    font-size: 0.96rem;
+  }
+  .adjust button {
+    min-width: 28px;
+    min-height: 28px;
+  }
+}
+@media (min-width: 761px) and (max-height: 730px) {
+  .playing {
+    --header: 47px;
+  }
+  .playfield .hud {
+    min-height: 47px;
+  }
+  .speaker {
+    min-height: clamp(127px, 24.1dvh, 172px);
+    padding: 11px 0;
+    margin-bottom: 10px;
+  }
+  .source {
+    margin-bottom: 3px;
+  }
+  .bubble,
+  .theme .bubble {
+    padding-block: 10px;
+  }
+  .bubble h1 {
+    font-size: clamp(1.19rem, 1.9vw, 1.52rem);
+  }
+  .trap .face {
+    min-height: 54px;
+    padding-block: 9px;
+  }
+  .trap .pit {
+    height: clamp(80px, 15.4dvh, 112px);
+  }
+  .adjust {
+    padding-block: 3px;
+    min-height: 37px;
+  }
+  .treasury {
+    height: clamp(64px, 11.1dvh, 79px);
+  }
+  .cashBox,
+  .wagerBar {
+    padding-block: 5px;
+  }
+  .wager .confirm {
+    min-height: 38px;
+  }
+  .wager {
+    margin-top: 13px;
+  }
+  .board .activity,
+  .board .explain {
+    margin-top: 7px;
+  }
+}
+
+@media (min-width: 761px) {
+  .hud .gauge {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .playing {
+    --header: 47px;
+  }
+  .playing .wrap {
+    width: min(96%, calc(100% - 18px));
+  }
+  .playfield .hud {
+    min-height: 60px;
+    gap: 6px;
+    position: relative;
+  }
+  .speaker .gauge {
+    display: none;
+  }
+  .hud .gauge {
+    position: static;
+    width: auto;
+    gap: 1px;
+    flex-direction: row;
+  }
+  .hud .gauge strong {
+    width: 37px;
+    font-size: 1.04rem;
+    box-shadow: none;
+    border: 1px solid #ac713e;
+  }
+  .hud .gauge strong:before {
+    inset: 3px;
+    border-width: 1px;
+  }
+  .hud .gauge b {
+    font-size: 0.663rem;
+    padding: 3px 4px;
+    background: none;
+    color: var(--dull);
+  }
+  .speaker,
+  .theme .speaker {
+    --spot: 30%;
+    padding: 10px 0;
+    margin-bottom: 9px;
+    min-height: clamp(122px, 17.4dvh, 171px);
+  }
+  .speaker .bubble {
+    margin: 0 10px 0 0;
+    padding: 9px 10px;
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 2px #f7da99ad,
+      0 3px 8px #2b140d4a;
+  }
+  .bubble:before {
+    width: 12px;
+    height: 12px;
+    left: -7px;
+    top: calc(50% - 6px);
+    box-shadow: -2px 2px 0 #f7da99ad;
+  }
+  .speaker .bubble h1 {
+    font-size: clamp(0.99rem, 3.8vw, 1.32rem);
+    line-height: 1.13;
+  }
+  .bubble p {
+    font-size: 0.83rem;
+    margin-top: 5px;
+    line-height: 1.22;
+  }
+  .source {
+    font-size: 0.76rem;
+    gap: 4px;
+    margin-bottom: 3px;
+    letter-spacing: -0.02em;
+  }
+  .source span {
+    gap: 4px;
+  }
+  .repeat {
+    width: 22px;
+    height: 21px;
+  }
+  .themePanel {
+    padding: 18px 0;
+  }
+  .themePanel h2 {
+    font-size: 1.51rem;
+  }
+  .theme .speaker {
+    min-height: clamp(180px, 30dvh, 219px);
+    --spot: 37%;
+  }
+  .theme .bubble h1 {
+    font-size: clamp(1.11rem, 4.6vw, 1.48rem);
+  }
+  .twoThemes {
+    gap: 10px;
+    margin: 17px auto 16px;
+  }
+  .twoThemes button {
+    padding: 14px 6px;
+    min-height: 131px;
+    gap: 8px;
+  }
+  .twoThemes strong {
+    font-size: clamp(1.08rem, 4vw, 1.42rem);
+  }
+  .twoThemes button > svg {
+    width: 35px;
+    height: 35px;
+  }
+  .twoThemes button small {
+    font-size: 0.78rem;
+  }
+  .traps,
+  .traps.n3,
+  .traps.n2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 8px;
+  }
+  .traps.n3 .trap:last-child {
+    grid-column: span 2;
+    width: calc(50% - 4px);
+    justify-self: center;
+  }
+  .trap .face {
+    min-height: clamp(39px, 5.24dvh, 53px);
+    padding: 6px 7px;
+    gap: 6px;
+    box-shadow:
+      inset 0 0 0 2px #fff3d9,
+      inset 0 0 0 3px #c59d6766;
+  }
+  .face .letter {
+    width: 24px;
+    font-size: 0.81rem;
+  }
+  .face b {
+    font-size: clamp(0.876rem, 3.4vw, 1.06rem);
+    line-height: 1.12;
+  }
+  .trap .pit {
+    height: clamp(63px, 9.475dvh, 102px);
+  }
+  .traps.n2 .pit {
+    height: clamp(91px, 14.4dvh, 154px);
+  }
+  .adjust,
+  .outcome {
+    min-height: 35px;
+    padding: 3px 4px;
+    gap: 2px;
+  }
+  .outcome {
+    font-size: 0.85rem;
+  }
+  .adjust button {
+    min-width: 30px;
+    min-height: 29px;
+    font-size: 0.87rem;
+  }
+  .adjust .seal {
+    min-width: 25px;
+    padding: 0 2px;
+  }
+  .seal svg {
+    width: 21px;
+    height: 21px;
+  }
+  .pileValue {
+    font-size: 0.975rem;
+  }
+  .trap {
+    border-radius: 6px;
+    box-shadow:
+      0 2px 0 #361a13,
+      0 3px 0 #e4a95c;
+  }
+  .trap.filled {
+    box-shadow:
+      0 0 0 1px #e6a543,
+      0 3px 0 #34211688;
+  }
+  .wager {
+    margin-top: 11px;
+  }
+  .cashBox {
+    gap: 6px;
+    padding: 6px;
+  }
+  .treasury {
+    height: clamp(50px, 7.36dvh, 74px);
+  }
+  .reserve {
+    padding: 0 3px;
+  }
+  .reserve > div {
+    line-height: 1.1;
+  }
+  .reserve strong {
+    font-size: clamp(1.02rem, 4.1vw, 1.24rem);
+  }
+  .reserve small,
+  .reserve span {
+    font-size: 0.713rem;
+  }
+  .wagerBar {
+    display: grid;
+    padding: 6px;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+  .wagerBar .confirm,
+  .wagerBar .waiting {
+    grid-column: 1/-1;
+    width: 100%;
+    margin: auto;
+    text-align: center;
+    padding: 9px 5px;
+  }
+  .stakes,
+  .tools {
+    gap: 4px;
+  }
+  .wagerBar .stakes button,
+  .wagerBar .tools button {
+    padding: 4px 7px;
+    font-size: 0.88rem;
+    min-height: 35px;
+    gap: 2px;
+  }
+  .wagerBar .stakes button {
+    flex: 1;
+  }
+  .tools button svg {
+    width: 17px;
+  }
+  .wagerBar .confirm {
+    min-height: 39px;
+    font-size: 0.975rem;
+  }
+  .board .explain {
+    margin-top: 8px;
+    font-size: 0.828rem;
+    line-height: 1.23;
+  }
+  .activity {
+    font-size: 0.85rem;
+  }
+  .roster {
+    gap: 6px;
+  }
+  .inviteMore {
+    font-size: 0.82rem;
+  }
+  .events {
+    gap: 2px 10px;
+    font-size: 0.77rem;
+  }
+  .lobbyHost {
+    margin-bottom: 10px;
+  }
+  .pointers b,
+  .moving {
+    font-size: 0.75rem;
+  }
+  .pointers > span > svg {
+    width: 19px;
+    height: 19px;
+  }
+  .pointers b {
+    left: 10px;
+    top: 18px;
+    padding: 3px 5px;
+  }
+}
+@media (max-width: 555px) {
+  .hud .gauge {
+    flex-direction: column;
+  }
+  .hud .gauge b {
+    padding: 1px 0;
+  }
+  .course {
+    gap: 5px;
+  }
+  .course > b {
+    font-size: 1.02rem;
+  }
+  .course div {
+    gap: 3px;
+  }
+  .course i {
+    width: 17px;
+    height: 17px;
+    font-size: 0.66rem;
+  }
+  .treasure .coin {
+    width: 23px;
+  }
+  .treasure b {
+    font-size: 1.02rem;
+  }
+  .treasure small {
+    font-size: 0.74rem;
+  }
+  .treasure {
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .theme .theatre .actorSpace {
+    left: 0;
+  }
+  .theme .speaker {
+    --spot: 35%;
+    min-height: clamp(166px, 24.5dvh, 208px);
+  }
+  .theme .bubble h1 {
+    font-size: clamp(1.07rem, 4.6vw, 1.38rem);
+  }
+  .theme .actorGap {
+    width: 36%;
+  }
+  .source {
+    font-size: 0.711rem;
+    white-space: nowrap;
+  }
+  .board .explain span {
+    display: block;
+  }
+}
+@media (max-width: 382px) {
+  .hud .gauge {
+    font-size: 0.81rem;
+  }
+  .hud .gauge strong {
+    width: 34px;
+  }
+  .course div {
+    gap: 2px;
+  }
+  .course i {
+    width: 16px;
+    height: 16px;
+  }
+  .face .letter {
+    width: 21px;
+    font-size: 0.71rem;
+  }
+  .trap .face {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  .adjust button {
+    min-width: 26px;
+  }
+  .adjust .seal {
+    min-width: 21px;
+  }
+  .seal svg {
+    width: 18px;
+  }
+  .face b,
+  .pileValue {
+    font-size: 0.815rem;
+  }
+  .reserve strong {
+    font-size: 0.94rem;
+  }
+  .wagerBar .stakes button,
+  .wagerBar .tools button {
+    font-size: 0.835rem;
+    padding: 4px;
+  }
+  .wagerBar .stakes button {
+    gap: 1px;
+  }
+  .wagerBar .stakes button .coin {
+    width: 16px;
+    height: 16px;
+  }
+  .source {
+    font-size: 0.65rem;
+  }
+  .speaker .bubble h1 {
+    font-size: 0.93rem;
+  }
+  .source span:before {
+    display: none;
+  }
+  .treasure .medal {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (max-height: 745px) {
+  .playing {
+    --header: 42px;
+  }
+  .hud .gauge strong {
+    width: 33px;
+  }
+  .playfield .hud {
+    min-height: 52px;
+  }
+  .speaker {
+    min-height: clamp(101px, 16.3dvh, 124px);
+    padding: 6px 0;
+  }
+  .speaker .bubble {
+    padding: 6px 8px;
+  }
+  .speaker .bubble h1 {
+    font-size: 0.96rem;
+  }
+  .speaker .source {
+    margin-bottom: 1px;
+  }
+  .tray {
+    min-height: 54px;
+  }
+  .trap .pit {
+    height: clamp(47px, 8.52dvh, 68px);
+  }
+  .trap .face {
+    min-height: 35px;
+    padding-block: 5px;
+  }
+  .adjust,
+  .outcome {
+    min-height: 31px;
+    padding-block: 2px;
+  }
+  .adjust button {
+    min-height: 27px;
+  }
+  .cashBox {
+    padding: 4px;
+  }
+  .treasury {
+    height: 49px;
+  }
+  .wagerBar {
+    padding: 4px;
+    gap: 4px;
+  }
+  .wagerBar .stakes button,
+  .wagerBar .tools button {
+    min-height: 32px;
+  }
+  .wagerBar .confirm {
+    min-height: 34px;
+  }
+  .board .explain {
+    font-size: 0.75rem;
+  }
+}
+@media (orientation: landscape) and (max-height: 510px) and (min-width: 540px) {
+  .playing {
+    --header: 34px;
+  }
+  .playing .wrap {
+    width: 97%;
+  }
+  .playing .top button,
+  .playing .top .round {
+    height: 28px;
+    min-height: 28px;
+    font-size: 0.82rem;
+  }
+  .playing .top .round {
+    width: 28px;
+  }
+  .playfield .hud {
+    min-height: 29px;
+    gap: 6px;
+  }
+  .course {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .course > b {
+    font-size: 1.01rem;
+  }
+  .course div {
+    gap: 4px;
+  }
+  .course i {
+    font-size: 0.65rem;
+    height: 17px;
+    width: 17px;
+  }
+  .treasure small,
+  .hud .gauge {
+    display: none;
+  }
+  .treasure b {
+    font-size: 0.98rem;
+  }
+  .treasure {
+    gap: 4px;
+  }
+  .treasure .coin,
+  .medal .mon {
+    width: 22px;
+    height: 22px;
+  }
+  .speaker,
+  .theme .speaker {
+    min-height: clamp(73px, 21dvh, 106px);
+    --spot: 24%;
+    padding: 5px 0;
+    margin-bottom: 6px;
+  }
+  .speaker .bubble {
+    padding: 4px 9px;
+    margin-right: 15%;
+    border-radius: 4px;
+    box-shadow: none;
+  }
+  .speaker .bubble h1 {
+    font-size: clamp(0.86rem, 1.95vw, 1.06rem);
+  }
+  .speaker .source {
+    font-size: 0.655rem;
+    gap: 3px;
+    margin-bottom: 1px;
+  }
+  .repeat {
+    width: 17px;
+    height: 17px;
+  }
+  .speaker .gauge {
+    display: flex;
+    position: absolute;
+    right: 3.85%;
+    gap: 3px;
+  }
+  .gauge strong {
+    width: 38px;
+    font-size: 1.1rem;
+    border-width: 1px;
+  }
+  .gauge strong:before {
+    inset: 3px;
+    border: 0;
+  }
+  .gauge b {
+    font-size: 0.6rem;
+    white-space: nowrap;
+    padding: 1px 4px;
+  }
+  .traps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .traps.n3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .traps.n3 .trap:last-child {
+    grid-column: auto;
+    width: 100%;
+  }
+  .trap .face {
+    min-height: 31px;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .face b {
+    font-size: clamp(0.72rem, 1.64vw, 0.88rem);
+  }
+  .letter,
+  .face .letter {
+    width: 20px;
+    font-size: 0.66rem;
+  }
+  .trap .pit,
+  .traps.n2 .pit {
+    height: clamp(42px, 14.7dvh, 74px);
+  }
+  .adjust,
+  .outcome {
+    min-height: 27px;
+    padding: 1px 4px;
+    gap: 2px;
+    font-size: 0.8rem;
+  }
+  .adjust button {
+    min-width: 24px;
+    min-height: 23px;
+    font-size: 0.75rem;
+  }
+  .adjust .seal {
+    min-width: 21px;
+  }
+  .seal svg {
+    width: 17px;
+  }
+  .pileValue {
+    font-size: 0.846rem;
+  }
+  .wager {
+    margin-top: 8px;
+  }
+  .cashBox {
+    padding: 3px;
+    gap: 7px;
+  }
+  .treasury {
+    height: clamp(36px, 11.3dvh, 58px);
+  }
+  .reserve small,
+  .reserve span {
+    display: none;
+  }
+  .reserve strong {
+    font-size: 0.94rem;
+  }
+  .wagerBar {
+    display: flex;
+    padding: 3px 6px;
+    gap: 6px;
+  }
+  .stakes,
+  .tools {
+    gap: 3px;
+  }
+  .stakes > span {
+    display: none;
+  }
+  .wagerBar .stakes button,
+  .wagerBar .tools button {
+    min-height: 26px;
+    font-size: 0.77rem;
+    padding: 3px 8px;
+  }
+  .wagerBar .confirm,
+  .wagerBar .waiting {
+    width: auto;
+    margin: 0;
+    padding: 4px 9px;
+    min-height: 28px;
+    font-size: 0.817rem;
+  }
+  .themePanel {
+    padding: 4px 0;
+  }
+  .twoThemes {
+    margin: 7px auto;
+    max-width: 490px;
+  }
+  .twoThemes button {
+    min-height: 71px;
+    gap: 4px;
+    padding: 6px;
+  }
+  .twoThemes button > svg {
+    width: 25px;
+    height: 25px;
+  }
+  .twoThemes strong,
+  .themePanel h2 {
+    font-size: 1.13rem;
+  }
+  .board .explain {
+    font-size: 0.75rem;
+    margin-top: 4px;
+  }
+}
+@media (orientation: landscape) and (max-height: 350px) and (min-width: 540px) {
+  .playing {
+    --header: 29px;
+  }
+  .playfield .hud {
+    min-height: 25px;
+  }
+  .speaker {
+    min-height: 61px;
+    padding: 3px 0;
+    margin-bottom: 4px;
+  }
+  .speaker .bubble {
+    padding-block: 3px;
+  }
+  .speaker .bubble h1 {
+    font-size: 0.786rem;
+  }
+  .trap .face {
+    min-height: 28px;
+    padding-block: 4px;
+  }
+  .trap .pit {
+    height: 41px;
+  }
+  .adjust,
+  .outcome {
+    min-height: 24px;
+  }
+  .treasury {
+    height: 35px;
+  }
+  .cashBox {
+    padding-block: 3px;
+  }
+}
+@media (min-width: 1040px) and (min-height: 731px) and (max-height: 835px) {
+  .speaker {
+    min-height: 23.3dvh;
+  }
+  .trap .face {
+    min-height: 7.8dvh;
+  }
+  .playfield .hud {
+    min-height: 6.8dvh;
+  }
+  .treasury {
+    height: 10.8dvh;
+  }
+  .cashBox {
+    padding-block: 6px;
+  }
+  .wagerBar {
+    padding-block: 6px;
+  }
+  .playing {
+    --header: 52px;
+  }
+}
+.painting.onAir {
+  background: none;
+  overflow: hidden;
+  --spot: 51%;
+}
+.painting.onAir .theatre {
+  z-index: 0;
+  mask-image: linear-gradient(to right, transparent 11%, #0002 33%, black 53%);
+}
+.painting.onAir .actorSpace {
+  left: 47%;
+}
+.painting.onAir:after {
+  background: linear-gradient(90deg, #fff3e1a3, transparent 58%);
+}
+.painting.onAir .theatre.flat .actorSpace,
+.painting.onAir .theatre:not(:has(canvas[data-ready])) .actorSpace {
+  left: 73%;
+}
+@media (max-width: 760px) {
+  .painting.onAir {
+    --spot: 100%;
+  }
+  .painting.onAir .actorSpace {
+    left: 0;
+  }
+  .painting.onAir .theatre {
+    mask-image: none;
+  }
+  .painting.onAir .theatre.flat .actorSpace,
+  .painting.onAir .theatre:not(:has(canvas[data-ready])) .actorSpace {
+    left: 50%;
+  }
+  .painting.onAir:after {
+    background: none;
+  }
+}

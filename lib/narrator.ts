@@ -1,51 +1,6 @@
-import type { Board } from "./types";
-import { amount } from "./types";
+import { lineKey, type Line } from "./lines";
+export { welcome, mise, hurry, reading, type Line } from "./lines";
 
-export type Line = { text: string; speed: number; pitch: number; gap: number };
-const phrase = (text: string, speed = 1, pitch = 0.87, gap = 250): Line => ({ text, speed, pitch, gap });
-export const welcome = [
-  phrase("Bienvenue au dojo.", 0.91, 0.86, 420),
-  phrase("On me nomme Maître Guènzo.", 0.98, 0.83, 450),
-  phrase("Huit questions pour sauver ton or.", 1, 0.94, 450),
-  phrase("Enfin… si tu en es capable !", 0.94, 0.97),
-];
-export function reading(g: Board, solo: boolean): Line[] {
-  if (g.phase === "lobby")
-    return [phrase("Le dojo est ouvert.", 0.94), phrase("Réunis ton équipe. Je prépare les trappes.", 1.03)];
-  if (g.phase === "theme")
-    return [
-      phrase(g.n === 8 ? "La finale !" : "Question numéro " + g.n + ".", 0.94, 0.85, 360),
-      phrase(g.quip, 1.03, 0.96, 340),
-      phrase(g.themes[0] + "…", 0.93, 0.98, 310),
-      phrase("ou… " + g.themes[1] + " ?", 0.92, 0.84),
-    ];
-  if (g.phase === "suspense") return [phrase("La bonne réponse est…", 0.88, 0.8, 650)];
-  if (g.phase === "think" || g.phase === "bet")
-    return [
-      phrase(g.question, 1.02, 0.92, 480),
-      ...g.options.map((o, i) =>
-        phrase(
-          i === g.options.length - 1 ? "Ou bien… " + o + " ?" : o + ".",
-          0.99,
-          i === g.options.length - 1 ? 0.82 : 0.94,
-          260,
-        ),
-      ),
-    ];
-  return [
-    phrase("La réponse " + String.fromCharCode(65 + g.correct) + " !", 0.96, 0.98, 230),
-    phrase(g.options[g.correct] + " !", 0.92, 1, 430),
-    phrase(g.quip, 1.04, 0.94, 420),
-    ...(g.won
-      ? [phrase((solo ? "Tu gardes " : "Vous gardez ") + amount(g.won) + " kobanes.", 1, 0.87, 400)]
-      : []),
-    phrase(g.fact, 1.03, 0.88),
-  ];
-}
-export const mise = (last: boolean) => [
-  phrase(last ? "Une seule réponse. Tout, ou rien !" : "À vous de miser !", 1.08, 0.96),
-];
-export const hurry = [phrase("Cinq secondes !", 1.13, 1.04)];
 export function frenchVoices() {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
   const score = (v: SpeechSynthesisVoice) =>
@@ -61,7 +16,47 @@ export function frenchVoices() {
     .filter((v) => /^fr\b|^fr_/i.test(v.lang))
     .sort((a, b) => score(b) - score(a));
 }
+
+type Entry = [string, number, number, string];
+type Score = Record<string, Entry>;
+const parts = new Map<string, Promise<ArrayBuffer>>();
+let index: Promise<Score> | undefined;
+async function asset(name: string) {
+  const r = await fetch("/voix/" + name, { signal: AbortSignal.timeout(6000) });
+  if (!r.ok) throw Error("Piste indisponible");
+  return r;
+}
+const score = () =>
+  (index ??= asset("partition.json")
+    .then((r) => r.json() as Promise<Score>)
+    .catch((e) => {
+      index = undefined;
+      throw e;
+    }));
+function pack(name: string) {
+  let data = parts.get(name);
+  if (!data) {
+    data = asset(name + ".mp3")
+      .then((r) => r.arrayBuffer())
+      .catch((e) => {
+        parts.delete(name);
+        throw e;
+      });
+    if (parts.size >= 10) parts.delete(parts.keys().next().value!);
+    parts.set(name, data);
+  }
+  return data;
+}
+
 export class Narrator {
+  configure(speed: number, voice: string) {
+    this.speed = speed;
+    this.voice = voice;
+  }
+  subscribe(speaking: (value: boolean) => void, error: () => void) {
+    this.speaking = speaking;
+    this.error = error;
+  }
   sequence = 0;
   timer = 0;
   active = false;
@@ -69,64 +64,168 @@ export class Narrator {
   voice = "";
   speaking: (value: boolean) => void = () => {};
   error: () => void = () => {};
+  private ctx?: AudioContext;
+  private source?: AudioBufferSourceNode;
+  private mouth?: { start: number; rate: number; frames: string };
+  private utterance?: SpeechSynthesisUtterance;
+  private started = 0;
+  private suspended?: () => void;
+
+  // Lire l'horloge de la carte son, même si le rendu 3D a sauté une image.
+  pose = () => {
+    if (this.mouth && this.ctx) {
+      const m = this.mouth,
+        i = Math.floor((this.ctx.currentTime - m.start) * m.rate * 30);
+      return +(m.frames[i] || 0);
+    }
+    if (this.utterance && this.started)
+      return [1, 5, 4, 7, 3, 7, 2, 4, 6, 5][Math.floor((performance.now() - this.started) / 82) % 10] || 0;
+    return 0;
+  };
+  unlock = () => {
+    if (!this.voice && typeof AudioContext !== "undefined") {
+      try {
+        const ctx = (this.ctx ??= new AudioContext());
+        const resume = () => {
+          if (ctx.state === "running") this.suspended?.();
+        };
+        if (ctx.state !== "running")
+          void ctx
+            .resume()
+            .then(resume)
+            .catch(() => {});
+        else resume();
+      } catch {}
+    }
+  };
   stop() {
     ++this.sequence;
     window.clearTimeout(this.timer);
-    if (this.active && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    this.suspended = undefined;
+    this.mouth = undefined;
+    this.started = 0;
+    if (this.source) {
+      this.source.onended = null;
+      try {
+        this.source.stop();
+        this.source.disconnect();
+      } catch {}
+      this.source = undefined;
+    }
+    if (this.utterance && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    this.utterance = undefined;
     this.active = false;
     this.speaking(false);
+  }
+  release() {
+    this.stop();
+    void this.ctx?.close().catch(() => {});
+    this.ctx = undefined;
   }
   speak(lines: Line[], waitIfBusy = false) {
     if (waitIfBusy && this.active) return;
     this.stop();
-    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-      this.error();
-      return;
-    }
-    const current = this.sequence;
     this.active = true;
+    this.unlock();
+    const token = this.sequence,
+      ok = () => token === this.sequence;
+    const fail = () => {
+      if (ok()) {
+        this.stop();
+        this.error();
+      }
+    };
     const run = (i: number) => {
-      if (current !== this.sequence) return;
-      if (i >= lines.length) {
+      if (!ok()) return;
+      const l = lines[i];
+      if (!l) {
         this.active = false;
         this.speaking(false);
         return;
       }
-      const l = lines[i];
-      const list = frenchVoices();
-      const voice = list.find((v) => v.name === this.voice) || list[0];
-      const u = new SpeechSynthesisUtterance(
-        l.text
-          .replace(/[\u202f\u00a0](?=\d)/g, "")
-          .replace(/kōbans?/gi, "kobane")
-          .replace(/shōgun/gi, "chogoune"),
-      );
-      if (voice) u.voice = voice;
-      u.lang = voice?.lang || "fr-FR";
-      u.pitch = l.pitch;
-      u.rate = l.speed * this.speed;
-      u.onstart = () => {
-        if (current === this.sequence) this.speaking(true);
+      const next = () => {
+        if (!ok()) return;
+        this.mouth = undefined;
+        this.source = undefined;
+        this.utterance = undefined;
+        this.started = 0;
+        this.speaking(false);
+        this.timer = window.setTimeout(() => run(i + 1), l.gap / this.speed);
       };
-      u.onend = () => {
-        if (current === this.sequence) {
-          this.speaking(false);
-          this.timer = window.setTimeout(() => run(i + 1), l.gap / this.speed);
+      const fallback = () => {
+        if (!ok()) return;
+        if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return fail();
+        const list = frenchVoices();
+        const voice = list.find((v) => v.name === this.voice) || list[0];
+        const u = new SpeechSynthesisUtterance(
+          l.text
+            .replace(/[\u202f\u00a0](?=\d)/g, "")
+            .replace(/kōbans?/gi, "kobane")
+            .replace(/shōgun/gi, "chogoune")
+            .replace(/Genzō/gi, "Guènzo"),
+        );
+        if (voice) u.voice = voice;
+        u.lang = voice?.lang || "fr-FR";
+        u.pitch = l.pitch;
+        u.rate = l.speed * this.speed;
+        u.onstart = () => {
+          if (ok()) {
+            this.started = performance.now();
+            this.speaking(true);
+          }
+        };
+        u.onend = next;
+        u.onerror = (e) => {
+          if (e.error !== "canceled" && e.error !== "interrupted") fail();
+        };
+        this.utterance = u;
+        try {
+          window.speechSynthesis.speak(u);
+        } catch {
+          fail();
         }
       };
-      u.onerror = (e) => {
-        if (current === this.sequence && e.error !== "canceled" && e.error !== "interrupted") {
-          this.active = false;
-          this.speaking(false);
-          this.error();
+      const ctx = this.ctx;
+      if (!ctx || this.voice) return fallback();
+      const play = async () => {
+        const sheet = await score();
+        if (!ok()) return;
+        const item = sheet[lineKey(l.text)];
+        if (!item) return fallback();
+        const [name, start, len, frames] = item;
+        const track = pack(name);
+        if (i === 0)
+          for (const phrase of lines.slice(1)) {
+            const e = sheet[lineKey(phrase.text)];
+            if (e) void pack(e[0]).catch(() => {});
+          }
+        const bytes = await track;
+        if (!ok()) return;
+        const buffer = await ctx.decodeAudioData(bytes.slice(start, start + len));
+        if (!ok()) return;
+        const launch = () => {
+          if (!ok()) return;
+          this.suspended = undefined;
+          const source = (this.source = ctx.createBufferSource());
+          source.buffer = buffer;
+          const rate = l.speed * this.speed * (1 + (l.pitch - 0.93) * 0.18);
+          source.playbackRate.value = rate;
+          source.connect(ctx.destination);
+          source.onended = () => {
+            source.disconnect();
+            next();
+          };
+          this.mouth = { start: ctx.currentTime, rate, frames };
+          source.start();
+          this.speaking(true);
+        };
+        if (ctx.state === "running") launch();
+        else {
+          this.suspended = launch;
+          this.unlock();
         }
       };
-      try {
-        window.speechSynthesis.speak(u);
-      } catch {
-        this.active = false;
-        this.error();
-      }
+      void play().catch(fallback);
     };
     run(0);
   }
