@@ -1617,9 +1617,9 @@ button.actingToggle[aria-pressed="true"] {
   z-index: 2;
   gap: 5px;
   align-items: center;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  min-height: 34px;
+  min-height: 38px;
   padding: 5px 10px;
   border-radius: 5px;
   border: 1px solid #ffc777;
@@ -1627,16 +1627,16 @@ button.actingToggle[aria-pressed="true"] {
   color: #fff1cc;
   box-shadow: 0 2px 6px #260b0c40;
 }
-@container (max-width: 356px) {
+@container (max-width: 397px) {
   .genzoTrick {
     justify-content: center;
     flex-direction: column;
     right: 6px;
     bottom: 6px;
-    width: 25%;
+    width: clamp(68px, 26%, 88px);
     padding: 5px 3px;
     gap: 2px;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     line-height: 1.06;
     text-align: center;
     text-wrap: balance;
@@ -1645,7 +1645,7 @@ button.actingToggle[aria-pressed="true"] {
 .genzoTrick svg {
   color: #ffd366;
 }
-.genzoTrick:is(:hover, :focus-visible) {
+.previewHost .genzoTrick:is(:hover, :focus-visible) {
   background: #9e291c;
   color: white;
 }
