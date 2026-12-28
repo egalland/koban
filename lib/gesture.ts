@@ -1,4 +1,4 @@
-import { finishStep } from "./stagecraft.ts";
+import { finishStep, span, scoreTime, material } from "./stagecraft.ts";
 import type { Curtain } from "./curtain.ts";
 import type { Taunt } from "./banter.ts";
 import {
@@ -188,9 +188,9 @@ export function gestures(seed = Math.random()) {
     const manual = lobby && (state.tossId || 0) !== handled;
     const special = home && (state.sketchId || 0) !== surprise;
     if (returning && prop) {
-      began = time - finishStep(Math.max(0, time - began - dt), dt);
+      began = time - finishStep(Math.max(0, time - began - dt), dt, prop);
     }
-    if (time - began >= duration - 1e-6) {
+    if (time - began >= span(prop) - 1e-6) {
       prop = undefined;
       returning = false;
     }
@@ -243,11 +243,11 @@ export function gestures(seed = Math.random()) {
           prop = state.exhibit ?? props[idle % props.length];
           idle += 5;
         }
-        began = time - (state.quick && state.exhibition ? 1.32 : 0);
+        began = time - (state.quick && state.exhibition ? span(prop) - duration + 1.32 : 0);
         commentAt = special ? time + asideDelay(prop) : Infinity;
         nextSketch = time + 21.4 + 5.23 * Math.sin(idle * 1.72);
-        next = time + duration + 5.9;
-        rollNext = time + duration + 2.4;
+        next = time + span(prop) + 5.9;
+        rollNext = time + span(prop) + 2.4;
       }
       // Only a requested sketch may speak on the home screen. A slow
       // frame or a new scene must not trigger a late or duplicate aside.
@@ -326,6 +326,7 @@ export function gestures(seed = Math.random()) {
 }
 
 // Timing table shared with the offline render of the WebGL fallback.
+export const approachTimes = [0.168, 0.462, 0.814, 1.173, 1.547, 1.812, 2.025, 2.238, 2.704, 3.126];
 export const handTimes = [0.118, 0.286, 0.45, 0.598, 0.74, 0.892, 1.044, 1.209, 1.394, 1.635];
 export const sceneTimes = [1.907, 2.116, 2.365, 2.66, 2.955, 3.174, 3.361, 3.846, 4.267, 4.695, 5.121, 5.335];
 function nearest(t: number, list: readonly number[]) {
@@ -340,13 +341,18 @@ export function sampledGesture(
 ) {
   if (movement.tossAge >= 0 && movement.tossAge < 20 / 12) return Math.floor(movement.tossAge * 12);
   if (movement.prop) {
-    const t = Math.min(movement.age, duration - movement.age);
+    const poseAge = scoreTime(movement.age, movement.prop);
+    const t = Math.min(poseAge, duration - poseAge);
     if (t < 0.05) return;
-    if (t < 1.764) return 22 + nearest(t, handTimes);
+    if (t < 1.764) {
+      if (material(movement.prop) && movement.age < span(movement.prop) * 0.5)
+        return 22 + nearest(movement.age, approachTimes);
+      return 22 + nearest(t, handTimes);
+    }
     const index = 32 + 14 * props.indexOf(movement.prop);
     if (talking && t > 2.758 && mouth > 1 && movement.prop !== "tea")
       return index + (mouth === 2 || mouth === 3 ? 13 : 12);
-    return index + nearest(movement.age, sceneTimes);
+    return index + nearest(poseAge, sceneTimes);
   }
   if (!talking && mouth === 0 && movement.roll > 0.18) return movement.roll > 0.49 ? 21 : 20;
   return undefined;

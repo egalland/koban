@@ -2,7 +2,7 @@ import * as T from "three";
 import { group, batch, turn, type XYZ } from "./form";
 import { bevel, black, brass, gold, ink, lacquer, fire, shop, crest, pedestal, seat } from "./regalia";
 import { floor } from "./hakama";
-import { surface, tableX, tableZ, slot, type Tool } from "../../lib/stagecraft";
+import { railLevel, rim, surface, tableX, tableZ, slot, type Tool } from "../../lib/stagecraft";
 const { strand, ball, disk, hoop, box } = shop;
 const wine = "~#4c151c",
   cinnabar = "~#b53117",
@@ -141,7 +141,7 @@ function apron(p: T.Group) {
 // Thin shoes keep handles upright. They stay behind when a prop is lifted.
 export const radiusAt: Record<Tool, number> = {
   kabuto: 0,
-  oni: 1.923,
+  oni: 2.026,
   scroll: 2.047,
   tea: 1.989,
   fan: 2.157,
@@ -153,7 +153,7 @@ export const radiusAt: Record<Tool, number> = {
 };
 export const upAt: Record<Tool, number> = {
   kabuto: 1.926,
-  oni: 1.144,
+  oni: 1.614,
   scroll: 0.561,
   tea: 0.404,
   fan: 0.497,
@@ -315,6 +315,19 @@ export function sideTable(parent: T.Group) {
     k.rotation.y = (i * turn) / 48;
     box(k, brass, 0, 0.02, 2.278, 0.051, 0.016, 0.051).rotation.y = Math.PI / 4;
     if (i % 3 === 0) ball(k, gold, 0, -0.061, 2.427, 0.053, 0.026, 0.014, 8);
+  }
+  // This rounded rail is part of the rotating deck. The fixed coin
+  // bracket clears it. Gold collars make the travel visible edge-on.
+  const level = railLevel - surface;
+  band(wheel, level, rim, 0.091, ebony, 112);
+  band(wheel, level + 0.031, rim, 0.076, oxblood, 112);
+  band(wheel, level + 0.092, rim, 0.016, gold, 96);
+  for (let i = 0; i < 24; i++) {
+    const k = group(wheel);
+    k.rotation.y = (i * turn) / 24;
+    if (i % 2 === 0) bevel(k, ebony, 0, level - 0.046, 2.691, 0.113, 0.093, 0.691, 0.031);
+    disk(k, i % 3 ? brass : gold, 0, level, rim, 0.104, 0.104, 0.064, 14).rotation.z = Math.PI / 2;
+    if (i % 3 === 0) ball(k, gold, 0, level + 0.032, rim + 0.102, 0.061, 0.061, 0.029, 10);
   }
   for (const s of Object.keys(slot) as Tool[]) dockStand(wheel, s);
   bake(base);

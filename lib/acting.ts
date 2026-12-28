@@ -1,3 +1,4 @@
+import { closingAct, isEnding, curtainTime } from "./hosting.ts";
 import type { Curtain, Finale } from "./curtain.ts";
 const near = (t: number) => Math.max(0, Math.min(1, t));
 export const ease = (t: number) => near(t) ** 2 * (3 - 2 * near(t));
@@ -126,7 +127,8 @@ export type Act = typeof blank;
 // seats. Eyes lead the shoulders. The shared variant changes the salute
 // and timing without rolling any dice during rendering.
 export function performanceAt(cue: Curtain | undefined, age: number, answer = 0.5): Act {
-  if (!cue || age < 0 || age > 4) return blank;
+  if (!cue || age < 0 || age > 8.53) return blank;
+  if (isEnding(cue)) return closingAct(cue, age, answer);
   const { kind, impact, focus, players, variant, amplitude } = cue;
   const dt = age - impact;
   const t = relativeTime(cue, age);
@@ -203,14 +205,17 @@ export const cast: Finale[] = [
   "jackpot",
 ];
 export const beats = [0.04, 0.186, 0.344, 0.536, 0.717, 0.929, 1.146, 1.487, 1.794, 2.104];
+export const closingBeats = [0.087, 0.371, 0.641, 0.904, 1.43, 2.276, 2.893, 3.551, 4.677, 5.63];
 export function sampledCurtain(cue: Curtain, age: number, pose: number) {
   const elapsed = relativeTime(cue, age);
-  if (elapsed < -0.07 || elapsed > 2.265) return;
+  const end = !!isEnding(cue);
+  const frames = end ? closingBeats : beats;
+  if (elapsed < -0.07 || elapsed > (end ? 6.664 : 2.265)) return;
   const at = cast.indexOf(cue.kind);
   if (at < 0) return;
   if (pose > 1 && elapsed > 0.282 && elapsed < 1.494) return at * 12 + (pose === 2 || pose === 3 ? 11 : 10);
   let i = 0;
-  while (i < beats.length - 1 && elapsed > (beats[i] + beats[i + 1]) * 0.5) i++;
+  while (i < frames.length - 1 && elapsed > (frames[i] + frames[i + 1]) * 0.5) i++;
   return at * 12 + i;
 }
 // Additional hand beats share the body's clock. They end before the clip
@@ -248,6 +253,5 @@ export function flourishAt(cue: Curtain | undefined, age: number) {
   };
 }
 export function relativeTime(cue: Curtain, age: number) {
-  const elapsed = age - cue.impact;
-  return elapsed <= 0 ? elapsed : elapsed * (0.948 + (cue.variant % 3) * 0.057);
+  return curtainTime(cue, age);
 }

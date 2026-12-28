@@ -1,24 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { duration, props, programme } from "../lib/interlude.ts";
+import { props, programme } from "../lib/interlude.ts";
 import { gestures } from "../lib/gesture.ts";
 import { visits } from "../lib/visits.ts";
-import { trip, material, slot, dock, wheelAt, finishStep } from "../lib/stagecraft.ts";
+import {
+  trip,
+  elapsedAt,
+  scoreTime,
+  material,
+  slot,
+  dock,
+  wheelAt,
+  finishStep,
+  carousel,
+  startPush,
+  endPush,
+  stopWheel,
+  span,
+  pickupAt,
+  turnBeat,
+  wheelStroke,
+  nearestTurn,
+} from "../lib/stagecraft.ts";
 const tools = props.filter(material);
 const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-8, x + " ≠ " + y);
 test("les dix supports arrivent à la main avant la fermeture des doigts et restent immobiles jusqu’au retour", () => {
   assert.equal(tools.length, 10);
   assert.deepEqual(new Set(Object.keys(slot)), new Set(tools));
   for (const prop of tools) {
-    const fixed = wheelAt(prop, 1.45);
+    const last = span(prop);
+    const fixed = wheelAt(prop, stopWheel);
     near(Math.sin(slot[prop] + fixed), Math.sin(dock));
     near(Math.cos(slot[prop] + fixed), Math.cos(dock));
     assert.ok(Math.abs(fixed) <= Math.PI);
-    for (const age of [1.73, 1.907, 2.4, 3.54, 5.333, 5.614]) near(wheelAt(prop, age), fixed);
-    for (const t of [0, duration]) near(wheelAt(prop, t), 0);
+    for (const age of [3.18, pickupAt, 4.24, 5.333, 7.63, 8.42, last]) near(wheelAt(prop, age), fixed);
+    for (const t of [0, 1.43, startPush]) near(wheelAt(prop, t), 0);
     for (const coin of [true, false]) {
-      const grasp = trip(prop, 1.907, coin);
-      for (const t of [1.907, duration - 1.907]) {
+      const grasp = trip(prop, pickupAt, coin);
+      for (const t of [pickupAt, last - 1.907]) {
         const pose = trip(prop, t, coin);
         near(pose.lift, 0);
         near(pose.closed, 1);
@@ -28,10 +47,10 @@ test("les dix supports arrivent à la main avant la fermeture des doigts et rest
         near(pose.riseL, 0);
         near(pose.riseR, 0);
       }
-      near(trip(prop, 1.716, coin).closed, 0);
-      near(trip(prop, 2.92, coin).lift, 1);
-      near(trip(prop, duration - 1.716, coin).closed, 0);
-      for (const age of [0, duration]) {
+      near(trip(prop, turnBeat + 1.716, coin).closed, 0);
+      near(trip(prop, elapsedAt(2.92, prop), coin).lift, 1);
+      near(trip(prop, last - 1.716, coin).closed, 0);
+      for (const age of [0, last]) {
         const home = trip(prop, age, coin);
         for (const k of [
           "bodyX",
@@ -55,8 +74,8 @@ test("la pièce précède l’accessoire au salon et reste sur son support en pa
   for (const prop of props) {
     near(trip(prop, 0.931, true).coin, 1);
     near(trip(prop, 0.931, true).pick, 0);
-    near(trip(prop, duration - 0.931, true).coin, 1);
-    for (let f = 0; f <= 218; f++) {
+    near(trip(prop, span(prop) - 0.931, true).coin, 1);
+    for (let f = 0; f <= span(prop) * 30; f++) {
       const g = trip(prop, f / 30, false);
       assert.equal(g.coin, 0);
       if (!material(prop)) {
@@ -71,7 +90,7 @@ test("changement en cours de prise, un seul objet à la fois et dernière demand
   const show = visits();
   let c = show("tea", 1, 1 / 60);
   assert.ok(c.started && c.hasCoin);
-  for (let i = 0; i < 204; i++) c = show("tea", 1, 1 / 60);
+  for (let i = 0; i < Math.ceil(pickupAt * 60); i++) c = show("tea", 1, 1 / 60);
   assert.equal(c.hasCoin, false);
   c = show("katana", 2, 0.05);
   assert.equal(c.name, "tea");
@@ -79,7 +98,7 @@ test("changement en cours de prise, un seul objet à la fois et dernière demand
   let parked = false;
   for (let f = 0; f < 180; f++) {
     c = show("kabuto", 3, 1 / 60);
-    if (c.name === "tea" && c.age >= duration - 1.9) parked = true;
+    if (c.name === "tea" && c.age >= span("tea") - 1.9) parked = true;
     if (c.started) break;
     assert.equal(c.name, "tea");
   }
@@ -128,15 +147,16 @@ test("le retour au kōban passe par son support et attend la fin d’un lancer",
 });
 test("la validation des mises laisse le temps de ranger avant les trappes", () => {
   for (const hz of [10, 24, 30, 60, 120]) {
-    for (let i = 0; i <= 217; i++) {
-      let clock = i / 30,
-        elapsed = 0;
-      while (clock < duration && elapsed <= 2.8) {
-        clock = finishStep(clock, 1 / hz);
-        elapsed += 1 / hz;
+    for (const prop of ["beard", "tea"])
+      for (let i = 0; i < span(prop) * 30; i++) {
+        let clock = i / 30,
+          elapsed = 0;
+        while (clock < span(prop) && elapsed <= 2.8) {
+          clock = finishStep(clock, 1 / hz, prop);
+          elapsed += 1 / hz;
+        }
+        assert.ok(elapsed <= 2.8, "Départ à " + i / 30 + " s, " + hz + " Hz");
       }
-      assert.ok(elapsed <= 2.8, "Départ à " + i / 30 + " s, " + hz + " Hz");
-    }
   }
   const ep = { round: "tea", n: 1, theme: "Cuisine", question: "Quel est ce thé ?" };
   for (let i = 0; i < 200 && programme(ep)?.prop !== "tea"; i++) ep.round = "tea" + i;
@@ -151,4 +171,48 @@ test("la validation des mises laisse le temps de ranger avant les trappes", () =
   for (let i = 0; i < 101; i++) step("suspense");
   assert.equal(step("suspense").prop, undefined);
   assert.equal(step("answer").prop, undefined);
+});
+
+test("la main entraîne le même point du cercle, la rotation s’achève sans dérapage ni retour automatique", () => {
+  for (const a of tools)
+    for (const b of tools) {
+      const turn = carousel();
+      const parked = turn(a, span(a), false).wheel.rotation;
+      const delta = nearestTurn(b, parked);
+      near(turn(undefined, 0, false).wheel.rotation, parked);
+      const stroke = (t) => wheelStroke(b, t, parked);
+      const start = stroke(startPush);
+      const arc = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+      for (let n = 0; n < 40; n++) {
+        const t = startPush + ((endPush - startPush) * n) / 39;
+        const hand = stroke(t);
+        near(arc(start.rotation, hand.rotation), hand.angle - start.angle);
+        near(hand.contact, a === b ? 0 : 1);
+      }
+      let prev = 0;
+      for (let n = 0; n <= 420; n++) {
+        const now = turn(b, n / 100, false).wheel.rotation;
+        const progress = Math.abs(arc(parked, now));
+        assert.ok(progress + 1e-8 >= prev && progress < Math.abs(delta) + 1e-8);
+        prev = progress;
+      }
+      near(prev, Math.abs(delta));
+      const held = turn(b, span(b), false).wheel.rotation;
+      near(turn("beard", 3.9, false).wheel.rotation, held);
+      near(turn(undefined, 0, true).wheel.rotation, held);
+    }
+});
+test("la vitesse est continue quand les doigts quittent le rebord", () => {
+  const dt = 1e-6;
+  for (const p of tools) {
+    const f = (t) => wheelAt(p, t);
+    for (const t of [startPush, endPush, stopWheel]) {
+      assert.ok(Math.abs((f(t + dt) - 2 * f(t) + f(t - dt)) / dt) < 0.0001);
+    }
+  }
+});
+
+test("les images de secours utilisent le même temps que les gestes en 3D", () => {
+  for (const prop of props)
+    for (let f = 0; f <= 217; f++) near(scoreTime(elapsedAt(f / 30, prop), prop), f / 30);
 });

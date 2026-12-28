@@ -1,3 +1,4 @@
+import { brushShader, type BeardCue } from "./grooming";
 import * as T from "three";
 import { clamp } from "./form";
 import { spring } from "../../lib/gesture";
@@ -27,6 +28,7 @@ function flexible(
   root: T.Object3D,
   weights: (x: number, y: number, z: number) => [number, number, number],
   current?: T.Vector4,
+  brush?: BeardCue,
 ) {
   const sway = new T.Matrix3().multiplyScalar(0);
   const variants = new Map<T.Material, T.Material>();
@@ -55,9 +57,15 @@ function flexible(
     let mat = variants.get(original);
     if (!mat) {
       const locks = current && geo.hasAttribute("comb");
-      const header = "uniform mat3 sway; attribute vec3 flex;\n" + (locks ? waves : "");
-      const move = locks ? "sway*flex*smoothstep(.0,.43,comb.x)+filament()" : "sway*flex";
-      const field = { sway: { value: sway }, ...(locks ? { current: { value: current } } : {}) };
+      const header =
+        "uniform mat3 sway; attribute vec3 flex;\n" + (locks ? waves : "") + (brush ? brushShader : "");
+      const free = locks ? "sway*flex*smoothstep(.0,.43,comb.x)+filament()" : "sway*flex";
+      const move = brush ? "groom(position," + free + ")" : free;
+      const field = {
+        ...(brush ? { pinchAt: { value: brush.lock }, sweep: { value: brush.bend } } : {}),
+        sway: { value: sway },
+        ...(locks ? { current: { value: current } } : {}),
+      };
       if (original instanceof T.ShaderMaterial) {
         // Share pigment with all the ink and fabric using this print.
         mat = new T.ShaderMaterial({
@@ -78,7 +86,8 @@ function flexible(
               "#include <begin_vertex>\ntransformed+=" + move + ";",
             );
         };
-        mat.customProgramCacheKey = () => (locks ? "genzo-wind-filaments" : "genzo-wind");
+        mat.customProgramCacheKey = () =>
+          brush ? "genzo-beard-grip" : locks ? "genzo-wind-filaments" : "genzo-wind";
       }
       variants.set(original, mat);
     }
@@ -95,6 +104,7 @@ export function drape(
   ties: T.Group,
   arm: T.Group,
   fist: T.Group,
+  brush: BeardCue,
 ) {
   const air = new T.Vector4(0, 0, 0, 0),
     neckAir = air.clone(),
@@ -131,6 +141,7 @@ export function drape(
       return [u * u, u * u * clamp((x - u * 0.18) * 2.8, -1, 1), u * u * u];
     },
     chinAir,
+    brush,
   );
   const tips = flexible(
     whiskers,

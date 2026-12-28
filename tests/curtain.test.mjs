@@ -1,7 +1,8 @@
+import { armBeat, isEnding } from "../lib/hosting.ts";
 import test from "node:test";
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
-import { drawCurtain, situation, curtainWords } from "../lib/curtain.ts";
+import { drawCurtain, stageResult, situation, curtainWords } from "../lib/curtain.ts";
 import { choreography, performanceAt, sampledCurtain, cast, flourishAt } from "../lib/acting.ts";
 import { scenes, shelf, scenario } from "../lib/showcase.ts";
 import { advance, empty, play, reveal } from "../lib/game.ts";
@@ -46,7 +47,7 @@ test("le commentaire décrit les pièces sauvées et distingue le sceau de la mi
   assert.deepEqual(new Set(Object.keys(examples)), new Set(Object.keys(curtainWords)));
   for (const [kind, input] of Object.entries(examples)) assert.equal(situation(...input), kind);
   assert.equal(situation(table(1, 50, 6), 3, true), "last");
-  assert.equal(situation(table(1, 1, 8), 1, true), "guard");
+  assert.equal(situation(table(1, 1, 8), 1, true), "win");
   assert.equal(situation({ ...table(1, 1, 8), won: 2 }), "double");
 });
 test("la salle réserve des silences et évite les reprises quand la banque a encore des répliques", () => {
@@ -162,8 +163,15 @@ test("les mouvements écrits sont complets, finis et adaptés aux places de ce s
           steps++;
         }
       }
-      assert.ok(active >= 50 && active < 100 && steps > 50);
-      assert.deepEqual(performanceAt(cue, 4.51), performanceAt(undefined, 1));
+      assert.ok(active >= 50 && steps > 50);
+      if (isEnding(cue)) {
+        assert.ok(active > 125);
+        assert.ok(performanceAt(cue, 4.51).active > 0.7);
+        assert.deepEqual(performanceAt(cue, 8.77), performanceAt(undefined, 1));
+      } else {
+        assert.ok(active < 100);
+        assert.deepEqual(performanceAt(cue, 4.51), performanceAt(undefined, 1));
+      }
     }
   }
   const { curtain } = scenario("duet", 1);
@@ -195,4 +203,34 @@ test("les coulisses utilisent la distribution du jeu, le kōban est réservé à
     assert.equal(shot.noCoin, k !== "coin");
     assert.equal(Boolean(shot.exhibit) + Boolean(shot.curtain), k === "coin" ? 0 : 1);
   }
+});
+
+test("même après une boutade, la scène de résultat suit le gain et les places des joueurs", () => {
+  for (const [saved, total, n, expect] of [
+    [0, 50, 1, "loss"],
+    [1, 1, 8, "win"],
+    [45, 50, 8, "win"],
+    [15, 50, 3, undefined],
+  ]) {
+    const g = { ...table(saved, total, n), taunt: { at: 29000 } };
+    const { cue, text } = stageResult(g, 30000, seats, first);
+    assert.equal(text, undefined);
+    assert.equal(cue.outcome, expect);
+    assert.ok(performanceAt(cue, 0.96, 0.5).active > 0.7);
+    if (cue.outcome) {
+      const late = performanceAt(cue, 5.102, 0.67);
+      assert.ok(late.active > 0.684);
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 257; i++)
+          assert.ok(Object.values(armBeat(cue, i / 30, s)).every(Number.isFinite));
+        assert.equal(armBeat(cue, 8.79, s).weight, 0);
+      }
+    }
+  }
+  const defeat = scenario("bust", 2).curtain,
+    win = scenario("win", 2).curtain;
+  assert.equal(armBeat(defeat, 2.788, -1).brow, 1);
+  assert.ok(performanceAt(win, 3.124).bow > 0.39);
+  assert.ok(armBeat(win, 1.297, 1).y > armBeat(defeat, 1.297, 1).y + 1.18);
+  assert.equal(scenario("beard", 1).exhibit, "beard");
 });

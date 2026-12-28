@@ -170,9 +170,6 @@ export function kunai(node: T.Group) {
   }
   const ribbon = cord(ring, 0.015, 0.29, 0.03, 0.87);
   return (_: number, s: Cue) => {
-    const spin = ease((s.elapsed - 0.451) / 1.827);
-    ring.rotation.z = 0.117 * s.play + turn * 2 * spin;
-    ring.rotation.y = 0.16 * s.play * Math.sin(4.61 * s.elapsed);
     ribbon.rotation.z = -ring.rotation.z + Math.sin(s.elapsed * 6.23) * 0.45;
   };
 }

@@ -297,7 +297,8 @@ export default function Arena({
             <section className="bubble">
               <div
                 className="source"
-                data-tease={voice.taunt?.kind || (voice.animated ? g.curtain?.kind : undefined)}
+                data-ending={g.phase === "end" && aside ? true : undefined}
+                data-tease={aside ? voice.taunt?.kind || g.curtain?.kind : undefined}
               >
                 <b className="speakerName">Maître Genzō</b> {speech}
                 {g.theme && !aside && <span>{g.theme}</span>}

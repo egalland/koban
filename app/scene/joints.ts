@@ -1,12 +1,13 @@
 import * as T from "three";
 import { group, clamp } from "./form";
 import { spring } from "../../lib/gesture";
-import { ramp, type Steps } from "../../lib/stagecraft";
+import { ramp, bridge, type Steps } from "../../lib/stagecraft";
 import type { Act } from "../../lib/acting";
 import { sleeves, backplate, type Fabrics } from "./tailor";
 import { gaiters, sash, floor } from "./hakama";
 import { gild } from "./engraving";
 
+export type Drive = { load: number; line: T.Vector3; across: T.Vector3; pivot: T.Group };
 const v = () => new T.Vector3();
 // The forearm sometimes points straight up. Align it from the forward
 // axis to avoid the 180-degree singularity of the downward reference.
@@ -151,6 +152,16 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
       0.091 * (pace.riseLeft + pace.riseRight);
     body.position.z += m.bodyZ - pivotPoint.z;
   }
+  const thumbDirection = v(),
+    upperDirection = v(),
+    orientation = new T.Quaternion(),
+    rotate = new T.Quaternion(),
+    reference = v(),
+    projected = v();
+  const thumbAxis = v(),
+    axisNow = v(),
+    acrossNow = v(),
+    transport = new T.Quaternion();
   const short = v(),
     baseJoint = v();
   const move = (
@@ -162,6 +173,7 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
     arm: T.Group,
     fist: T.Group,
     m: Steps,
+    drives: Drive[],
   ) => {
     const step = act.step;
     const bow = act.bow + m.bend;
@@ -198,13 +210,57 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
       elbow.x += s * 0.296 * handling;
       elbow.z -= 0.234 * handling;
       elbow.y -= 0.318 * handling;
-      const turn = elbowTurn[i](
-        (bone.quaternion.z * bone.quaternion.w + bone.quaternion.x * bone.quaternion.y) * 0.112 +
-          gust * 0.046,
-        dt,
-        quiet,
-      );
-      reach(shift, palm, elbow, s * (0.314 + 0.14 * high + turn));
+      const drive = drives[i];
+      const { load, pivot } = drive;
+      const line = axisNow
+        .set(0.342, 0.94, 0)
+        .applyQuaternion(pivot.quaternion)
+        .multiply(bone.scale)
+        .applyQuaternion(bone.quaternion)
+        .lerp(drive.line, load)
+        .normalize();
+      const across = acrossNow
+        .set(-0.94, 0.342, 0)
+        .applyQuaternion(pivot.quaternion)
+        .multiply(bone.scale)
+        .applyQuaternion(bone.quaternion)
+        .lerp(drive.across, load)
+        .normalize();
+      {
+        // Find an elbow behind the heel, in the plane of the shoulder,
+        // wrist and pole. Lead the sweep of the rail with the upper arm.
+        projected.copy(palm).sub(shift).normalize();
+        reference.copy(line).negate().addScaledVector(projected, projected.dot(line));
+        const push = m.wheel.along * (s < 0 ? 1 : 0);
+        elbow.x += (0.589 + 0.411 * load) * 0.611 * reference.x + load * (s * 0.157 * high - 0.258 * push);
+        elbow.y += (0.589 + 0.411 * load) * 0.613 * reference.y - 0.169 * load * high;
+        elbow.z += (0.589 + 0.411 * load) * 0.524 * reference.z - 0.456 * load * push;
+      }
+      if (s === -1 && m.wheel.lean > 0.001) {
+        const about = m.wheel.lean;
+        reference.copy(line).negate().addScaledVector(projected, projected.dot(line));
+        // As his fingers lift, the elbow sweeps outside the body. Keep
+        // its pole away from the straight shoulder-to-hand axis.
+        reference.x -= 0.206 + 0.376 * bridge(m.elapsed, 1.947, 2.246, 2.417, 2.746);
+        reference.y -= 0.036;
+        elbow.multiplyScalar(1 - 0.943 * about).addScaledVector(reference, 1.53 * about);
+      }
+      const flex = reach(shift, palm, elbow, 0);
+      // Distribute pronation between the forearm and humerus. Read the
+      // thumb side after the hand solved, so a change of grasp turns the
+      // vambrace and its cords as well. Limit roll at the radioulnar joint.
+      upperDirection.subVectors(palm, flex).normalize();
+      transport.setFromUnitVectors(line, upperDirection);
+      thumbDirection.copy(across).applyQuaternion(transport);
+      reference.set(s, 0, 0).applyQuaternion(link.fore.quaternion);
+      thumbAxis.crossVectors(thumbDirection, reference);
+      const want = -Math.atan2(thumbAxis.dot(upperDirection), thumbDirection.dot(reference));
+      const torque = Math.tanh(0.724 * want) * 1.473 * (1 - ramp(Math.abs(want), 2.29, Math.PI));
+      const follow = elbowTurn[i](torque + 0.036 * gust, dt, quiet);
+      const turn = follow * 0.273 + 0.727 * torque;
+      orientation.setFromAxisAngle(axis, turn);
+      link.fore.quaternion.multiply(orientation);
+      link.upper.quaternion.multiply(rotate.setFromAxisAngle(axis, turn * 0.392 + s * 0.205 * load));
     }
     for (const { s, foot, walk, shadow, material } of legs) {
       const onFoot = clamp(s * step);

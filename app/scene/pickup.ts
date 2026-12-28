@@ -1,10 +1,13 @@
+import { armBeat } from "../../lib/hosting";
+import type { Curtain } from "../../lib/curtain";
 import * as T from "three";
-import { holdCentre, deepGrip, wristBasis } from "./prehension";
+import type { BeardCue } from "./grooming";
+import { heel, wristBasis, wristPath, type Grip, type ShapeHand, type Side } from "./prehension";
 import { seat, type Cue } from "./regalia";
 import { delivery } from "./delivery";
 import { accessories } from "./accessories";
 import type { Fabrics } from "./tailor";
-import { ramp, type Steps } from "../../lib/stagecraft";
+import { ramp, railLevel, rim, tableX, tableZ, type Steps } from "../../lib/stagecraft";
 import type { Prop } from "../../lib/interlude";
 
 const v = () => new T.Vector3(),
@@ -22,10 +25,17 @@ export type PlayersHands = {
   free: T.Vector3;
   knuckle: T.Group;
   thenar: T.Group;
-  grasp: (s: 1 | -1, blend: number, open?: number, wide?: number) => void;
+  grasp: ShapeHand;
 };
 
-export function business(actor: T.Group, head: T.Group, h: PlayersHands, kit: Fabrics) {
+export function business(
+  actor: T.Group,
+  head: T.Group,
+  beard: T.Group,
+  comb: BeardCue,
+  h: PlayersHands,
+  kit: Fabrics,
+) {
   const body = h.arm.parent!;
   const stage = accessories(actor, kit),
     carry = delivery(actor, head);
@@ -46,102 +56,145 @@ export function business(actor: T.Group, head: T.Group, h: PlayersHands, kit: Fa
     hand = v(),
     aim = v();
   const seatQ = q().setFromEuler(new T.Euler(-0.053, 0.38, 0.04));
-  const pinch = q().setFromEuler(new T.Euler(0.114, 0.706, 2.71, "YXZ"));
+  const pinch = q().setFromEuler(new T.Euler(0.245, 1.161, 2.346, "YXZ"));
   function toBody(to: T.Vector3) {
     return to.sub(body.position).applyQuaternion(inv);
   }
-  // Choose a wrist direction from a virtual elbow, then let the sleeve
-  // solver finish at the heel of the hand. This shares the bend between
-  // the elbow and the wrist, including with a tool held close to the eye.
   const reach = v(),
     pole = v(),
     normal = v(),
-    axis = v(),
     shoulder = v(),
-    guide = v();
-  const adjustment = q(),
-    around = q(),
-    through = q(),
-    middle = q();
-  function comfort(side: number, position: T.Vector3, angle: T.Quaternion, wide: number, influence: number) {
-    const a = 1.475,
-      b = 1.461 + 0.831 + wide * deepGrip;
-    shoulder.set(side * 1.49, side < 0 ? -1.549 : -1.298, side < 0 ? -0.161 : -0.062);
-    reach.copy(position).sub(body.position).applyQuaternion(inv).sub(shoulder);
-    const length = Math.max(0.31, reach.length());
+    guide = v(),
+    anchor = v(),
+    desired = v(),
+    delta = v();
+  const turnBack = q();
+  // Direction of the palm and axis of the knuckles in body space.
+  // Shared with the upper arm solver at the end of each frame.
+  const drives = [-1, 1].map((side) => ({
+    load: 0,
+    line: v(),
+    across: v(),
+    pivot: side === -1 ? h.wrist : h.palm,
+  }));
+  const ringFrame = q(),
+    up = v(),
+    rightward = v(),
+    along = v(),
+    frame = new T.Matrix4(),
+    toRim = v();
+  const railPose = v();
+  // First compute the direction of a forearm which could reach this
+  // point with a neutral wrist. Only the heel flexes towards that line.
+  // The axis between the opposed fingertips stays locked to the prop.
+  function seatHeel(side: Side, point: T.Vector3, angle: T.Quaternion, g: Grip) {
+    const isLeft = side === 1;
+    const [x, y, z] = heel(g);
+    anchor.set(x, y, z);
+    shoulder.set(side * 1.49, isLeft ? -1.298 : -1.549, isLeft ? -0.062 : -0.161);
+    reach.copy(point).sub(body.position).applyQuaternion(inv).sub(shoulder);
+    const d = Math.max(0.31, reach.length());
     reach.normalize();
-    const high = Math.max(0, Math.min(1, (position.y + 3.173) * 0.571));
+    const high = ramp(point.y, -3.6, -0.84);
     pole.set(side * (0.91 - 0.269 * high), -0.786 - 0.574 * high, -0.352);
-    normal.copy(pole).addScaledVector(reach, -pole.dot(reach));
-    const along = Math.max(-a, Math.min(a, (length * length + a * a - b * b) / (2 * length)));
-    const away = Math.sqrt(Math.max(0, a * a - along * along));
+    if (g === "rail") pole.set(-0.814, -0.294, -0.212);
+    normal.copy(pole).addScaledVector(reach, -pole.dot(reach)).normalize();
+    const a = 1.475,
+      b = 1.461 + anchor.length();
+    const along = T.MathUtils.clamp((d * d + a * a - b * b) / (2 * d), -a, a);
     guide
       .copy(reach)
-      .multiplyScalar(length - along)
-      .addScaledVector(normal.normalize(), -away)
+      .multiplyScalar(d - along)
+      .addScaledVector(normal, -Math.sqrt(Math.max(0, a * a - along * along)))
       .normalize()
       .applyQuaternion(body.quaternion);
-    axis.copy(holdCentre);
-    if (side === 1) axis.x *= -1;
-    axis.z += wide * deepGrip;
-    axis.normalize().applyQuaternion(angle);
-    adjustment.setFromUnitVectors(axis, guide);
-    const gap = axis.angleTo(guide);
-    const part = Math.min(0.87, Math.max(0, 1 - 0.379 / Math.max(0.001, gap)));
-    around.identity().slerp(adjustment, part * influence);
-    return through.copy(angle).premultiply(around);
+    desired.copy(guide).applyQuaternion(turnBack.copy(angle).invert()).multiplyScalar(anchor.length());
+    if (isLeft) desired.x *= -1;
+    delta.copy(desired).sub(anchor);
+    const lean =
+      g === "saucer"
+        ? 0.328
+        : g === "rail"
+          ? 0.263
+          : g === "tea"
+            ? 0.328
+            : g === "pinch"
+              ? 0.381
+              : g === "oni" || g === "kabuto" || g === "lens"
+                ? 0.61
+                : 0.493;
+    delta.x = T.MathUtils.clamp(delta.x, -0.218, 0.298);
+    delta.z = T.MathUtils.clamp(delta.z, -0.379, 0.064);
+    anchor.add(delta.clampLength(0, lean)).setLength(b - 1.461);
+    if (g === "rail") {
+      const breadth = 0.136;
+      const length = b - 1.461;
+      const y = T.MathUtils.clamp(desired.y, -0.528, 0.36);
+      anchor.set(breadth, y, Math.sqrt(length * length - breadth * breadth - y * y));
+      const roll = T.MathUtils.clamp(
+        Math.atan2(desired.x, desired.z) - Math.atan2(breadth, anchor.z),
+        -0.641,
+        0.437,
+      );
+      angle.multiply(turnBack.setFromAxisAngle(up.set(0, 1, 0), roll));
+    }
+    return anchor;
   }
+  const turnHand = wristPath();
+  let depositing = false;
   function toolHand(
-    s: 1 | -1,
+    s: Side,
     mark: T.Vector3,
     angle: T.Quaternion,
     amount: number,
     open: number,
-    wide: number,
+    kind: Grip,
     travel: number,
-    relax: number,
+    fromRim = false,
   ) {
-    if (!amount) return;
+    if (amount <= 0) return;
     const near = s === -1;
     const bone = near ? h.arm : h.fist;
-    angle = comfort(s, mark, angle, wide, relax);
-    // Solve the wrist from the centre of the object instead of placing
-    // the object's origin on a loosely animated fingertip.
-    local.copy(holdCentre);
+    seatHeel(s, mark, angle, kind);
+    local.copy(anchor);
     if (!near) local.x *= -1;
-    local.z += wide * deepGrip;
-    local.applyQuaternion(angle);
-    cuff.copy(mark).sub(local);
-    if (open) {
-      shift.set(0, 0.039, -0.111).multiplyScalar(open).applyQuaternion(angle);
+    cuff.copy(mark).sub(local.applyQuaternion(angle));
+    // Open above the prop, drop onto it, then tighten the finger joints.
+    if (open && kind !== "rail") {
+      shift.set(0, 0.026, -0.058).multiplyScalar(open).applyQuaternion(angle);
       cuff.add(shift);
     }
     toBody(cuff);
-    // Arc the elbow clear of the sash during the approach.
-    cuff.z += travel * 0.617;
-    cuff.x += travel * s * 0.246;
-    cuff.y += travel * 0.423;
     const ref = near ? h.cuff : h.free;
     centre.copy(ref).multiply(bone.scale).applyQuaternion(bone.quaternion).add(bone.position);
     orient
       .copy(inv)
       .multiply(angle)
       .multiply(near ? right : left);
-    // Guide the palm through a forward-facing waypoint. A plain shortest
-    // turn would put the fingers through the cuff at half extension.
-    middle.setFromEuler(euler.set(-0.586, near ? 0.317 : -0.317, 0.012, "YXZ"));
-    middle.premultiply(inv).multiply(near ? right : left);
-    // A spherical quadratic curve keeps angular velocity continuous.
-    // 'amount' already includes the acceleration and deceleration.
-    bone.quaternion.slerp(middle, amount);
-    middle.slerp(orient, amount);
-    bone.quaternion.slerp(middle, amount);
+    turnHand(bone, orient, amount, kind, near ? (fromRim ? 2 : 0) : 1, depositing);
     centre.lerp(cuff, amount);
-    centre.z += 0.366 * travel;
-    centre.x += 0.152 * s * travel;
+    const clear = kind === "rail" ? 0.603 : fromRim ? 0.264 : 0.412;
+    centre.y += travel * clear;
+    centre.z += travel * (fromRim ? 0.114 : 0.421);
+    centre.x += travel * s * (fromRim ? -0.158 : 0.262);
     shift.copy(ref).multiply(bone.scale).applyQuaternion(bone.quaternion);
     bone.position.copy(centre).sub(shift);
-    h.grasp(s, amount, open, wide);
+    if (fromRim) anchor.lerp(railPose, 1 - amount);
+    const drive = drives[near ? 0 : 1];
+    drive.load = fromRim ? 1 : amount;
+    drive.line
+      .copy(anchor)
+      .applyQuaternion(wristBasis)
+      .multiply(bone.scale)
+      .applyQuaternion(bone.quaternion)
+      .normalize();
+    drive.across
+      .set(0, 1, 0)
+      .applyQuaternion(wristBasis)
+      .multiply(bone.scale)
+      .applyQuaternion(bone.quaternion)
+      .normalize();
+    h.grasp(s, fromRim ? 1 : amount, open, kind, anchor, fromRim ? amount : 1);
     if (near) {
       h.wrist.quaternion.slerp(id, amount);
       h.thumb.quaternion.slerp(id, amount);
@@ -151,6 +204,69 @@ export function business(actor: T.Group, head: T.Group, h: PlayersHands, kit: Fa
       h.knuckle.quaternion.slerp(id, amount);
       h.thenar.quaternion.slerp(id, amount);
     }
+  }
+  function turnPlate(m: Steps, coin: boolean) {
+    const a = m.wheel.angle,
+      elapsed = m.elapsed;
+    const press = ramp(elapsed, coin ? 0.908 : 0.264, 1.526);
+    const release = ramp(elapsed, 2.075, 2.457);
+    const hover = ramp(elapsed, 1.344, 1.532);
+    const arc = Math.sin(press * Math.PI);
+    const radius = rim + 0.088 * (1 - hover) + 0.127 * release;
+    toRim.set(
+      tableX + Math.sin(a) * radius,
+      railLevel + 0.147 * (1 - hover) + 0.281 * release,
+      tableZ + Math.cos(a) * radius,
+    );
+    // Y is the tangent of the revolving circular moulding at this point.
+    // The full palm faces inwards, four fingers hook below the moulding.
+    up.set(Math.cos(a), 0, -Math.sin(a));
+    along.set(-0.106 * Math.sin(a), -1, -0.106 * Math.cos(a)).normalize();
+    rightward.crossVectors(up, along);
+    ringFrame.setFromRotationMatrix(frame.makeBasis(rightward, up, along));
+    toolHand(-1, toRim, ringFrame, press, 1 - m.wheel.contact, "rail", arc);
+    railPose.copy(anchor);
+  }
+  const brush = v(),
+    trace = q(),
+    pin = v();
+  function combBeard() {
+    if (!comb.weight) return;
+    const { gap, stroke, flick, weight, touch } = comb;
+    brush.copy(gap);
+    beard.localToWorld(brush);
+    actor.worldToLocal(brush);
+    // Opposed pad and index on either side of the same bundle of hair.
+    trace.setFromEuler(
+      euler.set(
+        -0.37 + 0.133 * stroke - 0.431 * flick,
+        -1.421 - 0.212 * stroke + 0.98 * flick,
+        0.213 - 0.239 * stroke - 0.489 * flick,
+        "YXZ",
+      ),
+    );
+    brush.sub(pin.set(0, 0.209, 0.037).applyQuaternion(trace));
+    toolHand(1, brush, trace, weight, 1 - touch, "pinch", Math.sin(Math.PI * weight) * 0.842);
+  }
+  const loose = v(),
+    rel = q(),
+    showPalm = q();
+  function host(cue: Curtain, age: number) {
+    for (const s of [-1, 1] as const) {
+      const f = armBeat(cue, age, s);
+      if (!f.weight) continue;
+      hand.set(f.x, f.y, f.z);
+      showPalm.setFromEuler(euler.set(f.pitch, f.yaw, f.roll, "YXZ"));
+      if (f.brow) {
+        loose.copy(hand).applyQuaternion(head.quaternion).add(head.position);
+        hand.lerp(loose, f.brow);
+        showPalm.premultiply(rel.identity().slerp(head.quaternion, f.brow));
+      }
+      showPalm.premultiply(body.quaternion);
+      hand.applyQuaternion(body.quaternion).add(body.position);
+      toolHand(s, hand, showPalm, f.weight, f.open, "resolve", Math.sin(f.weight * Math.PI) * 0.426);
+    }
+    mount();
   }
   function coinHand(t: number, amount: number, isTouch: boolean) {
     const lower = ramp(t, 0.047, 0.89) * amount,
@@ -201,10 +317,12 @@ export function business(actor: T.Group, head: T.Group, h: PlayersHands, kit: Fa
     coin: boolean,
     transfer = false,
   ) => {
+    drives[0].load = drives[1].load = 0;
     h.grasp(1, 0);
     h.grasp(-1, 0);
     h.metal.visible = true;
     const selected = stage.lay(m, prop, time);
+    depositing = coin && !!prop;
     const { t } = m;
     inv.copy(body.quaternion).invert();
     const resting = !coin || t >= 0.902;
@@ -213,42 +331,49 @@ export function business(actor: T.Group, head: T.Group, h: PlayersHands, kit: Fa
     if (m.tool && selected) {
       const carryNow = carry(m.tool, selected.node, m, cue);
       selected.pose(m.age, { ...cue, show: m.lift, holdingProp: m.closed > 0 });
-      const { wear, handle, support, primary, second, assisted, broad, open } = carryNow;
+      const { wear, handle, support, primary, second, assisted, open } = carryNow;
       helmet = wear;
-      const arrive = coin ? m.pick : ramp(t, 0.14, 1.757);
-      const ready = ramp(t, 0.185, 1.59);
-      const swing = Math.sin((coin ? m.pick : arrive) * Math.PI);
-      // He looks down and offers an open hand before enclosing a handle.
+      const spin = m.approach && Math.abs(m.wheel.delta) > 0.001 && m.elapsed < 3.41;
+      if (spin) turnPlate(m, coin);
+      const arrive = spin ? ramp(m.elapsed, 2.139, 3.319) : coin ? m.pick : ramp(t, 0.14, 1.757);
+      const swing = Math.sin(arrive * Math.PI);
       pass.copy(handle);
-      if (!coin) {
+      if (spin) {
+        // Anticipate the docking station. Do not follow a distant prop
+        // around the tray with an outstretched arm.
+        pass.lerp(aim.set(-3.354, -3.509, 1.561), 1 - ramp(m.elapsed, 2.271, 2.966));
+      } else if (!coin) {
+        const ready = ramp(t, 0.185, 1.59);
         pass.x += 0.24 * (1 - ready);
         pass.z += 1.189 * (1 - ready);
       }
-      const soften =
-        m.tool === "tea"
-          ? 0.273
-          : m.tool === "oni" || m.tool === "kabuto"
-            ? 0.348
-            : m.tool === "katana"
-              ? 0.652
-              : 0.833;
-      toolHand(-1, pass, primary, arrive, open, broad, swing, soften);
+      toolHand(-1, pass, primary, arrive, open, m.tool, swing, spin);
       // Blend out of the walking counter-swing without a jump at lift-off.
       const counter = m.feet;
-      h.fist.position.x += 0.201 * counter + 0.169 * (m.riseL - m.riseR);
-      h.fist.position.z += 0.351 * m.riseL - 0.17 * m.riseR;
+      h.fist.position.x +=
+        0.193 * m.wheel.lean + 0.33 * m.wheel.along + 0.201 * counter + 0.169 * (m.riseL - m.riseR);
+      h.fist.position.z += -0.264 * m.wheel.lean + 0.351 * m.riseL - 0.17 * m.riseR;
       h.fist.rotation.z += 0.127 * counter;
 
       if (assisted > 0) {
+        if (m.tool === "kabuto" || m.tool === "oni") {
+          // He can only catch the far edge once it is in front of his
+          // chest. His near elbow lifts first, the free hand comes up
+          // outside the shoulder plate, then closes on the moving rim.
+          const meet = ramp(assisted, 0.196, 0.92);
+          pass.set(1.307, -1.774, 2.095).applyQuaternion(body.quaternion).add(body.position);
+          support.lerp(pass, 1 - meet);
+          rel.setFromEuler(euler.set(-0.234, -0.638, -0.127, "YXZ")).premultiply(body.quaternion);
+          second.slerp(rel, 1 - meet);
+        }
         toolHand(
           1,
           support,
           second,
           assisted,
-          1 - ramp(assisted, 0.51, 1) * (m.tool === "tea" ? 0.212 : 1),
-          m.tool === "tea" ? 0 : broad,
-          Math.sin(assisted * Math.PI) * 0.861,
-          m.tool === "tea" ? 0.132 : 0.562,
+          1 - ramp(assisted, 0.48, 0.981),
+          m.tool === "tea" ? "saucer" : m.tool === "scroll" ? "roll" : m.tool,
+          Math.sin(assisted * Math.PI) * 0.792,
         );
       }
     } else if (prop) {
@@ -266,13 +391,14 @@ export function business(actor: T.Group, head: T.Group, h: PlayersHands, kit: Fa
         h.arm.position.lerp(toBody(hand).sub(shift), focus);
       } else {
         h.arm.position.lerp(aim.set(-1.792, -3.106, 1.387), focus);
-        h.arm.quaternion.slerp(orient.setFromEuler(euler.set(-0.102, -0.198, -1.082)), focus);
+        turnHand(h.arm, orient.setFromEuler(euler.set(0.119, -0.53, -1.082)), focus, "palm", 0, depositing);
       }
     }
+    if (prop === "beard") combBeard();
     // Landing and steam are sampled after the final hand and cup transforms.
     if (prop === "butterfly") stage.fly(m.age, cue, h.finger);
     if (resting) mount();
     return helmet;
   };
-  return { tick, stage };
+  return { tick, stage, drives, host };
 }

@@ -33,13 +33,20 @@ export const scenes = [
   ["double", "Mise doublée"],
   ["jackpot", "500 000"],
 ] as const satisfies readonly (readonly [Finale, string])[];
-export type Trick = (typeof shelf)[number][0] | Finale;
+export type Trick = "beard" | (typeof shelf)[number][0] | Finale;
 export function scenario(name: Trick, count: number) {
-  const item = shelf.find(([key]) => key === name)?.[0];
+  const item: Prop | "coin" | undefined =
+    name === "beard" ? "beard" : shelf.find(([key]) => key === name)?.[0];
   const kind = scenes.find(([key]) => key === name)?.[0];
   const curtain: Curtain | undefined = kind
     ? {
         kind,
+        outcome:
+          kind === "win" || kind === "jackpot" || kind === "double"
+            ? "win"
+            : kind === "bust" || kind === "tardy"
+              ? "loss"
+              : undefined,
         impact: 0.33,
         focus: count % 2 === 0 ? 0.12 : 0.87,
         players: kind === "duet" ? [-0.8, 0.8] : kind === "team" ? [-0.89, -0.34, 0.33, 0.92] : [0],
@@ -49,7 +56,7 @@ export function scenario(name: Trick, count: number) {
     : undefined;
   return {
     curtain,
-    exhibit: item === "coin" ? undefined : item,
+    exhibit: (item === "coin" ? undefined : item) as Prop | undefined,
     noCoin: name !== "coin",
     phase: kind ? "answer" : "welcome",
     mood: kind === "bust" || kind === "heavy" ? -0.83 : 0.27,

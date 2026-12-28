@@ -1,6 +1,6 @@
 import { duration } from "./interlude.ts";
 import { scenario, type Trick } from "./showcase.ts";
-import { finishStep } from "./stagecraft.ts";
+import { finishStep, span, material } from "./stagecraft.ts";
 
 // Keep at most one waiting request. An early change cancels a reach, a
 // later one completes the lift and the return before starting another.
@@ -17,21 +17,22 @@ export function visits() {
   return (next: Trick, requested: number, dt: number) => {
     let started = false;
     const pending = requested !== take;
+    const last = span(pose.exhibit);
     if (transfer > 0) {
       transfer += dt * (pending ? 1.38 : 1);
       if (transfer >= halfTrip) hasCoin = collect;
       if (transfer >= 2 * halfTrip) transfer = 0;
-    } else if (pose.exhibit && age < duration) {
+    } else if (pose.exhibit && age < last) {
       if (pending || unwinding) {
         unwinding = true;
-        age = finishStep(age, dt);
+        age = finishStep(age, dt, pose.exhibit);
       } else age += dt;
       // Keep the incoming camera path until even the butterfly has
       // landed. The coin has been on its mount since the approach.
-      if (age >= 3.184 && age < duration) hasCoin = false;
+      if (age >= (material(pose.exhibit) ? 3.503 : 3.184) && age < last) hasCoin = false;
     } else age += dt;
     // Do not pluck the kōban out of the air when a new cue is requested.
-    if (pending && !transfer && (!pose.exhibit || age >= duration) && (name !== "coin" || age >= 1.55)) {
+    if (pending && !transfer && (!pose.exhibit || age >= last) && (name !== "coin" || age >= 1.55)) {
       const following = scenario(next, requested);
       if (!following.exhibit && hasCoin !== (next === "coin")) {
         collect = next === "coin";

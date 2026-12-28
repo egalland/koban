@@ -1,3 +1,4 @@
+import { span } from "../lib/stagecraft.ts";
 import test from "node:test";
 import { strict as assert } from "node:assert";
 import { gestures, spring, toss, sampledGesture } from "../lib/gesture.ts";
@@ -170,7 +171,7 @@ test("Genzō peut poser la pièce, enchaîner les douze saynètes et la reprendr
     const pose = move(0.09, cue);
     assert.ok(pose.prop);
     seen.add(pose.prop);
-    for (let j = 0; j < 214; j++) {
+    for (let j = 0; j < Math.ceil((span(pose.prop) - 0.05) * 30); j++) {
       const scene = move(1 / 30, cue);
       assert.equal(scene.flight.height, 0);
       for (const lip of [0, 2, 5]) {
@@ -301,7 +302,7 @@ test("la gorgée attend la dernière option et l’aparté s’achève avant de 
     const [opening, aside] = openingBets(board, speed, true);
     assert.ok(aside.extra && aside.text.includes("gorgée"));
     const end = (1.332 + opening.gap / 1000) / speed + 1.224;
-    assert.ok(end < programme(board).delay + 2.64);
+    assert.ok(end < programme(board).delay + 4.282);
     assert.equal(openingBets(board, speed, false).length, 1);
   }
 });

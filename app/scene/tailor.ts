@@ -151,8 +151,18 @@ export function sleeves(root: T.Object3D, kit: Fabrics, s: number) {
     [0.91, outline, 0.014],
   ] as const)
     seam(fore, c, (u) => flare(u, v), r, 16);
-  ball(fore, "=#471e12", 0, -1.467, 0, 0.342, 0.119, 0.304, 20);
-  ball(fore, "*#c67b4a", 0, -1.514, 0, 0.232, 0.126, 0.211, 15);
+  // Deep, narrow lining under the brocade. The animated wrist enters
+  // the cuff directly instead of sitting on a painted ball.
+  disk(fore, midnight, 0, -1.422, 0, 0.313, 0.324, 0.164, 32);
+  disk(fore, outline, 0, -1.511, 0, 0.287, 0.276, 0.043, 32);
+  for (const [y, r, d, c] of [
+    [-1.487, 0.296, 0.026, red],
+    [-1.504, 0.254, 0.016, oldGold],
+    [-1.524, 0.219, 0.026, midnight],
+  ] as const) {
+    const border = smith.hoop(fore, c, 0, y, 0, r, d, 36);
+    border.rotation.x = Math.PI / 2;
+  }
   return { upper, fore };
 }
 // The shoulder scales now continue around the deltoid and down the back.

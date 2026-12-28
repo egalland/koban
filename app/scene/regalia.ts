@@ -15,7 +15,7 @@ export const black = "~#22171d",
   ivory = "*#eed199",
   ink = "=#24141a",
   blue = "~#13354a";
-export const seat = new T.Vector3(-4.204, -3.391, 2.712);
+export const seat = new T.Vector3(-4.836, -3.707, 3.371);
 
 export function bevel(
   p: T.Object3D,

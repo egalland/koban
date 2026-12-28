@@ -73,6 +73,7 @@ export type Curtain = {
   players: number[];
   amplitude: number;
   variant: number;
+  outcome?: "win" | "loss";
 };
 
 type Tally = Pick<Board, "history" | "total" | "piles" | "correct" | "n" | "won">;
@@ -81,8 +82,8 @@ export function situation(g: Tally, count = 0, rescue = false): Finale {
   const saved = g.piles[g.correct];
   if (!saved) return g.piles.some(Boolean) ? "bust" : "tardy";
   if (g.n === 8 && g.won > saved) return g.won === 100 ? "jackpot" : "double";
-  if (saved === 1) return g.total === 1 ? "guard" : "last";
   if (g.n === 8) return "win";
+  if (saved === 1) return g.total === 1 ? "guard" : "last";
   if (rescue && saved >= g.total * 0.6) return "snatch";
   if (saved === g.total && count >= 2) return count === 2 ? "duet" : "team";
   if (saved === g.total) {
@@ -116,17 +117,7 @@ const odds: Record<Finale, number> = {
 // Run once, in the same room update that seals the result. A reconnect
 // reads that draw. No target, line or mood is staged before the doors move.
 type PresenterTable = Tally & Pick<Board, "taunt" | "pieces"> & { said?: string[]; placements?: Hands };
-export function drawCurtain(
-  g: PresenterTable,
-  at: number,
-  seats: readonly { id: string }[],
-  random = Math.random,
-) {
-  const recent = g.history.slice(-2);
-  if (g.taunt && at - g.taunt.at < 5350) return;
-  if (recent.length === 2 && recent.every((h) => h.encore)) return;
-  if (g.history.filter((h) => h.encore).length >= (g.n === 8 ? 4 : 3)) return;
-
+function castResult(g: PresenterTable, seats: readonly { id: string }[], random: () => number) {
   // A coin belongs to the last player to change its tray. A lift alone
   // (or a cancelled drag) never becomes a contribution.
   const credit = new Map<string, number>();
@@ -146,12 +137,6 @@ export function drawCurtain(
     .sort((a, b) => b.count - a.count)
     .map((p) => p.seat);
   const kind = situation(g, players.length, rescued > 0 && rescued * 2 >= g.piles[g.correct]);
-  const previous = recent.at(-1)?.encore;
-  if (random() >= odds[kind] * (previous === kind ? 0.35 : previous ? 0.73 : 1)) return;
-  const lines: readonly string[] = curtainWords[kind];
-  const fresh = lines.filter((text) => !g.said?.includes(text));
-  const options = fresh.length ? fresh : lines.filter((text) => text !== g.said?.[0]);
-  const text = options[Math.floor(random() * options.length)];
   let amount = 0,
     index = -1;
   for (const [i, n] of g.piles.entries())
@@ -169,5 +154,44 @@ export function drawCurtain(
     amplitude: saved === g.total ? 0.9 + (0.1 * saved) / 50 : 0.57 + 0.43 * (1 - saved / g.total),
     variant: Math.floor(random() * 4),
   };
+
+  if (!saved || g.n === 8) cue.outcome = saved ? "win" : "loss";
+  return cue;
+}
+// Optional asides can be skipped. The physical response is independent
+// of their cooldown and always uses the same placements in every client.
+function aside(g: PresenterTable, at: number, kind: Finale, random: () => number) {
+  const recent = g.history.slice(-2);
+  if (g.taunt && at - g.taunt.at < 5350) return;
+  if (recent.length === 2 && recent.every((h) => h.encore)) return;
+  if (g.history.filter((h) => h.encore).length >= (g.n === 8 ? 4 : 3)) return;
+
+  const previous = recent.at(-1)?.encore;
+  if (random() >= odds[kind] * (previous === kind ? 0.35 : previous ? 0.73 : 1)) return;
+  const lines: readonly string[] = curtainWords[kind];
+  const fresh = lines.filter((text) => !g.said?.includes(text));
+  const options = fresh.length ? fresh : lines.filter((text) => text !== g.said?.[0]);
+  const text = options[Math.floor(random() * options.length)];
+
+  return text;
+}
+export function stageResult(
+  g: PresenterTable,
+  at: number,
+  seats: readonly { id: string }[],
+  random = Math.random,
+) {
+  const cue = castResult(g, seats, random);
+  const text = aside(g, at, cue.kind, random);
+  if (!text && !cue.outcome) cue.amplitude *= 0.811;
   return { cue, text };
+}
+export function drawCurtain(
+  g: PresenterTable,
+  at: number,
+  seats: readonly { id: string }[],
+  random = Math.random,
+) {
+  const { cue, text } = stageResult(g, at, seats, random);
+  return text ? { cue, text } : undefined;
 }

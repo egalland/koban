@@ -11,11 +11,11 @@ import { sideTable, radiusAt, upAt } from "./tansu";
 import type { Cue } from "./regalia";
 import type { Fabrics } from "./tailor";
 import { blocking, type Prop } from "../../lib/interlude";
-import { slot, surface, tableX, tableZ, wheelAt, type Tool, type Steps } from "../../lib/stagecraft";
+import { slot, surface, tableX, tableZ, type Tool, type Steps } from "../../lib/stagecraft";
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const home: Record<Tool, T.Vector3> = {
   katana: v(-0.409, -0.476, -0.039),
-  kunai: v(-0.157, -0.091, 0.084),
+  kunai: v(-0.157, 0.466, 0.084),
   tea: v(0.118, 0.015, -0.144),
   fan: v(-0.054, -0.119, -0.016),
   lens: v(-0.072, 0, 0),
@@ -55,8 +55,8 @@ export function accessories(actor: T.Group, kit: Fabrics) {
   });
   let active: Tool | undefined;
   function lay(m: Steps, prop: Prop | undefined, time: number) {
-    const { tool, age } = m;
-    const rotation = tool ? wheelAt(tool, age) : 0;
+    const { tool } = m;
+    const rotation = m.wheel.rotation;
     table.wheel.rotation.y = rotation;
     wingRoot.visible = prop === "butterfly";
 

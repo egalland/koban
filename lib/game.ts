@@ -1,4 +1,4 @@
-import { drawCurtain, type Hands } from "./curtain.ts";
+import { stageResult, type Hands } from "./curtain.ts";
 import { observeDeposit, observeReset, type Backstage } from "./observer.ts";
 import type { Board, Person, Command, Phase } from "./types.ts";
 import { amount, letters, sum, ended } from "./types.ts";
@@ -123,11 +123,27 @@ function result(g: Hidden, t: number, people: Person[]) {
   if (g.n <= 4 && g.on !== g.correct) g.seal = false;
   g.won = saved * (g.seal && g.n === 8 ? 2 : 1);
   g.skip = saved === g.total && g.n < 7;
-  const aside = drawCurtain(g, t, people);
-  const encore = aside?.cue.kind;
-  g.curtain = aside?.cue;
-  g.quip = aside?.text ?? "";
-  if (g.quip) g.said = [g.quip, ...(g.said ?? []).filter((s) => s !== g.quip)].slice(0, 22);
+  const { cue, text } = stageResult(g, t, people);
+  g.curtain = cue;
+  if (cue.outcome) {
+    // Give the host the last word even after a joke during the wager.
+    const ending: Occasion = !saved
+      ? cue.kind === "tardy"
+        ? "tropTard"
+        : g.n === 8
+          ? "perduFinale"
+          : "perdu"
+      : cue.kind === "jackpot"
+        ? "exploit"
+        : cue.kind === "double"
+          ? "victoireDouble"
+          : "victoire";
+    g.quip = replique(g, ending, people.length > 1);
+  } else {
+    g.quip = text ?? "";
+    if (g.quip) g.said = [g.quip, ...(g.said ?? []).filter((s) => s !== g.quip)].slice(0, 22);
+  }
+  const encore = g.quip ? cue.kind : undefined;
   delete g.placements;
   g.history.push({ n: g.n, theme: g.theme, saved: g.won, skip: g.skip, ...(encore ? { encore } : {}) });
   stage(g, saved === 0 || g.n === 8 ? "end" : "answer", t);

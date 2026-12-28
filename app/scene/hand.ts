@@ -1,4 +1,4 @@
-import { gripSurface } from "./prehension";
+import { gripSurface, phalanges, jointShader, type ShapeHand } from "./prehension";
 import * as T from "three";
 import { group, geometry, clamp, turn, type XYZ } from "./form";
 import { Brush, print, radius, type XY } from "./brush";
@@ -9,9 +9,25 @@ const extent = 464;
 const umid = 951,
   vmid = 484;
 const shader = `
+ uniform float handling;
+ varying vec4 nail;
  void main(){
    vec3 N=normalize(normalView);
    vec3 pigmentColor=texture2D(pigment,st).rgb;
+   if(handling>.001 && nail.w>.1){
+     float s=length(vec2((nail.x-.829)*10.61,nail.y*1.418));
+     float side=smoothstep(.04,.571,nail.z);
+     vec3 k=mix(pigmentColor,vec3(.882,.571,.341),.26);
+     // Articulated wrinkles at the two interphalangeal joints.
+     float crease=abs(nail.x-.016*nail.y*nail.y-.507);
+     crease=min(crease,abs(nail.x-.014*nail.y*nail.y-.674));
+     k*=1.-.411*(1.-smoothstep(.004,.016,crease))*(.456+.544*side);
+     k=mix(k,vec3(.479,.212,.113),side*(1.-smoothstep(.93,1.08,s)));
+     vec3 shell=vec3(.984,.764,.532)+.16*smoothstep(.841,.914,nail.x);
+     k=mix(k,shell,side*(1.-smoothstep(.801,.929,s)));
+     k+=vec3(.095,.106,.08)*side*(1.-smoothstep(.051,.213,s));
+     pigmentColor=mix(pigmentColor,k,handling);
+   }
    float light=dot(N,normalize(vec3(-.44,.78,.62)));
    float key=dot(N,normalize(vec3(-.38,.54,.79)));
    float rim=dot(N,normalize(vec3(.82,.36,.33)));
@@ -641,7 +657,7 @@ function relaxedFinger(forms: Section[]) {
 }
 // A sweep with changing cross-sections. Broad knuckles flatten on top and
 // narrow at the joints. The tips curve back toward the middle of the palm.
-function anatomy(p: T.Object3D, skin: T.Material, forms: Section[], width = 16, isLeft = false) {
+function anatomy(p: T.Object3D, skin: T.Material, forms: Section[], width = 16) {
   const n = (p.userData.compact ? 3 : 6) * (forms.length - 1);
   const m = p.userData.compact ? Math.max(10, Math.floor(width * 0.66)) : width;
   const keys = [0, 1, 2, 3, 4].map((axis) => forms.map((row) => row[axis]));
@@ -695,7 +711,7 @@ function anatomy(p: T.Object3D, skin: T.Material, forms: Section[], width = 16, 
     }
   }
   const geo = geometry(points, tri, undefined, uv);
-  gripSurface(geo, forms[0], n, m, isLeft);
+  gripSurface(geo, n, m);
   const target = open ? geometry(flat, tri) : geo;
   const shift = new Float32Array(points.length);
   if (open) for (let k = 0; k < points.length; k++) shift[k] = flat[k] - points[k];
@@ -721,30 +737,17 @@ function anatomy(p: T.Object3D, skin: T.Material, forms: Section[], width = 16, 
   if (open) target.dispose();
   p.add(new T.Mesh(geo, skin));
 }
-const handVertex = `
+const handVertex =
+  `
   attribute vec3 unroll;
   attribute vec3 openNormal;
-  uniform float release;
+  uniform float release,handling;
   attribute float channel;
   uniform vec2 countPose;
-  uniform vec3 handling;
-  attribute vec3 wrapped, wrappedNormal, extended, extendedNormal, wide;
   float straighten(){
-    return max(release,channel==1.0?countPose.x:channel==2.0?countPose.y:0.);
+    return max(max(release,smoothstep(.011,.427,handling)*.907),channel==1.0?countPose.x:channel==2.0?countPose.y:0.);
   }
-  float fingers(){
-    // Thumb and index leave last, the smaller fingers curl in succession.
-    float delay=channel==5.0?.06:(4.-channel)*.042;
-    return smoothstep(delay,.817+delay,handling.y);
-  }
-  vec3 skinPoint(){
-    vec3 hand=mix(wrapped,extended,fingers())+handling.z*wide;
-    return mix(position+straighten()*unroll,hand,handling.x);
-  }
-  vec3 surface(){
-    return normalize(mix(mix(normal,openNormal,straighten()),mix(wrappedNormal,extendedNormal,fingers()),handling.x));
-  }
-`;
+` + jointShader;
 function outlineHand(pose: T.Group, skin: T.ShaderMaterial) {
   const contour = new T.ShaderMaterial({
     side: T.BackSide,
@@ -752,6 +755,7 @@ function outlineHand(pose: T.Group, skin: T.ShaderMaterial) {
       release: skin.uniforms.release,
       countPose: skin.uniforms.countPose,
       handling: skin.uniforms.handling,
+      bones: skin.uniforms.bones,
     },
     vertexShader:
       handVertex +
@@ -772,9 +776,12 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
   const first = weatheredSkin();
   const second = first.clone();
   second.uniforms.pigment = first.uniforms.pigment;
+  const dominant = phalanges(false),
+    otherHand = phalanges(true);
   for (const skin of [first, second]) {
     skin.uniforms.release = { value: 0 };
-    skin.uniforms.handling = { value: new T.Vector3() };
+    skin.uniforms.handling = { value: 0 };
+    skin.uniforms.bones = { value: (skin === first ? dominant : otherHand).frame };
     skin.uniforms.countPose = { value: new T.Vector2() };
     skin.vertexShader =
       handVertex +
@@ -782,9 +789,10 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
         .replace("normalMatrix*normal", "normalMatrix*surface()")
         .replace("vec4(position,1.0)", "vec4(skinPoint(),1.0)");
   }
-  const grasp = (side: 1 | -1, amount: number, opening = 0, wide = 0) => {
-    const material = side === -1 ? first : second;
-    material.uniforms.handling.value.set(amount, opening, wide);
+  const grasp: ShapeHand = (side, amount, opening = 0, g = "palm", offset, shaping) => {
+    const skin = side < 0 ? first : second;
+    skin.uniforms.handling.value = amount;
+    if (amount > 0.001 && offset) (side < 0 ? dominant : otherHand).build(g, opening, offset, shaping);
   };
   const spreadHands = (right: number, other: number, one = 0, two = 0) => {
     first.uniforms.countPose.value.set(one, two);
@@ -840,7 +848,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
         [936, 409, -38, 3, 2],
       ],
       32,
-      node === left,
     );
     if (node === pose) {
       // Thumb passing behind the bottom edge.
@@ -861,7 +868,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
           [1062, 381, -20, 0.2, 0.3],
         ],
         22,
-        node === left,
       );
       // Index crossing the gold; the other fingers lie against each other.
       anatomy(
@@ -882,7 +888,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
           [1037, 346, 21, 1, 1],
         ],
         24,
-        node === left,
       );
     } else {
       // The other index curls loosely over the palm, the thumb rests on its side.
@@ -902,7 +907,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
           [986, 433, -42, 1, 1],
         ],
         20,
-        node === left,
       );
       anatomy(
         pinch,
@@ -917,7 +921,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
           [1002, 390, 8, 2, 2],
         ],
         21,
-        node === left,
       );
     }
     anatomy(
@@ -937,7 +940,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
         [970, 470, -8, 2, 2],
       ],
       20,
-      node === left,
     );
     anatomy(
       node,
@@ -956,7 +958,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
         [954, 503, 2, 3, 3],
       ],
       20,
-      node === left,
     );
     anatomy(
       node,
@@ -975,7 +976,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
         [933, 517, 16, 2, 2],
       ],
       20,
-      node === left,
     );
     outlineHand(node, skin);
   }

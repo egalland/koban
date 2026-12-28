@@ -1,13 +1,11 @@
 import * as T from "three";
-import { group, turn, geometry, type XYZ } from "./form";
+import { group, turn, type XYZ } from "./form";
 import { smith, oldGold, lightGold, outline, kiku } from "./engraving";
-import { fabric, seam, midnight, red, orange, ivory, ore, bolt, type Fabrics } from "./tailor";
+import { fabric, seam, midnight, red, orange, ore, bolt, type Fabrics } from "./tailor";
 import { cord } from "./regalia";
+import daemon from "./oni-relief.json";
 
-const { mesh, strand, ball, hoop, disk } = smith;
-const ash = "~#30202c",
-  crimson = "~#891b1b",
-  vermilion = "~#ce361c";
+const { mesh, ball, hoop, disk } = smith;
 
 function moon(p: T.Group) {
   const blade = new T.Shape();
@@ -120,171 +118,41 @@ export function kabuto(p: T.Group, kit: Fabrics) {
 
 // A lacquer mask carved in relief. Hollows under each ridge and a rolled
 // perimeter give it depth from the side as well as over Genzō's face.
+// Game mesh adapted from Oni Daemon 2.4.4. Packed, quantized positions,
+// original sculpt normals and painted vertex patina, one draw for all 7 parts.
+const decode = (encoded: string) => Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer;
 export function oni(p: T.Group) {
-  const dome = (x: number, y: number) => {
-    const g = (dx: number, dy: number) => Math.exp(-dx * dx - dy * dy);
-    const u = Math.abs(x);
-    return (
-      0.275 +
-      0.368 * Math.sqrt(Math.max(0, 1 - (x / 0.924) ** 2 - (y / 1.056) ** 2)) +
-      0.147 * g((u - 0.39) / 0.33, (y - 0.21 - u * 0.232) / 0.109) -
-      0.113 * g((u - 0.348) / 0.194, (y - 0.105) / 0.124) +
-      0.183 * g((u - 0.507) / 0.217, (y + 0.135) / 0.139) +
-      0.237 * g(x / 0.148, (y + 0.046) / 0.277) +
-      0.164 * g(x / 0.238, (y + 0.117) / 0.109) +
-      0.097 * g(x / 0.45, (y + 0.52) / 0.283)
-    );
-  };
-  const mask = (u: number, v: number): XYZ => {
-    const a = u * turn;
-    const x = 0.898 * v * Math.sin(a),
-      y = 1.02 * v * Math.cos(a);
-    return [x, y, dome(x, y)];
-  };
-  const p0: number[] = [],
-    tri: number[] = [],
-    hue: number[] = [];
-  const m = 72,
-    n = 38;
-  for (let i = 0; i <= n; i++)
-    for (let j = 0; j <= m; j++) {
-      const pt = mask(j / m, 0.001 + (0.999 * i) / n);
-      p0.push(...pt);
-      const h = new T.Color(pt[1] < -0.715 ? "#9f2319" : "#c3311a").multiplyScalar(
-        0.62 + Math.sin(i * 0.126) * 0.36 + 0.14 * Math.cos(j * 0.46),
-      );
-      hue.push(h.r, h.g, h.b);
-      const k = i * (m + 1) + j;
-      if (i && j) tri.push(k - m - 2, k - m - 1, k - 1, k - m - 1, k, k - 1);
-    }
-  const shell = mesh(p, geometry(p0, tri, hue), "~#ffffff");
-  shell.material = (shell.material as T.Material).clone();
-  shell.material.side = T.DoubleSide;
-  seam(p, outline, (u) => mask(u, 1), 0.045, 68);
-  seam(p, ore, (u) => mask(u, 0.989), 0.023, 58);
-  ball(p, ash, 0, 0, 0.275, 0.912, 1.022, 0.19, 32);
-  // Inside the mask, a red lacquer lining, an inset maker's mark
-  // and a laced ribbon fastened to each side ring.
-  const lining = group(p, 0, 0, 0.272);
-  lining.rotation.y = Math.PI;
-  ball(lining, crimson, 0, 0, 0.009, 0.846, 0.937, 0.198, 28);
-  const border = (u: number): XYZ => [0.837 * Math.sin(u * turn), 0.94 * Math.cos(u * turn), 0.09];
-  seam(lining, oldGold, border, 0.019, 52);
-  hoop(lining, ash, 0, 0.093, 0.198, 0.321, 0.036, 32);
-  hoop(lining, oldGold, 0, 0.093, 0.214, 0.287, 0.014, 32);
-  kiku(lining, 0, 0.093, 0.227, 0.221, 8);
-  for (const s of [-1, 1]) {
-    const tie: XYZ[] = [
-      [s * 0.837, -0.176, -0.04],
-      [s * 0.791, -0.157, 0.143],
-      [s * 0.563, -0.313, 0.192],
-      [s * 0.301, -0.535, 0.156],
-      [0, -0.483, 0.157],
-    ];
-    strand(lining, outline, tie, 0.052, 0.77, 23, 6);
-    strand(
-      lining,
-      ore,
-      tie.map(([x, y, z]) => [x, y, z + 0.035]),
-      0.029,
-      0.83,
-      23,
-      6,
-    );
-    ball(lining, oldGold, s * 0.786, -0.168, 0.148, 0.061, 0.061, 0.027, 12);
+  const model = new T.BufferGeometry();
+  const points = new Int16Array(decode(daemon.p));
+  model.setAttribute(
+    "position",
+    new T.BufferAttribute(
+      Float32Array.from(points, (x) => x / 8192),
+      3,
+    ),
+  );
+  model.setAttribute("normal", new T.BufferAttribute(new Int8Array(decode(daemon.n)), 3, true));
+  const pigment = new Uint8Array(decode(daemon.c));
+  const color = Float32Array.from(pigment, (c, i) =>
+    Math.min(1, Math.pow(c / 255, 0.919) * (i % 3 === 0 ? 1.31 : 1.04)),
+  );
+  model.setAttribute("color", new T.BufferAttribute(color, 3));
+  model.setIndex(new T.BufferAttribute(new Uint16Array(decode(daemon.f)), 1));
+  const varnish = new T.MeshPhongMaterial({
+    vertexColors: true,
+    specular: 0x302015,
+    shininess: 27,
+    side: T.DoubleSide,
+  });
+  const shell = new T.Mesh(model, varnish);
+  p.add(shell);
+  shell.userData.live = true;
+  const ties = [];
+  for (const sign of [-1, 1]) {
+    const loop = group(p, sign * 0.804, -0.136, 0.122);
+    hoop(loop, ore, 0, 0, 0, 0.076, 0.019, 18);
+    ball(loop, outline, 0, 0.071, 0.003, 0.054, 0.041, 0.045, 10);
+    ties.push(cord(loop, 0, -0.076, 0.007, 0.913));
   }
-  hoop(lining, oldGold, 0, -0.467, 0.187, 0.053, 0.027, 12);
-  ball(p, ink, 0, -0.495, 0.689, 0.583, 0.232, 0.085, 28);
-  for (const s of [-1, 1]) {
-    const horn: XYZ[] = [
-      [0.497 * s, 0.564, 0.628],
-      [0.611 * s, 0.77, 0.703],
-      [0.647 * s, 1.011, 0.741],
-      [0.711 * s, 1.186, 0.698],
-      [0.845 * s, 1.287, 0.598],
-    ];
-    strand(p, outline, horn, [0.209, 0.161, 0.094, 0.056, 0.003], 1, 21, 11);
-    strand(
-      p,
-      lightGold,
-      horn.map(([x, y, z]) => [x, y, z + 0.035] as XYZ),
-      [0.198, 0.138, 0.089, 0.056, 0.001],
-      1,
-      21,
-      12,
-    );
-    hoop(p, ore, 0.531 * s, 0.633, 0.701, 0.183, 0.034, 22).rotation.x = 1.267;
-    const incline = 0.296 * s;
-    ball(p, ink, 0.359 * s, 0.096, 0.608, 0.312, 0.138, 0.068, 22).rotation.z = incline;
-    ball(p, "=#ffd45a", 0.359 * s, 0.096, 0.667, 0.215, 0.086, 0.04, 21).rotation.z = incline;
-    ball(p, midnight, 0.321 * s, 0.071, 0.693, 0.054, 0.084, 0.023, 12);
-    ball(p, "=#fff3bb", 0.298 * s, 0.107, 0.722, 0.018, 0.018, 0.008, 8);
-    const brow: XYZ[] = [
-      [0.038 * s, 0.143, 0.749],
-      [0.245 * s, 0.211, 0.788],
-      [0.521 * s, 0.343, 0.76],
-      [0.826 * s, 0.438, 0.433],
-      [0.93 * s, 0.518, 0.282],
-    ];
-    strand(p, ink, brow, [0.018, 0.086, 0.103, 0.069, 0.002], 0.56, 20);
-    strand(
-      p,
-      oldGold,
-      brow.map(([x, y, z]) => [x, y + 0.054, z + 0.025] as XYZ),
-      [0.005, 0.028, 0.052, 0.036, 0.002],
-      0.6,
-      22,
-    );
-    ball(p, ink, 0.104 * s, -0.159, 0.933, 0.109, 0.039, 0.037, 15).rotation.z = s * 0.308;
-    const curl: XYZ[] = [
-      [0.183 * s, -0.247, 0.752],
-      [0.398 * s, -0.249, 0.761],
-      [0.588 * s, -0.29, 0.668],
-      [0.687 * s, -0.21, 0.61],
-      [0.731 * s, -0.124, 0.586],
-    ];
-    strand(p, crimson, curl, [0.01, 0.087, 0.09, 0.04, 0.004], 0.62, 18, 8);
-    strand(
-      p,
-      ink,
-      curl.map(([x, y, z]) => [x, y - 0.041, z + 0.029] as XYZ),
-      [0.004, 0.033, 0.031, 0.013, 0],
-      0.83,
-      20,
-      7,
-    );
-    const tusk: XYZ[] = [
-      [0.391 * s, -0.605, 0.778],
-      [0.478 * s, -0.517, 0.792],
-      [0.511 * s, -0.316, 0.818],
-      [0.61 * s, -0.204, 0.786],
-    ];
-    strand(p, ivory, tusk, [0.024, 0.084, 0.055, 0.001], 0.814, 14, 10);
-    for (let i = 0; i < 3; i++) {
-      const tooth: XYZ[] = [
-        [s * (0.062 + 0.118 * i), -0.328, 0.753],
-        [s * (0.062 + 0.118 * i), -0.371, 0.796],
-        [s * (0.057 + 0.117 * i), -0.501 + 0.032 * i, 0.797],
-      ];
-      strand(p, "*#f7d8a6", tooth, [0.047, 0.062, 0.007], 0.76, 8, 7);
-    }
-    strand(
-      p,
-      vermilion,
-      [
-        [0, -0.709, 0.703],
-        [0.241 * s, -0.671, 0.763],
-        [0.482 * s, -0.546, 0.72],
-        [0.676 * s, -0.374, 0.536],
-      ],
-      [0.053, 0.066, 0.059, 0.009],
-      0.814,
-      13,
-    );
-    hoop(p, oldGold, 0.838 * s, -0.201, 0.401, 0.127, 0.022);
-    ball(p, ore, 0.83 * s, -0.066, 0.432, 0.052, 0.052, 0.044, 10);
-  }
-  kiku(p, 0, 0.588, 0.598, 0.137, 8);
-  return [-1, 1].map((s) => cord(p, 0.854 * s, -0.314, 0.394, 0.91));
+  return ties;
 }
-const ink = "=#231113";

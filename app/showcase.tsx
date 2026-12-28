@@ -8,6 +8,7 @@ import {
   Coins,
   Crown,
   Hourglass,
+  Scan,
   MoveHorizontal,
   Pause,
   PersonStanding,
@@ -52,7 +53,8 @@ const symbols = [
 ];
 const turn = Math.PI * 2;
 const face = 0.139;
-const nameOf = (name: Trick) => [...shelf, ...scenes].find(([key]) => name === key)![1];
+const nameOf = (name: Trick) =>
+  name === "beard" ? "Barbe" : [...shelf, ...scenes].find(([key]) => name === key)![1];
 
 export function Visit({ open }: { open: () => void }) {
   return (
@@ -84,7 +86,8 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
   const [mode, setMode] = useState<"opening" | "live" | "print">("opening");
   const [tab, setTab] = useState<"props" | "scenes">("props");
   const [camera, setCamera] = useState({ yaw: face, tilt: 0.137 });
-  const [portrait, zoom] = useState(false);
+  const [framing, zoom] = useState<"full" | "portrait" | "hands">("full");
+  const portrait = framing !== "full";
   const [pause, freeze] = useState(false);
   const [{ name, take, phrase }, setAction] = useState<{ name: Trick; take: number; phrase: Line }>({
     name: "coin",
@@ -100,6 +103,7 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
     name,
     take,
     portrait,
+    closeUp: framing === "hands",
     pause,
     ...camera,
     onCue: () => {
@@ -168,7 +172,7 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
     setAction({ name: next, take: take + 1, phrase: nextLine });
     freeze(false);
     const id = [...shelf, ...scenes].findIndex(([n]) => n === next);
-    print(12 + id);
+    print(next === "beard" ? 40 : 12 + id);
     if (forceVoice || voice.enabled) {
       if (live) voice.prepareLine();
       else voice.tryLine(nextLine);
@@ -207,12 +211,12 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
             tabIndex={0}
             role="group"
             aria-roledescription="vue panoramique"
-            aria-label="Fais glisser pour tourner ou touche un objet sur la table. Les flèches du clavier font pivoter le plateau."
+            aria-label="Fais glisser pour tourner ou touche la barbe de Genzō ou un objet sur la table. Les flèches du clavier font pivoter le plateau."
             title={
               live && over
                 ? nameOf(over)
                 : live
-                  ? "Fais glisser pour tourner ou choisis un objet sur la table"
+                  ? "Fais glisser pour tourner ou touche une pièce du décor ou sa barbe"
                   : "Fais glisser pour tourner"
             }
             onKeyDown={(e) => {
@@ -255,7 +259,7 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
                       "%, 0)"
                     : undefined,
                   backgroundPosition:
-                    ((portraitIndex % 8) * 100) / 7 + "% " + Math.floor(portraitIndex / 8) * 25 + "%",
+                    ((portraitIndex % 8) * 100) / 7 + "% " + Math.floor(portraitIndex / 8) * 20 + "%",
                 }}
               />
             ) : (
@@ -266,16 +270,55 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
             )}
           </div>
           <div className="framing">
-            <button onClick={() => zoom(false)} aria-pressed={!portrait}>
+            <button onClick={() => zoom("full")} aria-pressed={!portrait}>
               <PersonStanding size={17} />
               En pied
             </button>
-            <button onClick={() => zoom(true)} aria-pressed={portrait}>
+            <button
+              onClick={() => zoom("portrait")}
+              aria-pressed={framing === "portrait" || (flat && portrait)}
+            >
               <UserRound size={15} />
               Portrait
             </button>
+            {live && (
+              <button
+                onClick={() => zoom("hands")}
+                aria-pressed={framing === "hands"}
+                title="Suivre la prise en gros plan"
+              >
+                <Scan size={16} /> Mains
+              </button>
+            )}
           </div>
           <div className="turnControls">
+            <button
+              type="button"
+              className="beardCue"
+              title="Genzō consulte sa barbe"
+              aria-pressed={name === "beard"}
+              data-over={live && over === "beard" ? true : undefined}
+              onClick={() => {
+                setTab("props");
+                play("beard");
+              }}
+            >
+              <svg
+                width="20"
+                height="21"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5C8 3 6 9 2 6c1 5 7 6 10 2 3 4 9 3 10-2-4 3-6-3-10-1Z" />
+                <path d="M5 10c0 6 5 7 9 11 0-5 5-6 5-11M10 12l3 4m2-4-1 1" />
+              </svg>
+              Barbe
+            </button>
             <button onClick={() => rotate(-1)} aria-label="Tourner à gauche">
               <ChevronLeft size={20} />
             </button>

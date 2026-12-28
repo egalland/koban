@@ -99,7 +99,7 @@
   bottom: 0;
   left: 50%;
   z-index: 1;
-  background: url(/genzo-poses.webp?v=9) no-repeat 0 0 / 500% 800%;
+  background: url(/genzo-poses.webp?v=11) no-repeat 0 0 / 500% 800%;
   aspect-ratio: 420 / 340;
   height: 100%;
   transform: translateX(-50%);
@@ -108,7 +108,7 @@
   background-position: 0 57.142857%;
 }
 .theatre.flat .cel.finale {
-  background-image: url(/genzo-verdict.webp?v=9);
+  background-image: url(/genzo-verdict.webp?v=11);
   background-size: 1200% 1600%;
 }
 .theatre.flat .actorSpace {
@@ -122,15 +122,18 @@
   mask-image: linear-gradient(to right, transparent, #000 5% 98%, transparent);
 }
 .theatre.flat .cel.alive {
-  background-image: url(/genzo-vivant.webp?v=9);
+  background-image: url(/genzo-vivant.webp?v=11);
   background-size: 1200% 1300%;
 }
 .theatre.flat .cel.approach {
-    background-image:url(/genzo-approche.webp?v=10);
+    background-image:url(/genzo-approche.webp?v=11);
     background-size:1200% 2000%;
   }
+.theatre.flat .cel.approach.returning {
+  background-image:url(/genzo-retour.webp?v=11);
+}
 .theatre.flat .cel.gesture {
-  background-image: url(/genzo-gestes.webp?v=10);
+  background-image: url(/genzo-gestes.webp?v=11);
   background-size: 1200% 1700%;
 }
 .painting.onAir .theatre:not(.flat) .cel {
@@ -1865,4 +1868,21 @@ button.actingToggle[aria-pressed="true"] {
  .painting.onAir .theatre canvas{
   mask-image:linear-gradient(to right,transparent 49.5%,black 53.4%);
  }
+}
+/* Leave the final line room to wrap above the correction. */
+.source[data-ending] .quip,
+.source[data-ending] .quip strong {
+  white-space: normal;
+  min-width: 0;
+}
+.source[data-ending] .quip strong {
+  font-size: clamp(10px, 4.42cqi, 15px);
+  line-height: 1.16;
+  text-wrap: pretty;
+  background: none;
+}
+@container (max-width: 540px) {
+  .source[data-ending] .speakerName {
+    display: none;
+  }
 }

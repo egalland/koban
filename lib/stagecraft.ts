@@ -9,13 +9,14 @@ export const tableX = -5.55,
   surface = -4.53,
   dock = 0.98;
 export const half = duration * 0.5;
-// Return along the original curve. The central flourish can move more
-// quickly than the steps, but contact and release still get their frames.
-export function finishStep(age: number, dt: number) {
-  if (age < 1.894) return age <= dt * 1.76 ? duration : age - dt * 1.76;
-  return Math.min(duration, age + dt * (1.884 + 1.53 * bridge(age, 1.975, 2.77, 4.412, 5.344)));
-}
-const limit = (v: number) => Math.max(0, Math.min(1, v));
+// Physical props add a push on the rim, then a short pause for the audience.
+// The score of facial expressions and secondary cloth motion uses its old
+// time scale. Reaching and turning run on elapsed seconds.
+export const turnBeat = 1.6,
+  presentBeat = 0.8;
+export const pickupAt = 1.907 + turnBeat;
+export const span = (prop?: Prop) => duration + (material(prop) ? turnBeat + presentBeat : 0);
+export const limit = (v: number) => Math.max(0, Math.min(1, v));
 export function ramp(x: number, a: number, b: number) {
   const u = limit((x - a) / (b - a));
   return u * u * u * (10 + u * (6 * u - 15));
@@ -36,21 +37,102 @@ export const slot: Record<Tool, number> = {
   kabuto: -1.172,
 };
 // A dedicated break in the ring gives the helmet enough headroom.
-export const nearestTurn = (key: Tool) => Math.atan2(Math.sin(dock - slot[key]), Math.cos(dock - slot[key]));
-export function wheelAt(key: Tool, age: number) {
-  const t = Math.min(age, duration - age);
-  const motion = ramp(t, 0.012, 1.377);
-  return nearestTurn(key) * motion + Math.sin(motion * Math.PI * 2) * 0.018;
+const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const nearestTurn = (key: Tool, from = 0) => shortest(dock - slot[key] - from);
+export const startPush = 1.551,
+  endPush = 2.075,
+  stopWheel = 2.982;
+export const rim = 3.025,
+  railLevel = surface + 0.087;
+const effort = (delta: number) => 0.231 + 0.218 * (1 - ramp(Math.abs(delta), 0.167, 1.874));
+const handPhase = (t: number) => limit((t - startPush) / (endPush - startPush));
+function progress(t: number, delta: number) {
+  const travel = effort(delta);
+  if (t <= endPush) return travel * handPhase(t) ** 2;
+  // Freewheel with matched release velocity. Friction arrests the
+  // platter at the chosen station, long before the hand takes the object.
+  const v = (2 * travel * (stopWheel - endPush)) / (endPush - startPush);
+  const x = limit((t - endPush) / (stopWheel - endPush));
+  return travel + (1 - travel) * x * x * (3 - 2 * x) + v * x * (1 - x) * (1 - x);
 }
-
+export function wheelAt(key: Tool, elapsed: number, from = 0) {
+  return from + nearestTurn(key, from) * progress(elapsed, nearestTurn(key, from));
+}
+export function wheelStroke(key: Tool | undefined, elapsed: number, from: number) {
+  const delta = key ? nearestTurn(key, from) : 0;
+  const arc = delta * effort(delta);
+  const pushed = progress(elapsed, delta) * delta;
+  const held = !!key && Math.abs(delta) > 0.001;
+  const contact = held ? bridge(elapsed, 1.361, startPush, endPush, 2.224) : 0;
+  const u = handPhase(elapsed);
+  const release = Math.min(0.132, Math.max(0, elapsed - endPush));
+  const glide = ((2 * arc) / (endPush - startPush)) * release * (1 - release / 0.264);
+  // One particular point on the gold ring travels with the palm. He
+  // releases it tangentially and the empty hand clears the rail.
+  const angle = 1.077 + arc * (u * u - 0.5) + glide;
+  const lean = held ? bridge(elapsed, 1.086, 1.572, 2.132, 2.872) : 0;
+  return {
+    angle,
+    rotation: shortest(from + pushed),
+    contact,
+    lean,
+    delta,
+    along: lean * (u * u - 0.5) * arc,
+  };
+}
+export function scoreTime(elapsed: number, prop?: Prop) {
+  if (!material(prop)) return elapsed;
+  return (
+    elapsed - Math.min(turnBeat, Math.max(0, elapsed - 1.15)) - presentBeat * limit((elapsed - 4.36) / 2.12)
+  );
+}
+// Inverse for baking the same gestures in the illustrated fallback.
+// The stationary beat at 1.15 s is reserved for pushing the rail.
+export function elapsedAt(age: number, prop: Prop) {
+  if (!material(prop) || age < 1.15) return age;
+  return age + turnBeat + presentBeat * limit((age - 2.76) / 1.32);
+}
+export function finishStep(elapsed: number, dt: number, prop?: Prop) {
+  const last = span(prop);
+  if (elapsed < (material(prop) ? 1.466 : 1.894)) return elapsed <= dt * 1.76 ? last : elapsed - dt * 1.76;
+  if (material(prop)) {
+    // If interrupted during the push, stop at the dock and withdraw
+    // along the outgoing reach. Never rewind a spinning tray.
+    if (elapsed < pickupAt) {
+      const at = elapsed + dt * 1.886;
+      return at >= pickupAt ? last - 1.907 : at;
+    }
+    return Math.min(last, elapsed + dt * (2.08 + 2.118 * bridge(elapsed, 3.6, 4.721, 6.52, 7.603)));
+  }
+  return Math.min(last, elapsed + dt * (1.884 + 1.53 * bridge(elapsed, 1.975, 2.77, 4.412, 5.344)));
+}
+// The previous station is the new starting point, even when a visitor
+// goes from a prop to a reaction, an idle pose, and another prop.
+export function carousel() {
+  let base = 0,
+    current = 0,
+    last: Tool | undefined,
+    clock = 0;
+  return (prop: Prop | undefined, elapsed: number, coin: boolean) => {
+    const key = material(prop) ? prop : undefined;
+    if (last !== key || (elapsed < 0.14 && clock > 1.55)) base = current;
+    last = key;
+    clock = elapsed;
+    const move = trip(prop, elapsed, coin, base);
+    current = move.wheel.rotation;
+    return move;
+  };
+}
 export type Steps = ReturnType<typeof trip>;
-export function trip(prop: Prop | undefined, age: number, withCoin: boolean) {
+export function trip(prop: Prop | undefined, elapsed: number, withCoin: boolean, from = 0) {
+  const age = scoreTime(elapsed, prop);
   const t = prop ? Math.max(0, Math.min(age, duration - age)) : 0;
   const physical = material(prop);
   const helmet = prop === "kabuto",
     mask = prop === "oni";
   const tool = physical ? prop : undefined;
   const heavy = helmet || mask;
+  const wheel = wheelStroke(tool, elapsed, from);
   const visit = physical || withCoin;
   const contact = physical ? 1.907 : 1.172;
   const approach = age < half;
@@ -68,7 +150,7 @@ export function trip(prop: Prop | undefined, age: number, withCoin: boolean) {
   const feet = visit ? bridge(t, 0.006, 0.42, depart + 0.673, depart + 1.12) : 0;
   const pivot = physical ? helmAngle(prop) * bridge(t, 0.224, 1.611, 2.056, 2.944) : 0;
   const coin = withCoin ? bridge(t, 0.025, 0.902, 1.106, 1.764) : 0;
-  const angle = pivot - (physical ? 0.103 : 0.351) * coin;
+  const angle = pivot - (physical ? 0.103 : 0.351) * coin - 0.199 * wheel.lean - 0.187 * wheel.along;
   const weight = visit
     ? 0.165 * bridge(t, 0.018, 0.232, 0.235, 0.514) -
       0.117 * bridge(t, 0.508, 0.745, 0.756, 1.076) -
@@ -81,16 +163,21 @@ export function trip(prop: Prop | undefined, age: number, withCoin: boolean) {
   const lift = physical ? ramp(t, contact, 2.891) : 0;
   const stoop = physical ? bridge(t, 0.279, 1.562, 1.978, 2.772) : 0;
   const watch = physical || withCoin ? bridge(t, 0, 0.485, depart - 0.22, depart + 0.681) : 0;
-  const bend = stoop * (helmet ? 0.141 : mask ? 0.221 : prop === "tea" ? 0.328 : 0.29) + 0.103 * coin;
-  const slant = stoop * (helmet ? 0.113 : 0.119) + 0.078 * coin;
-  const bodyX = -0.516 * lead - 0.484 * trail + weight - 0.106 * stoop;
-  const bodyZ = settle * 0.096 + 0.082 * stoop;
+  const bend =
+    0.121 * wheel.lean +
+    stoop * (helmet ? 0.141 : mask ? 0.221 : prop === "tea" ? 0.328 : 0.29) +
+    0.103 * coin;
+  const slant = 0.012 * wheel.lean + stoop * (helmet ? 0.113 : 0.119) + 0.078 * coin;
+  const bodyX = 0.564 * wheel.lean - 0.516 * lead - 0.484 * trail + weight - 0.106 * stoop;
+  const bodyZ = -0.423 * wheel.along + 0.197 * wheel.lean + settle * 0.096 + coin * 0.298 + 0.082 * stoop;
   const bounce = (riseL + riseR) * (visit ? 0.136 : 0);
   const frame = prop && visit ? bridge(t, 0.016, 0.735, 2.321, 3.184) : 0;
   const scene = prop && visit ? ramp(t, 0.025, 0.837) : 0;
   const carry = physical ? ramp(t, 1.894, 2.521) : 0;
   return {
     tool,
+    elapsed,
+    wheel,
     heavy,
     age,
     t,

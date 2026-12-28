@@ -129,7 +129,8 @@ export function asideFor(episode: Episode): Line[] {
   if (sketch?.phase !== "bet") return [];
   return [comment(sketch.prop)];
 }
-export const asideDelay = (prop: Prop) => (prop === "tea" ? 0.78 : prop === "clap" ? 1.48 : 1.97);
+export const asideDelay = (prop: Prop) =>
+  prop === "beard" || prop === "butterfly" ? 1.97 : prop === "tea" ? 2.44 : prop === "clap" ? 3.023 : 3.571;
 export function comment(prop: Prop): Line {
   return {
     ...line(

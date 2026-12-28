@@ -1,4 +1,5 @@
 import type { Stage } from "../../lib/gesture";
+import { bridge } from "../../lib/stagecraft";
 import type { Curtain } from "../../lib/curtain";
 import type { Taunt } from "../../lib/banter.ts";
 import * as T from "three";
@@ -162,7 +163,9 @@ export function theatre(
   fail: () => void,
   portrait = false,
 ) {
-  const r = renderer(canvas, portrait);
+  // Match the magnifier's RGBA framebuffer on the stage and in the gallery.
+  const r = renderer(canvas, true);
+  if (!portrait) r.setClearColor(0x26130f, 1);
   const scene = new T.Scene();
   lights(scene);
   const camera = new T.OrthographicCamera(-1, 1, 2.12, -2.12, 0.1, 80);
@@ -317,10 +320,16 @@ export function theatre(
     const near = 1 - wide - hand;
     const over = route.scene * (1 - route.frame);
     const wideScale = Math.min(0.304, space / 12.981);
-    const handScale = Math.min(0.481, space / 10.93);
-    const close = closeScale * (1 - 0.235 * over);
-    const level = closeLevel + 0.301 * over;
-    const centreHand = 2.631;
+    // Ease in on the rail and the grip without moving the question.
+    // Back off before he raises an object or turns to face the players.
+    const contact = route.tool ? bridge(route.t, 0.433, 1.148, 1.946, 2.553) : 0;
+    const handScale = Math.min(0.511 + 0.112 * contact, space / (10.314 - 3.414 * contact));
+    const reaction = route.present * (route.hostEnding ? 1 : data.curtain?.kind === "clean" ? 0.867 : 0.573);
+    const shotSize = Math.min(closeScale, Math.max(0.499, Math.min(0.648, space / 6.765)));
+    const reactionSize = closeScale + (shotSize - closeScale) * reaction;
+    const close = reactionSize * (1 - 0.222 * over);
+    const level = closeLevel + 0.301 * over + reaction * (0.366 - closeLevel);
+    const centreHand = 2.631 + 0.102 * contact;
     const footX = body.position.x * (1 - route.scene);
     const walk = clamp(Math.abs(footX) * 1.6);
     actor.scale.setScalar(close * near + wideScale * wide + handScale * hand);
@@ -329,9 +338,9 @@ export function theatre(
       focusX * wideScale * wide +
       centreHand * handScale * hand -
       near * close * (footX * 0.6 * walk - 0.171 * over);
-    actor.position.y = level * near + wideScale * 3.71 * wide + handScale * 1.985 * hand;
-    actor.rotation.x = 0.114 * wide + 0.186 * hand;
-    actor.rotation.y = -0.132 * hand;
+    actor.position.y = level * near + wideScale * 3.71 * wide + handScale * (1.985 + 0.376 * contact) * hand;
+    actor.rotation.x = 0.114 * wide + (0.186 - 0.053 * contact) * hand;
+    actor.rotation.y = -(0.108 + 0.014 * contact) * hand;
     deck.visible = wide > 0.892 || (hand > 0.025 && handScale < 0.288);
     // Keep a wide lobby portrait clean without affecting the active prop.
     if (!portrait && centred && space > 5.72) {

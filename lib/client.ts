@@ -361,7 +361,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
   useEffect(() => {
     if (!showId || firstCurtain.current !== showId) return;
     const start = window.setTimeout(() => setUnfolding(showId), 0);
-    const stop = window.setTimeout(() => setUnfolding(""), 4800);
+    const stop = window.setTimeout(() => setUnfolding(""), 8900);
     return () => {
       window.clearTimeout(start);
       window.clearTimeout(stop);
