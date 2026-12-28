@@ -329,7 +329,7 @@ export function business(
     if (transfer || (coin && prop)) coinHand(t, 1, resting);
     let helmet = 0;
     if (m.tool && selected) {
-      const carryNow = carry(m.tool, selected.node, m, cue);
+      const carryNow = carry(m.tool, selected.node, m, cue, selected.sheath);
       const liveTime = cue.reading && m.tool !== "clap" ? cue.reading.pulse + 2.15 : m.age;
       selected.pose(liveTime, { ...cue, show: m.lift, holdingProp: m.closed > 0 });
       const { wear, handle, support, primary, second, assisted, open } = carryNow;

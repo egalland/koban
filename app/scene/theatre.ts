@@ -24,6 +24,8 @@ export type Direction = {
   tossId?: number;
   sketchId?: number;
   rehearsal?: boolean;
+  onSound?: Stage["onSound"];
+  onRemark?: Stage["onRemark"];
   onSurprise?: (prop: Prop) => void;
   episode?: Episode;
 };

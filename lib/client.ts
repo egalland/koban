@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Command, Listing, Point, Reply, Session, View } from "./types";
 import { Narrator, reading, welcome, hurry, frenchVoices } from "./narrator";
-import { openingBets, episodeOf } from "./interlude";
+import { continuing, episodeOf } from "./interlude";
 import { banterLine } from "./banter";
-import { quizPreview, type Line } from "./lines";
+import { quizPreview, mise, type Line } from "./lines";
 
 const sessionKey = "koban.salons.1";
 const lastAside = "koban.rire.1";
@@ -287,6 +287,9 @@ export function useRoom(notify: (s: string) => void) {
 export function useVoice(v: View | null, seconds: number, notify: (s: string) => void) {
   const [n] = useState(() => new Narrator());
   const [enabled, on] = useState(false),
+    [sounds, switchSounds] = useState(true),
+    [volume, setVolume] = useState(75),
+    [objectLine, setObjectLine] = useState<{ round: string; phase: string; text: string }>(),
     [animated, animate] = useState(true),
     [spoken, speaking] = useState<Line>(),
     [speed, rate] = useState(1);
@@ -299,6 +302,10 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       notify("Voix française indisponible ici. Essaie une voix dans les réglages du jeu.");
     });
     n.configure(Math.min(1.3, Math.max(0.8, Number(read("speed", "1")) || 1)), read("speaker"));
+    n.effects.setEnabled(read("foley", "1") !== "0");
+    const stored = Number(read("foley-volume", "75"));
+    const level = Number.isFinite(stored) ? Math.min(100, Math.max(0, stored)) : 75;
+    n.effects.setVolume(level / 100);
     n.setReactions(read("reactions", "1") !== "0");
     const refresh = () => setAvailable(frenchVoices().map((v) => v.name));
     const init = window.setTimeout(() => {
@@ -306,6 +313,8 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       rate(n.speed);
       pick(n.voice);
       animate(n.reactions);
+      switchSounds(n.effects.enabled);
+      setVolume(level);
       on(read("voice") === "1");
     }, 0);
     window.speechSynthesis?.addEventListener?.("voiceschanged", refresh);
@@ -316,14 +325,19 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     };
   }, [n, notify]);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled && !sounds) return;
+    const visibility = () => {
+      if (document.hidden) n.effects.silence();
+    };
+    document.addEventListener("visibilitychange", visibility);
     document.addEventListener("pointerdown", n.unlock, true);
     document.addEventListener("keydown", n.unlock, true);
     return () => {
+      document.removeEventListener("visibilitychange", visibility);
       document.removeEventListener("pointerdown", n.unlock, true);
       document.removeEventListener("keydown", n.unlock, true);
     };
-  }, [n, enabled]);
+  }, [n, enabled, sounds]);
   function perform(lines: Line[]) {
     if (!enabled) {
       on(true);
@@ -413,19 +427,35 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       }
       return;
     }
-    if (v.game.phase === "bet" && last.endsWith("think"))
-      n.speak(
-        openingBets(
-          episodeOf(v.game),
-          n.speed,
-          n.reactions && !n.voice && !matchMedia("(prefers-reduced-motion: reduce)").matches,
-        ),
-      );
+    if (v.game.phase === "bet" && last.endsWith("think")) n.speak(mise(v.game.n === 8));
     else {
       const current = !showId || firstCurtain.current === showId;
       n.speak(reading(v.game, v.solo, current));
     }
   }, [cue, v, enabled, n, quip, teaseId, showId]);
+  // A line belongs to the prop that is on camera. Speech, taunts and
+  // the opening call all take precedence. No separate animation timer.
+  const sceneRound = v?.game.round;
+  const onRemark = useCallback(
+    (line: Line) => {
+      if (!animated || !sceneRound || !phase || !!teaseId || document.hidden) return true;
+      if (enabled && n.active) return false;
+      setObjectLine({ round: sceneRound, phase, text: line.text });
+      if (enabled && !n.voice) n.speak([line], true);
+      return true;
+    },
+    [animated, enabled, n, sceneRound, teaseId, phase],
+  );
+  useEffect(() => {
+    if (!objectLine) return;
+    const timer = window.setTimeout(() => setObjectLine(undefined), 2450);
+    return () => window.clearTimeout(timer);
+  }, [objectLine]);
+  const playing = phase === "think" || phase === "bet";
+  const carry = phase === "bet" && v && !!continuing(episodeOf(v.game));
+  useEffect(() => {
+    if (!playing || (phase === "bet" && !carry)) n.effects.silence();
+  }, [playing, phase, n, carry]);
   const words = quip?.text;
   const kind = quip?.kind;
   useEffect(() => {
@@ -463,6 +493,26 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
   return {
     enabled,
     talking: !!spoken,
+    onSound: n.effects.play,
+    onRemark,
+    objectLine:
+      animated && playing && objectLine?.round === sceneRound && objectLine?.phase === phase && !teaseId
+        ? objectLine?.text
+        : undefined,
+    sounds,
+    volume,
+    toggleSounds: () => {
+      const next = !sounds;
+      n.effects.setEnabled(next);
+      switchSounds(next);
+      if (next) n.unlock();
+      save("foley", next ? "1" : "0");
+    },
+    setVolume: (value: number) => {
+      n.effects.setVolume(value / 100);
+      setVolume(value);
+      save("foley-volume", String(value));
+    },
     lobby: !v || v.game.phase === "lobby",
     curtain: animated && showId && unfolding === showId ? reveal : undefined,
     taunt: animated && teaseId && caption === teaseId ? quip : undefined,

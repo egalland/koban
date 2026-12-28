@@ -1,5 +1,5 @@
 import type { Board } from "./types.ts";
-import { lineKey, line, mise, type Line } from "./lines.ts";
+import { lineKey, line, type Line } from "./lines.ts";
 
 export const props = [
   "butterfly",
@@ -235,18 +235,38 @@ export const asides: Record<Prop, string> = {
   oni: "Bouh ! Alors, on a peur ?",
   kunai: "Un petit tour de passe-passe !",
 };
-export function asideFor(episode: Episode): Line[] {
-  if (episode.n === 8) return [];
-  const sketch = wagerScene(episode);
-  if (!sketch || draw(episode, "mot") >= 0.24) return [];
-  return [comment(sketch.prop)];
+// Each prop has three takes. Use the same draw for the text and voice
+// in the room. One possible opening for an aside in the entire round.
+export const propLines: Record<Prop, readonly [string, string]> = {
+  butterfly: ["Chut… Elle vient miser !", "Elle hésite, elle aussi !"],
+  tea: ["Mon thé refroidit !", "Sans sucre, merci !"],
+  fan: ["Quel suspense… J’ai chaud !", "Je brasse de l’air, moi aussi."],
+  lens: ["Qui tremble, là ?", "Tiens… Un doute !"],
+  scroll: ["Ah ! C’est mon écriture !", "La question aussi a des plis."],
+  drum: ["C’est ton cœur ou mon tambour ?", "En mesure, les amis !"],
+  clap: ["On la garde, celle-là !", "Même scène, avec du cran !"],
+  beard: ["Un instant… Elle réfléchit.", "Encore un nœud !"],
+  katana: ["Je tranche ? À toi de voir !", "Ma lame hésite moins !"],
+  kabuto: ["J’ai la grosse tête ?", "Ça protège des mauvaises idées ?"],
+  oni: ["Tu préférais ma tête ?", "C’est mon beau profil !"],
+  kunai: ["Je vise… Enfin, j’essaie !", "Il pique un peu, celui-là !"],
+};
+export function asideFor(episode: Episode, phase: Interlude["phase"] = "bet"): Line[] {
+  if (episode.n === 8 || !ready(episode)) return [];
+  const first = programme(episode),
+    last = wagerScene(episode);
+  const moment = draw(episode, "mot");
+  const scene = last && moment < 0.27 ? last : first && moment > 0.69 ? first : undefined;
+  if (scene?.phase !== phase) return [];
+  return [comment(scene.prop, Math.floor(draw(episode, "prise") * 3))];
 }
+// The cup needs a clear pause before it touches the lips.
 export const asideDelay = (prop: Prop) =>
   prop === "beard" || prop === "butterfly" ? 1.97 : prop === "tea" ? 2.06 : prop === "clap" ? 3.023 : 3.571;
-export function comment(prop: Prop): Line {
+export function comment(prop: Prop, variant = 0): Line {
   return {
     ...line(
-      asides[prop],
+      variant === 0 ? asides[prop] : (propLines[prop][variant - 1] ?? asides[prop]),
       1,
       0.93,
       168,
@@ -254,16 +274,4 @@ export function comment(prop: Prop): Line {
     ),
     extra: true,
   };
-}
-
-// L'annonce dure 1,332 s à vitesse normale. Le petit commentaire se cale
-// sur le geste. Genzō a le temps de finir sa phrase avant de boire.
-export function openingBets(episode: Episode, speed: number, reactions: boolean): Line[] {
-  const opening = mise(episode.n === 8);
-  const scene = wagerScene(episode);
-  const aside = reactions ? asideFor(episode) : [];
-  if (!scene || !aside.length) return opening;
-  const offset = asideDelay(scene.prop);
-  const gap = Math.max(150, Math.round(1000 * ((scene.delay + offset) * speed - 1.332)));
-  return [{ ...opening[0], gap }, ...aside];
 }

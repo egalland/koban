@@ -100,6 +100,27 @@ function changeSpeed(t: number, start: number, end: number) {
   const width = end - start;
   return d < width ? (d * d) / (2 * width) : d - width / 2;
 }
+// The long take accelerates twice. Its inverse lets the audio thread
+// place impacts between animation frames at the very same tempo.
+const turnAt = 3.85,
+  exitAt = 8.62,
+  turnRate = 1.402,
+  exitRate = 1.802;
+const exitBeat = turnAt + (exitAt - turnAt) * turnRate;
+export function readingBeat(t: number) {
+  return t <= turnAt
+    ? t
+    : t <= exitAt
+      ? turnAt + (t - turnAt) * turnRate
+      : exitBeat + (t - exitAt) * exitRate;
+}
+export function timeOfBeat(beat: number) {
+  return beat <= turnAt
+    ? beat
+    : beat <= exitBeat
+      ? turnAt + (beat - turnAt) / turnRate
+      : exitAt + (beat - exitBeat) / exitRate;
+}
 export function readingTime(seconds: number) {
   return (
     1.24 * seconds - 1.055 * changeSpeed(seconds, 3.47, 4.14) + 0.935 * changeSpeed(seconds, 11.52, 12.58)
@@ -142,6 +163,39 @@ export function finishStep(elapsed: number, dt: number, prop?: Prop) {
     return Math.min(last, elapsed + dt * (2.08 + 2.118 * bridge(elapsed, 3.6, 4.721, 6.52, 7.603)));
   }
   return Math.min(last, elapsed + dt * (1.884 + 1.53 * bridge(elapsed, 1.975, 2.77, 4.412, 5.344)));
+}
+// The silk binding, edge and scabbard use the same reference distances.
+// Use physical age, including during an accelerated return at the gong.
+export const bladeLength = 2.822,
+  guard = 0.595,
+  bend = 0.192,
+  drawAngle = -1.279;
+export function swordFrame(age: number, reading: boolean) {
+  const pull = reading ? bridge(age, 3.022, 3.185, 3.751, 3.946) : bridge(age, 2.941, 3.29, 3.95, 4.299);
+  // Only rotate the steel after the tip clears the mouth. On the way
+  // back the sword first settles in the line of the scabbard.
+  const raise = reading ? bridge(age, 3.185, 3.333, 3.616, 3.751) : bridge(age, 3.29, 3.53, 3.71, 3.95);
+  return {
+    pull,
+    raise,
+    x: -0.702 - 1.718 * pull,
+    y: -1.797 - 0.296 * pull,
+    z: 2.044,
+    mouthX: bend * pull * pull,
+    mouthY: guard + (bladeLength + 0.193) * pull,
+    tangent: -Math.atan2(2 * bend * pull, bladeLength),
+  };
+}
+// A short spin and an answer, each coming to rest between strikes.
+// The sound follows the two pellets as they hit opposite skins.
+export const drumRolls = [4.62, 8.52] as const;
+export const drumStep = 0.545;
+export function drumMotion(age: number, reading?: number) {
+  const sec = reading ?? age;
+  const dt = reading === undefined ? 0.376 : drumStep;
+  const start = reading === undefined ? 2.978 : sec < 7 ? drumRolls[0] : drumRolls[1];
+  const beat = (sec - start) / dt;
+  return { spin: Math.PI * beat + 0.924, strength: bridge(beat, -0.95, -0.2, 2.21, 2.94) };
 }
 // The pivot is fixed to the painted board. Locate the fingers *on* the
 // moving bar, including its little rebound immediately after contact.

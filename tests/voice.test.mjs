@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { lineKey, reading, reactions, welcome, encores, quizPreview } from "../lib/lines.ts";
-import { asides } from "../lib/interlude.ts";
+import { asides, propLines, comment, props } from "../lib/interlude.ts";
 import { questions } from "../lib/questions.ts";
 import { empty, play } from "../lib/game.ts";
 const base = new URL("../public/voix/", import.meta.url);
@@ -100,4 +100,23 @@ test("l’extrait vocal de l’accueil utilise les mêmes prises que le quiz", (
   assert.equal(options.length, 4);
   const winner = Math.round(quizPreview[reveal].target * (options.length - 1));
   assert.equal(options[winner].text, quizPreview[reveal + 1].text);
+});
+
+test("chaque accessoire dispose de trois apartés de Genzō, dont deux nouvelles prises courtes", () => {
+  const texts = new Set();
+  for (const prop of props) {
+    [asides[prop], ...propLines[prop]].forEach((text, i) => {
+      const cue = comment(prop, i);
+      assert.equal(cue.text, text);
+      assert.equal(cue.extra, true);
+      assert.equal(texts.has(text), false);
+      texts.add(text);
+      const [name, , bytes, poses, power] = index[lineKey(text)];
+      assert.equal(name, i === 0 ? "apartes" : "accessoires");
+      assert.ok(bytes > 5100 && bytes < 25000, text);
+      assert.match(poses, /[1-8]/, text);
+      assert.match(power, /[1-9a-f]/, text);
+    });
+  }
+  assert.equal(texts.size, 36);
 });

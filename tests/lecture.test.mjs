@@ -1,16 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { questions } from "../lib/questions.ts";
-import {
-  programme,
-  wagerScene,
-  episodeOf,
-  blocking,
-  openingBets,
-  props,
-  asideFor,
-  continuing,
-} from "../lib/interlude.ts";
+import { programme, wagerScene, episodeOf, blocking, props, asideFor, continuing } from "../lib/interlude.ts";
 import { readingTime, presentation, trip, slot, scoreTime, scrollFrame } from "../lib/stagecraft.ts";
 import { gestures, sampledReading, readingMouths, readingPoses } from "../lib/gesture.ts";
 import { empty, play, reveal, advance } from "../lib/game.ts";
@@ -76,7 +67,8 @@ test("les ouvertures varient dès la première question, sans aucun indice sur l
       assert.deepEqual(programme(altered), a);
       assert.deepEqual(wagerScene(altered), b);
       assert.deepEqual(asideFor(altered), asideFor(e));
-      assert.equal(openingBets(e, 1, false).length, 1);
+      assert.deepEqual(asideFor(altered, "think"), asideFor(e, "think"));
+      assert.ok(asideFor(e, "think").length + asideFor(e, "bet").length <= 1);
       const lead = a?.prop,
         extra = b?.prop;
       if (a) {

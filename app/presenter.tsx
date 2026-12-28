@@ -33,9 +33,14 @@ export function Presenter({
   const ref = useRef<HTMLCanvasElement>(null),
     anchor = useRef<HTMLDivElement>(null);
   const preview = center && phase === "welcome";
+  // The settings portrait is a second view. Only the live host makes noise.
+  const onSound = preview ? undefined : voice.onSound;
+  const onRemark = preview ? undefined : voice.onRemark;
   const cel = useRef<HTMLSpanElement>(null);
   const [mode, set] = useState<"wait" | "3d" | "flat">("wait");
   const state = useRef<Direction>({
+    onSound,
+    onRemark,
     taunt: voice.taunt,
     curtain: voice.curtain,
     noCoin: !voice.lobby,
@@ -51,6 +56,8 @@ export function Presenter({
   });
   useLayoutEffect(() => {
     state.current = {
+      onSound,
+      onRemark,
       taunt: voice.taunt,
       curtain: voice.curtain,
       noCoin: !voice.lobby,
@@ -68,6 +75,8 @@ export function Presenter({
   }, [
     portrait,
     carrying,
+    onSound,
+    onRemark,
     voice.taunt,
     voice.curtain,
     voice.lobby,
@@ -183,7 +192,7 @@ export function Presenter({
       // visible until it has loaded, including on a slow connection.
       if (movement.reading !== undefined && movement.prop && detail.dataset.tool !== movement.prop) {
         detail.dataset.tool = movement.prop;
-        detail.src = "/lecture/" + movement.prop + ".webp?v=14";
+        detail.src = "/lecture/" + movement.prop + ".webp?v=15";
       }
       const close =
         detail.complete && detail.naturalWidth && movement.prop === detail.dataset.tool

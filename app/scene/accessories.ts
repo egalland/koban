@@ -1,6 +1,6 @@
 import * as T from "three";
 import { group, batch } from "./form";
-import { katana, kunai } from "./blades";
+import { katana, kunai, lacqueredSaya } from "./blades";
 import { kabuto, oni } from "./headgear";
 import { insect } from "./swallowtail";
 import { drum, slate } from "./beats";
@@ -50,9 +50,10 @@ export function accessories(actor: T.Group, kit: Fabrics) {
       };
     } else pose = make[key](shape);
     if (key === "clap") node.scale.setScalar(1.4);
+    const sheath = key === "katana" ? lacqueredSaya(node) : undefined;
     pose(0, idle);
     batch(node);
-    return { key, node, pose };
+    return { key, node, pose, sheath };
   });
   let active: Tool | undefined;
   function lay(m: Steps, prop: Prop | undefined, time: number) {

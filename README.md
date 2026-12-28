@@ -11,6 +11,7 @@ Maître Genzō confie 250 000 kōbans à ton équipe. Tu peux aussi relever le d
 - Partage le code à six caractères ou le lien d’invitation. L’accès à un salon verrouillé exige ce code. L’hôte peut changer le verrouillage en cours de partie.
 - Chaque partenaire dispose de sa propre main. Son curseur coloré indique son nom et le montant qu’il transporte. La position reste relative à la trappe ou à la réserve, y compris si l’un joue sur ordinateur et l’autre sur téléphone.
 - Active la voix depuis la barre supérieure. Dans les réglages, choisis « Genzō · voix originale du dojo » pour l’entendre rire, toussoter et ponctuer ses phrases en japonais. Tu peux couper « Rires et réactions » tout en gardant la lecture des questions, régler le débit ou choisir une voix française de ton appareil. Le jeu reste intégralement lisible en silence.
+- Dans « Voix et bruitages », règle « Bruitages des objets » indépendamment de la voix. Le volume initial des gestes est de 75 %. Chaque appareil garde ses réglages.
 
 ## Genzō en 3D
 
@@ -19,6 +20,8 @@ Maître Genzō confie 250 000 kōbans à ton équipe. Tu peux aussi relever le d
 Dès la première question, le vote décide du sujet et un tirage commun au salon varie les gestes de Genzō. Au cinéma, il tient le clap d’une main et rabat la baguette de l’autre. En musique, il peut faire tourner son petit tambour. En sciences, il regarde les joueurs à la loupe. Une légende peut lui donner envie d’enfiler son masque oni.
 
 **À vous de miser !** s’inscrit en lettres d’or sur les trappes quand le chrono démarre. Tu peux aussitôt déplacer les pièces. Le titre s’efface dès la première prise. En finale, **Tout ou rien !** accompagne le choix entre les deux dernières trappes, sans limite de temps.
+
+Écoute ses mains. Le clap frappe deux fois, les perles du tambour rebondissent sur les peaux et la lame glisse dans le fourreau. Parfois, Genzō ajoute son grain de sel. « C’est ton cœur ou mon tambour ? » apparaît alors à côté de son nom. Coupe « Rires et réactions » pour garder les bruitages et les questions sans les apartés.
 
 Quand il choisit le parchemin, il le déroule, suit les mots du regard et présente la feuille en énonçant les réponses. Si l’hôte lance les mises pendant que Genzō va chercher un objet, il peut finir son geste pendant que le chrono tourne.
 
@@ -133,12 +136,19 @@ Le socle et les nœuds sont dans `regalia.ts`. Les motifs de `brocade.ts` suiven
 
 `lib/opening.ts` mesure la première rangée des trappes pour y placer l’annonce. `edict.ts` dessine les capitales, le trait de pinceau et les sceaux. `calligraphy.ts` extrude les lettres, taille leurs biseaux et anime un reflet doré. Le plateau illustré reprend les mêmes contours. Les deux rendus laissent les interactions et le chronomètre au moteur de jeu.
 
+## Bruitages du dojo
+
+Les 23 bruitages originaux ont été créés avec Sound, montés et mixés en mono pour évoquer les films de sabre des années 1950. Les attaques franches, les résonances courtes du bois et la bande passante resserrée donnent sa couleur au son. La piste [objets.wav](public/sons/objets.wav) est un fichier PCM 16 bits à 24 kHz. [L’index](lib/foley-bank.ts) repère chaque son par son premier échantillon et sa longueur. Il faut remplacer la piste et son index ensemble.
+
+[Le déclenchement](lib/foley.ts) suit les gestes du modèle, y compris les deux séries de trois coups de tambour, la sortie du sabre et son retour dans le fourreau. Le navigateur programme les impacts fixes jusqu’à 400 ms à l’avance sur l’horloge audio pour garder le rythme si une image tarde. La gorgée attend que Genzō se taise et porte le thé à ses lèvres. Le lancer du kōban reste réservé à l’accueil et au salon. Le même minutage sert aux planches illustrées. En cas de retour tardif, les gestes passés restent silencieux.
+
+[Le lecteur](lib/prop-audio.ts) partage le contexte Web Audio de la voix. Il charge la piste après une interaction, module légèrement la hauteur entre les prises et atténue les bruitages sous la parole. Les effets peuvent rester actifs avec la voix coupée. Si la piste manque ou que le navigateur bloque le son, la partie continue. [Les tests](tests/foley.test.mjs) vérifient les échantillons, le rythme des impacts, les mises anticipées et la reprise sur des écrans de 15 à 144 images par seconde.
+
 ## Voix de Genzō
 
-Les dialogues sont écrits à l’avance. Les 101 petites phrases de `lib/repliques.ts` varient selon le mode de jeu, l’épreuve, la mise et le résultat. Douze apartés accompagnent les accessoires. Les 54 commentaires des trappes sont dans `public/voix/trappes.mp3`. Les 28 piques de `lib/banter.ts` ont chacune leur prise dans `public/voix/chambrage.mp3`. Si le gong ou la validation arrive juste après le dépôt, la pique peut occuper le créneau du suspense. La réponse garde son horaire. Tous les joueurs d’un salon entendent les mêmes textes selon leurs préférences de lecture. Le jeu récupère seulement les pistes utiles à la manche. Il ne demande ni microphone ni clé de service vocal.
-
-Les 1 240 extraits ont été produits hors ligne avec [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2). La voix de ce personnage fictif a été créée à partir d’une description écrite. Le même timbre sert aux dix noms de thèmes, aux 160 questions et à leurs explications, aux 602 propositions distinctes, aux 75 montants, aux annonces et aux réactions. Le son est livré en MP3 mono, à 32 kHz et 80 kbit/s. Aucune synthèse en ligne n’est requise pendant une partie.
-Les fichiers de `public/voix/` regroupent les prises par usage. La partition `partition.json` associe à chaque texte ses positions en octets, ses poses de bouche et ses niveaux d’intensité à 30 images par seconde. Le minutage des 33 prises de `maitre.mp3`, dont les 12 réactions facultatives, figure aussi dans `scripts/voix/maitre.json`. Les mouvements suivent l’horloge de Web Audio. Au débit normal, chaque question avec ses quatre propositions et les pauses tient dans les 12 secondes de réflexion. Un débit plus lent peut prolonger la lecture au début des mises sans ralentir la partie des autres joueurs.
+Les dialogues sont écrits à l’avance. Les 101 petites phrases de `lib/repliques.ts` varient selon le mode de jeu, l’épreuve, la mise et le résultat. Les 36 apartés se répartissent entre `public/voix/apartes.mp3` et `public/voix/accessoires.mp3`. Pour chacune des douze scènes, Genzō dispose de trois répliques brèves. Il en glisse au plus une par question, uniquement si le geste se joue et qu’une pause le permet. Il garde le silence sur ses accessoires en finale. Les 54 commentaires des trappes sont dans `public/voix/trappes.mp3`. Les 28 piques de `lib/banter.ts` ont chacune leur prise dans `public/voix/chambrage.mp3`. Si le gong ou la validation arrive juste après le dépôt, la pique peut occuper le créneau du suspense. La réponse garde son horaire. Tous les joueurs d’un salon entendent les mêmes textes selon leurs préférences de lecture. Le jeu récupère seulement les pistes utiles à la manche. Il ne demande ni microphone ni clé de service vocal.
+Les 1 264 extraits ont été produits hors ligne avec [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2). La voix de ce personnage fictif a été créée à partir d’une description écrite. Le même timbre sert aux dix noms de thèmes, aux 160 questions et à leurs explications, aux 602 propositions distinctes, aux 75 montants, aux annonces et aux réactions. Le son est livré en MP3 mono, à 32 kHz et 80 kbit/s. Aucune synthèse en ligne n’est requise pendant une partie.
+Les fichiers de `public/voix/` regroupent les prises par usage. La partition `partition.json` associe à chaque texte ses positions en octets, ses poses de bouche et ses niveaux d’intensité à 30 images par seconde. Le minutage des 33 prises de `maitre.mp3`, dont les 12 réactions facultatives, figure aussi dans `scripts/voix/maitre.json`. Les mouvements suivent l’horloge de Web Audio. Au débit normal, chaque question avec ses quatre propositions et les pauses tient dans les 12 secondes de réflexion. Si la lecture prend du retard ou si un joueur ouvre les mises plus tôt, l’annonce des mises est prioritaire.
 
 ### Ajouter une réplique
 

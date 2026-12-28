@@ -23,6 +23,7 @@ import {
   Swords,
   Trophy,
   Drama,
+  Clapperboard,
 } from "lucide-react";
 import { read, save, useRoom, useVoice } from "@/lib/client";
 import { CAP, type Listing } from "@/lib/types";
@@ -327,7 +328,11 @@ export default function Home() {
               <span>Voix de Genzō</span>
               <span className={"switch " + (voice.enabled ? "on" : "")} />
             </button>
-            <button onClick={() => prompt("settings")} className="round" aria-label="Réglages de la voix">
+            <button
+              onClick={() => prompt("settings")}
+              className="round"
+              aria-label="Réglages de la voix et des bruitages"
+            >
               <Settings />
             </button>
           </nav>
@@ -498,7 +503,7 @@ export default function Home() {
         </Modal>
       )}
       {pop === "settings" && (
-        <Modal title="Voix de Genzō" close={hide}>
+        <Modal title="Voix et bruitages" close={hide}>
           <div className="previewHost">
             <Presenter voice={voice} phase="welcome" center />
           </div>
@@ -545,10 +550,37 @@ export default function Home() {
             >
               <Drama aria-hidden="true" />
               <span>
-                Rires et réactions<small>Rires, apartés et petites piques sur tes mises</small>
+                Rires et réactions<small>Apartés et piques sur tes mises</small>
               </span>
               <span className={"switch " + (voice.animated ? "on" : "")} aria-hidden="true" />
             </button>
+          )}
+          <button
+            type="button"
+            className="access actingToggle"
+            aria-label="Bruitages des objets"
+            aria-pressed={voice.sounds}
+            onClick={voice.toggleSounds}
+          >
+            <Clapperboard aria-hidden="true" />
+            <span>
+              Bruitages des objets<small>Clap, tambour, katana et autres gestes</small>
+            </span>
+            <span aria-hidden="true" className={"switch " + (voice.sounds ? "on" : "")} />
+          </button>
+          {voice.sounds && (
+            <label className="field">
+              Volume des bruitages · {voice.volume} %
+              <input
+                aria-label="Volume des bruitages"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value={voice.volume}
+                onChange={(e) => voice.setVolume(Number(e.target.value))}
+              />
+            </label>
           )}
           {!v && (
             <div className="samples">

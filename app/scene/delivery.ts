@@ -1,6 +1,15 @@
 import * as T from "three";
 import { clamp } from "./form";
-import { ramp, bridge, scrollFrame, slateFrame, type Steps, type Tool } from "../../lib/stagecraft";
+import {
+  ramp,
+  bridge,
+  scrollFrame,
+  swordFrame,
+  drawAngle,
+  slateFrame,
+  type Steps,
+  type Tool,
+} from "../../lib/stagecraft";
 import type { Cue } from "./regalia";
 import { front } from "./complexion";
 
@@ -16,6 +25,9 @@ export function delivery(actor: T.Group, head: T.Group) {
     end = v(),
     local = v(),
     face = v();
+  const tube = q(),
+    mouth = v(),
+    cut = q();
   const source = q(),
     final = q(),
     headAngle = q(),
@@ -37,7 +49,7 @@ export function delivery(actor: T.Group, head: T.Group) {
   function relative(to: T.Vector3, item: T.Group, x: number, y: number, z: number) {
     return to.set(x, y, z).multiply(item.scale).applyQuaternion(item.quaternion).add(item.position);
   }
-  function carry(key: Tool, item: T.Group, m: Steps, cue: Cue) {
+  function carry(key: Tool, item: T.Group, m: Steps, cue: Cue, sheath?: T.Group) {
     const { t, heavy, closed } = m;
     const { elapsed, reading } = cue;
     const u = reading?.pulse ?? elapsed;
@@ -61,23 +73,28 @@ export function delivery(actor: T.Group, head: T.Group) {
     begin.copy(item.position);
     source.copy(item.quaternion);
     end.set(-1.587, -0.811, 1.796);
+    const sword = key === "katana" ? swordFrame(m.age, !!reading) : undefined;
     const lever = key === "clap" ? slateFrame(elapsed, reading?.slate) : undefined;
     let assisted = 0;
     let wristTwist = 0.472;
     switch (key) {
       case "katana": {
-        const pose = ramp(t, 2.345, 3.257);
-        end.set(
-          -2.086 + 0.356 * salute + 0.141 * offer + 0.044 * shake,
-          -1.694 + 0.672 * salute + 0.08 * beat,
-          1.79 + 0.427 * offer,
-        );
+        const { x, y, z, raise } = sword!;
+        // One hand draws to his right. The other guides the lacquered
+        // sheath away from the rising tip and holds it for the return.
+        end
+          .set(x, y, z)
+          .lerp(
+            local.set(-1.802 + 0.175 * offer, -1.498 + 0.12 * salute + 0.054 * beat, 2.038 + 0.126 * offer),
+            raise,
+          );
         angles(
-          -0.112 + 0.071 * pose,
-          0.132 + 0.207 * Math.sin(2.46 * u),
-          0.531 - 0.23 * pose - 0.223 * salute + 0.114 * offer + 0.033 * shake,
+          -0.038 * raise,
+          (0.077 + 0.246 * Math.sin(2.46 * u)) * raise,
+          drawAngle + (0.067 + 0.102 * offer + 0.043 * idle - drawAngle) * raise,
         );
-        wristTwist = 0.205;
+        assisted = ramp(t, 2.245, 2.917);
+        wristTwist = 0.282 + 0.228 * raise;
         break;
       }
       case "kunai":
@@ -223,6 +240,22 @@ export function delivery(actor: T.Group, head: T.Group) {
         z = helmet ? 0.719 : 0.127;
       relative(handle, item, -x, y, z);
       relative(support, item, x, y, z);
+    } else if (sword && sheath) {
+      const { raise, mouthX, mouthY, tangent, x, y, z } = sword;
+      // When both pieces touch, the moving mouth follows the local
+      // tangent of the curved blade. Once clear, move it in stage space.
+      cut.setFromEuler(euler.set(0, 0, drawAngle));
+      mouth.set(mouthX, mouthY, 0).applyQuaternion(raise ? cut : item.quaternion);
+      mouth.add(raise ? local.set(x, y, z) : item.position);
+      tube.setFromEuler(euler.set(0, 0, tangent)).premultiply(raise ? cut : item.quaternion);
+      if (raise) {
+        mouth.lerp(local.set(0.573 + 0.056 * beat, -1.873 + 0.049 * shake, 1.87), raise);
+        tube.slerp(tmp.setFromEuler(euler.set(0.046, 0.066, -1.879 + 0.064 * idle, "YXZ")), raise);
+      }
+      inv.copy(item.quaternion).invert();
+      sheath.position.copy(mouth).sub(item.position).applyQuaternion(inv);
+      sheath.quaternion.copy(tube).premultiply(inv);
+      support.set(0.007, 0.534, 0).applyQuaternion(tube).add(mouth);
     } else if (key === "tea") {
       relative(support, item, 0.054, -0.313, 0.019);
     } else if (key === "scroll") {
@@ -261,7 +294,9 @@ export function delivery(actor: T.Group, head: T.Group) {
       primary.premultiply(align);
     }
     second.copy(item.quaternion);
-    if (key === "tea") {
+    if (sword && sheath) {
+      second.copy(tube).multiply(tmp.setFromEuler(euler.set(0, -0.394, Math.PI, "ZXY")));
+    } else if (key === "tea") {
       second.multiply(tmp.setFromEuler(euler.set(0, -1.045, -Math.PI / 2, "YXZ")));
     } else if (key === "scroll") {
       second.multiply(tmp.setFromEuler(euler.set(-0.04, -0.872, -0.382, "YXZ")));

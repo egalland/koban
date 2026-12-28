@@ -1,4 +1,5 @@
 import { lineKey, mise, type Line, type Performance } from "./lines";
+import { PropAudio } from "./prop-audio";
 import { tempo } from "./tempo";
 export { welcome, mise, hurry, reading, type Line } from "./lines";
 
@@ -23,7 +24,9 @@ type Score = Record<string, Entry>;
 const parts = new Map<string, Promise<ArrayBuffer>>();
 let index: Promise<Score> | undefined;
 async function asset(name: string) {
-  const r = await fetch("/voix/" + name + "?v=9", { signal: AbortSignal.timeout(6000) });
+  const r = await fetch("/voix/" + name + (name === "partition.json" ? "?v=15" : "?v=9"), {
+    signal: AbortSignal.timeout(6000),
+  });
   if (!r.ok) throw Error("Piste indisponible");
   return r;
 }
@@ -43,19 +46,23 @@ function pack(name: string) {
         parts.delete(name);
         throw e;
       });
-    if (parts.size >= 10) parts.delete(parts.keys().next().value!);
+    if (parts.size >= 12) parts.delete(parts.keys().next().value!);
     parts.set(name, data);
   }
   return data;
 }
 
 export class Narrator {
+  readonly effects = new PropAudio();
   configure(speed: number, voice: string) {
     this.speed = speed;
     this.voice = voice;
   }
   subscribe(speaking: (value: Line | undefined) => void, error: () => void) {
-    this.speaking = speaking;
+    this.speaking = (line) => {
+      this.effects.dialogue(!!line);
+      speaking(line);
+    };
     this.error = error;
   }
   sequence = 0;
@@ -78,6 +85,8 @@ export class Narrator {
     if (!this.voice && this.reactions) {
       void pack("chambrage").catch(() => {});
       void pack("trappes").catch(() => {});
+      void pack("apartes").catch(() => {});
+      void pack("accessoires").catch(() => {});
     }
   }
   reactions = true;
@@ -130,9 +139,10 @@ export class Narrator {
     return 0;
   };
   unlock = () => {
-    if (!this.voice && typeof AudioContext !== "undefined") {
+    if ((!this.voice || this.effects.enabled) && typeof AudioContext !== "undefined") {
       try {
         const ctx = (this.ctx ??= new AudioContext());
+        this.effects.attach(ctx);
         const resume = () => {
           if (ctx.state === "running") this.suspended?.();
         };
@@ -168,6 +178,7 @@ export class Narrator {
   }
   release() {
     this.stop();
+    this.effects.release();
     void this.ctx?.close().catch(() => {});
     this.ctx = undefined;
   }

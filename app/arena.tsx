@@ -205,7 +205,7 @@ export default function Arena({
   const kept = done ? g.piles[g.correct] : 0;
   const lost = g.total - kept;
   const fall = lost - left;
-  const aside = voice.taunt?.text || (done && voice.animated && g.curtain && g.quip);
+  const aside = voice.taunt?.text || voice.objectLine || (done && voice.animated && g.curtain && g.quip);
   return (
     <main className={"playfield " + g.phase + (drag ? " dragging" : "")} {...bindings}>
       {room.offline && <div className="connection">Reconnexion au salon…</div>}
@@ -281,7 +281,9 @@ export default function Arena({
               <div
                 className="source"
                 data-ending={g.phase === "end" && aside ? true : undefined}
-                data-tease={aside ? voice.taunt?.kind || g.curtain?.kind : undefined}
+                data-tease={
+                  aside ? voice.taunt?.kind || (voice.objectLine ? "accessoire" : g.curtain?.kind) : undefined
+                }
               >
                 <b className="speakerName">Maître Genzō</b> {speech}
                 {g.theme && !aside && <span>{g.theme}</span>}

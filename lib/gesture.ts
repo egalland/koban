@@ -1,4 +1,4 @@
-import { readingTime, finishStep, span, scoreTime, material } from "./stagecraft.ts";
+import { readingTime, readingBeat, finishStep, span, scoreTime, material } from "./stagecraft.ts";
 import type { Curtain } from "./curtain.ts";
 import type { Taunt } from "./banter.ts";
 import {
@@ -8,11 +8,13 @@ import {
   wagerScene,
   continuing,
   asideDelay,
+  asideFor,
   type Interlude,
   type Episode,
   type Prop,
 } from "./interlude.ts";
-import type { Performance } from "./lines.ts";
+import { foleyTrack, type Foley } from "./foley.ts";
+import type { Line, Performance } from "./lines.ts";
 
 export type Carry = { x: number; y: number; amount: number; seat: number };
 export type Stage = {
@@ -34,6 +36,8 @@ export type Stage = {
   tossId?: number;
   sketchId?: number;
   rehearsal?: boolean;
+  onSound?: Foley;
+  onRemark?: (line: Line) => boolean;
   onSurprise?: (prop: Prop) => void;
   episode?: Episode;
 };
@@ -89,6 +93,10 @@ export function toss(elapsed: number) {
 }
 
 export function gestures(seed = Math.random()) {
+  const track = foleyTrack();
+  let remark: Line | undefined,
+    said = "",
+    remarkPhase = "";
   let phase = "",
     start = 0,
     previous = 0,
@@ -158,6 +166,12 @@ export function gestures(seed = Math.random()) {
       // can carry a gesture over, including on a newly connected screen.
       const carry = current === "bet" && episode ? continuing(episode) : undefined;
       plan = inPlay && episode ? (current === "bet" ? wagerScene(episode) : programme(episode)) : undefined;
+      // Only a gesture actually played by this actor may trigger a line.
+      remark = undefined;
+      if (carry && episode) {
+        remarkPhase = "think";
+        remark = asideFor(episode, "think")[0];
+      }
       returning =
         !carry &&
         !!prop &&
@@ -224,8 +238,7 @@ export function gestures(seed = Math.random()) {
             3.84 + elapsed * 0.82 + 0.59 * Math.max(0, elapsed - 9.08) - 1.105 * (1 - smooth(elapsed / 0.82));
         else if (reading && prop === "tea")
           seconds = elapsed + Math.min(3.61, Math.max(0, elapsed - 4.12) * 0.92);
-        else if (reading)
-          seconds = elapsed + 0.402 * Math.max(0, elapsed - 3.85) + 0.4 * Math.max(0, elapsed - 8.62);
+        else if (reading) seconds = readingBeat(elapsed);
         else seconds = elapsed;
         position = reading ? readingTime(seconds) : elapsed;
       }
@@ -269,6 +282,8 @@ export function gestures(seed = Math.random()) {
         if (scheduled && plan) {
           prop = plan.prop;
           played = key;
+          remarkPhase = plan.phase;
+          remark = episode ? asideFor(episode, plan.phase)[0] : undefined;
         } else if (rehearsal && !special) prop = "scroll";
         else {
           surprise = state.sketchId || 0;
@@ -284,7 +299,10 @@ export function gestures(seed = Math.random()) {
         if (scheduled && phase === "bet" && !change && !reset && time - began > 0.28) began = time;
         // The clapperboard uses the same two-handed performance when
         // the draw places it during betting, including on the 2D board.
-        reading = inPlay && material(prop) && (phase !== "bet" || prop === "tea" || prop === "clap");
+        reading =
+          inPlay &&
+          material(prop) &&
+          (phase !== "bet" || prop === "tea" || prop === "clap" || prop === "katana" || prop === "drum");
         sip = 0;
         sipAt = Infinity;
         animate();
@@ -356,11 +374,48 @@ export function gestures(seed = Math.random()) {
       const elapsed = time - began;
       const silent = !talking && !returning && phase === "bet" && time - lastSpoken > 0.17;
       if (silent && elapsed >= 4.59 && elapsed < 6.06 && !Number.isFinite(sipAt)) sipAt = time;
-      const drink = silent && time - sipAt < 1.32 && elapsed < 7.19;
+      const drink = silent && time >= sipAt && time - sipAt < 1.32 && elapsed < 7.19;
       sip = bound(sip + Math.min(dt, 0.14) * (drink ? 1.72 : talking ? -5.21 : -1.87));
     }
+    const unroll = readingPage ? smooth((age - 0.36) / 0.54) : 1;
+    const visible = !!prop && !returning && !quiet && (inPlay || home);
+    track(
+      visible && prop
+        ? { prop, position, reading: reading ? seconds : undefined, sip: smooth(sip), unroll }
+        : undefined,
+      dt,
+      state.onSound,
+    );
+    if (visible && prop && inPlay && remark && said !== round && state.onRemark) {
+      const offset = time - began;
+      const lead = remarkPhase === "think";
+      const from = lead ? (material(prop) ? 5.06 : 2.55) : asideDelay(prop);
+      const until = lead ? (material(prop) ? 9.03 : 5.11) : from + (prop === "tea" ? 0.28 : 0.97);
+      // A late join or reactivation must not trigger a punchline alone.
+      if ((change && offset > from + 0.3) || (reset && offset > from) || offset > until) remark = undefined;
+      else if (
+        offset >= from &&
+        !talking &&
+        !state.taunt &&
+        (phase !== "bet" || age > 1.55) &&
+        time - lastSpoken > 0.12
+      ) {
+        if (state.onRemark(remark)) {
+          said = round;
+          remark = undefined;
+        }
+      }
+    }
     prior = piles;
-    const flight = toss(!lobby || quiet ? -30 : time - launch);
+    const tossAge = !lobby || quiet ? -30 : time - launch;
+    // The kōban only leaves the hand in the lobby. A phase change
+    // cancels the catch, just as it cancels the trajectory.
+    if (tossAge >= 0 && dt > 0 && dt < 0.39 && state.onSound) {
+      const cross = (p: number) => tossAge - dt < p && tossAge >= p;
+      if (cross(0.338)) state.onSound("coin", 0.36, 1 + 0.034 * Math.sin(n));
+      if (cross(1.09)) state.onSound("catch", 0.215, 0.94);
+    }
+    const flight = toss(tossAge);
     const settle = Math.min(prop ? time - began : 10, time - launch);
     const turn = settle < 1.86 ? 1 - smooth(settle / 0.225) : 1;
     const rotate = quiet ? 0 : turn * windowed(time - rollAt, 0, 0.55, 0.72, 1.469);
@@ -397,7 +452,7 @@ export function gestures(seed = Math.random()) {
         : addressing
           ? lastWord + (1 - lastWord) * smooth(age / 0.273)
           : undefined,
-      unroll: readingPage ? smooth((age - 0.36) / 0.54) : 1,
+      unroll,
       addressing,
       sip: still ? 0 : smooth(sip),
       waiting: !!plan && !quiet && key !== played && inPlay,
@@ -434,6 +489,13 @@ export function sampledReading(
   if (prop === "clap" && ((reading >= 4.69 && reading < 5.68) || (reading >= 7.74 && reading < 9.21))) {
     return nearest(reading, readingPoses);
   }
+  // A far-away lip sample would put the blade back in its sheath or
+  // shift the drum to the other side of a strike during the question.
+  if (
+    (prop === "katana" || prop === "drum") &&
+    Math.abs(reading - readingMouths[nearest(reading, readingMouths)]) > 0.19
+  )
+    return nearest(reading, readingPoses);
   if (talking && mouth > 1 && age > 4.57 && age < 6.5) {
     return readingPoses.length + 2 * nearest(reading, readingMouths) + (mouth === 2 || mouth === 3 ? 1 : 0);
   }

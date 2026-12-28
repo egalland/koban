@@ -1,4 +1,5 @@
 import * as T from "three";
+import { guard, bladeLength, bend } from "../../lib/stagecraft";
 import { group, turn, geometry, type XYZ } from "./form";
 import { smith, oldGold, lightGold, outline, kiku } from "./engraving";
 import { red, ivory, orange, midnight, seam, ore } from "./tailor";
@@ -20,7 +21,7 @@ function blade(p: T.Group, len: number, tip: boolean) {
     for (let i = 0; i <= n; i++) {
       const u = i / n;
       const t = tip ? [0, 0.063, 0.133, 0.411, 0.665, 0.814, 0.92, 1][i] : u;
-      const bend = tip ? 0 : 0.192 * u * u;
+      const curve = tip ? 0 : bend * u * u;
       const w = tip
         ? [0.046, 0.229, 0.208, 0.153, 0.087, 0.049, 0.024, 0.002][i]
         : 0.11 * (1 - 0.147 * u) * Math.sqrt(1 - ease((u - 0.918) / 0.09));
@@ -32,7 +33,7 @@ function blade(p: T.Group, len: number, tip: boolean) {
         const a = pts.length / 3,
           m = slice.length;
         const z = tip ? 1 - Math.abs(x) : x < 0.58 ? (x + 1) / 1.58 : (1 - x) / 0.42;
-        pts.push(x * w + bend, len * t, s * z * (tip ? 0.083 : 0.048));
+        pts.push(x * w + curve, len * t, s * z * (tip ? 0.083 : 0.048));
         const c = new T.Color(bands[j]);
         const shade = tip ? 0.75 + 0.21 * t : 0.796 + 0.139 * Math.sin(t * 11.4) + 0.065 * Math.cos(t * 19);
         color.push(c.r * shade, c.g * shade, c.b * shade);
@@ -52,7 +53,7 @@ function blade(p: T.Group, len: number, tip: boolean) {
         p,
         "=#fff5dd",
         (t) => [
-          0.192 * t * t - 0.094 * (1 - 0.147 * t) * Math.sqrt(1 - ease((t - 0.918) / 0.089)),
+          bend * t * t - 0.094 * (1 - 0.147 * t) * Math.sqrt(1 - ease((t - 0.918) / 0.089)),
           len * t,
           0.004 * s,
         ],
@@ -145,10 +146,60 @@ export function saya(parent: T.Group) {
   const handle = tsuka(scabbard);
   return handle;
 }
+// A second, fully articulated saya for the table sword. The inside of
+// the throat is dark, with a gilt edge that stays visible after the draw.
+export function lacqueredSaya(item: T.Group) {
+  const tube = group(item, 0, guard, 0);
+  const path = (u: number): XYZ => [bend * u * u, (bladeLength + 0.11) * u, 0];
+  strand(
+    tube,
+    midnight,
+    Array.from({ length: 18 }, (_, i) => path(i / 17)),
+    [0.174, 0.169, 0.162, 0.148, 0.142],
+    0.765,
+    39,
+    14,
+  );
+  for (const side of [-1, 1])
+    seam(
+      tube,
+      side === 1 ? oldGold : ore,
+      (t) => {
+        const [x, y] = path(t);
+        return [x + 0.095 * side, y, 0.082];
+      },
+      0.012,
+      31,
+    );
+  for (const [u, h] of [
+    [0.021, 0.12],
+    [0.271, 0.042],
+    [0.308, 0.061],
+    [0.804, 0.035],
+    [0.935, 0.047],
+    [0.984, 0.105],
+  ]) {
+    const [x, y, z] = path(u);
+    const r = 0.193 - 0.024 * u;
+    const band = disk(tube, oldGold, x, y, z, r, r, h, 18);
+    band.rotation.z = -Math.atan2(2 * bend * u, bladeLength + 0.11);
+    band.scale.z = 0.799;
+  }
+  disk(tube, outline, 0, 0.001, 0, 0.15, 0.15, 0.012, 21).scale.z = 0.63;
+  for (let i = 0; i < 9; i++) {
+    const [x, y, z] = path(0.076 + i * 0.014);
+    disk(tube, i % 2 ? red : orange, x, y, z, 0.191, 0.192, 0.042, 15).scale.z = 0.803;
+  }
+  for (const u of [0.445, 0.672]) {
+    const [x, y] = path(u);
+    kiku(tube, x, y, 0.13, 0.115, 7);
+  }
+  return tube;
+}
 export function katana(node: T.Group) {
   const steel = group(node, -0.409, 0.119, -0.039);
   tsuka(steel, 1.04);
-  blade(steel, 2.822, false);
+  blade(steel, bladeLength, false);
   const tail = cord(steel, 0, -1.132, 0, 0.761);
   return (age: number, s: Cue) => {
     // The entire blade, from pommel to point, follows its socket.

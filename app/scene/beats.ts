@@ -1,5 +1,5 @@
 import * as T from "three";
-import { slateHinge, slateFrame } from "../../lib/stagecraft";
+import { slateHinge, slateFrame, drumMotion } from "../../lib/stagecraft";
 import { group, turn, clamp, type XYZ } from "./form";
 import {
   shop,
@@ -117,10 +117,11 @@ export function drum(root: T.Group) {
   }
   const cords = [cordSide(rim, 1), cordSide(rim, -1)];
   return (age: number, s: Cue) => {
-    const t = (age - 2.36) * 9.725;
-    rim.rotation.y = 0.076 + s.play * 1.39 * Math.sin(t);
-    rim.rotation.x = -0.089 + 0.167 * Math.sin(t * 0.51) * s.play;
-    for (const swing of cords) swing(t, s.play, age);
+    const { spin, strength } = drumMotion(age, s.reading ? s.reading.pulse + 3.49 : undefined);
+    const force = strength * s.play;
+    rim.rotation.y = 0.076 + force * 1.39 * Math.sin(spin);
+    rim.rotation.x = -0.089 + 0.167 * Math.sin(spin * 0.51) * force;
+    for (const swing of cords) swing(spin, force, age);
   };
 }
 function blackboard() {

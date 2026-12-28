@@ -195,7 +195,7 @@ button.actingToggle[aria-pressed="true"] {
     display: none;
   }
 }
-@media (max-height: 760px) {
+@media (max-height: 955px) {
   dialog:has(.previewHost) .inner {
     padding-block: 15px 19px;
   }
@@ -255,6 +255,26 @@ button.actingToggle[aria-pressed="true"] {
     min-height: 45px;
   }
 }
+@media (max-height: 955px) {
+  dialog:has(.previewHost) .field input[type="range"] {
+    padding-block: 6px;
+    margin-top: 3px;
+  }
+  dialog:has(.previewHost) .samples {
+    margin-top: 10px;
+  }
+}
+@media (max-height: 840px), (max-width: 430px) {
+  dialog:has(.previewHost) .inner > .mon { display: none; }
+  dialog:has(.previewHost) h2 { margin-inline: 32px; }
+  dialog:has(.previewHost) .actingToggle small { font-size: .79rem; }
+  dialog:has(.previewHost) .previewHost { height: clamp(88px, 16dvh, 154px); }
+  dialog:has(.previewHost) .access { padding-block: 9px; }
+}
+@media (max-height: 710px) {
+  dialog:has(.previewHost) .actingToggle small {display:none;}
+  dialog:has(.previewHost) .access {min-height:42px;}
+}
 /* En paysage, garder la scène à côté des commandes, même pendant un essai. */
 @media (min-width: 538px) and (max-height: 610px) {
   dialog:has(.previewHost) {
@@ -264,7 +284,7 @@ button.actingToggle[aria-pressed="true"] {
   dialog:has(.previewHost) .inner {
     display: grid;
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-rows: auto auto auto auto auto auto;
     column-gap: clamp(10px, 2vw, 20px);
   }
   dialog:has(.previewHost) h2 {
@@ -272,14 +292,14 @@ button.actingToggle[aria-pressed="true"] {
     align-self: center;
     margin: 0 0 8px;
   }
-  .previewHost {
-    grid-area: 2 / 1 / 4;
+  dialog:has(.previewHost) .previewHost {
+    grid-area: 2 / 1 / 6;
     height: auto;
     min-height: clamp(126px, 42dvh, 230px);
     margin: 0;
   }
   .samples {
-    grid-area: 4 / 1;
+    grid-area: 6 / 1;
     align-items: center;
   }
   .samples .ink {
@@ -297,12 +317,17 @@ button.actingToggle[aria-pressed="true"] {
     margin: 5px 0;
   }
   dialog:has(.previewHost) :is(.actingToggle, .hint) {
-    grid-area: 4 / 2;
+    grid-column: 2;
     font-size: 0.86rem;
   }
   dialog:has(.previewHost) .hint {
     margin: 5px 0 0;
   }
+  dialog:has(.previewHost) .inner > .mon { display:none; }
+  dialog:has(.previewHost) h2 { margin-inline: 0; }
+  dialog:has(.previewHost) .previewHost { min-height: 124px; }
+  dialog:has(.previewHost) .field input[type="range"] { padding-block:4px; }
+  dialog:has(.previewHost) .field { margin-block: 4px; }
   .actingToggle small {
     font-size: 0.78rem;
   }
@@ -1723,7 +1748,7 @@ button.actingToggle[aria-pressed="true"] {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .source .quip strong {
+  .source:not([data-tease="accessoire"]) .quip strong {
     animation: dryWit 0.36s ease-out both;
   }
 }

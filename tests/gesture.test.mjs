@@ -7,14 +7,13 @@ import {
   wagerScene,
   props,
   asideFor,
-  openingBets,
   subject,
   blocking,
   duration,
   episodeOf,
 } from "../lib/interlude.ts";
 import { empty, play } from "../lib/game.ts";
-import { reading } from "../lib/lines.ts";
+import { reading, mise } from "../lib/lines.ts";
 
 const rest = { phase: "welcome", talking: false, quiet: false, mood: 0 };
 function simulateStage() {
@@ -325,19 +324,48 @@ test("le parchemin de répétition ne force aucune scène, une mise anticipée l
   assert.equal(bet(18, state).prop, undefined);
 });
 test("l’annonce des mises est prioritaire et l’aparté éventuel se termine avant la gorgée", () => {
-  const board = { n: 3, theme: "Cuisine", question: "Le thé vert ?", show: "genzo16", round: "act" };
+  const board = {
+    n: 3,
+    theme: "Cuisine",
+    question: "Le thé vert ?",
+    show: "genzo16",
+    round: "act",
+    readFor: 12,
+  };
   for (let i = 0; i < 1000 && !(wagerScene(board)?.prop === "tea" && asideFor(board).length); i++)
     board.show = board.round = "soir" + i;
-  assert.equal(wagerScene(board)?.prop, "tea");
+  const act = wagerScene(board);
+  assert.equal(act?.prop, "tea");
+  assert.equal(asideFor(board).length, 1);
+  assert.equal(mise(false)[0].text, "À vous de miser !");
   for (const speed of [0.8, 1, 1.3]) {
-    const [opening, aside] = openingBets(board, speed, true);
-    assert.equal(opening.text, "À vous de miser !");
-    assert.ok(aside.extra && aside.text.includes("gorgée"));
-    const end = (1.332 + opening.gap / 1000) / speed + 1.224;
-    assert.ok(end < wagerScene(board).delay + 4.282);
-    assert.equal(openingBets(board, speed, false).length, 1);
+    const move = gestures(0.12);
+    const heard = [];
+    let silentAt = 1.332 / speed;
+    let drink;
+    for (let i = 0; i < 60 * 20; i++) {
+      const now = i / 60;
+      const frame = move(now, {
+        ...rest,
+        phase: "bet",
+        episode: board,
+        talking: now < silentAt,
+        onRemark(line) {
+          assert.ok(now > 1.332 / speed);
+          assert.equal(line.extra, true);
+          assert.equal(line.text, asideFor(board)[0].text);
+          heard.push(now - act.delay);
+          silentAt = now + 1.6 / speed;
+          return true;
+        },
+      });
+      if (frame.sip > 0.65) drink ??= now;
+    }
+    assert.equal(heard.length, 1);
+    assert.ok(heard[0] >= 2 && heard[0] < 2.4);
+    assert.ok(drink > silentAt);
   }
-  assert.equal(openingBets({ ...board, n: 8 }, 1, true)[0].text, "Une seule réponse. Tout, ou rien !");
+  assert.equal(mise(true)[0].text, "Une seule réponse. Tout, ou rien !");
 });
 
 test("une surprise demandée peut faire parler Genzō une seule fois sans interrompre une lecture", () => {
