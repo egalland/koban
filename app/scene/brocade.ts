@@ -18,6 +18,77 @@ export function textile(width: number, height: number, paint: (ctx: CanvasRender
   return texture;
 }
 type C = CanvasRenderingContext2D;
+
+// Broad warm reflections from one side of the stage, a strip of cold
+// daylight on the other. The coat is driven by the *reflected* direction,
+// so highlights follow relief and move as the object turns in the hand.
+export function glaze(options: T.MeshPhongMaterialParameters) {
+  const coat = new T.MeshPhongMaterial(options);
+  coat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+      vec3 eyeRay = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
+      vec3 mirrorRay = reflect(-eyeRay,normal);
+      float glancing = 1.-clamp(dot(eyeRay,normal),0.,1.);
+      float rake = mirrorRay.x+.18*mirrorRay.y;
+      float windowLight = smoothstep(-.27,.05,mirrorRay.y)*(1.-smoothstep(.59,.87,mirrorRay.y));
+      windowLight *= smoothstep(-.1,.38,mirrorRay.z);
+      float amber = 1.-smoothstep(.041,.125,abs(rake+.52))
+                   + .54*(1.-smoothstep(.012,.065,abs(rake+.73)));
+      float pearl = 1.-smoothstep(.019,.12,abs(rake-.71));
+      vec3 coatLight = vec3(1.,.61,.24)*amber + vec3(.55,.78,1.)*pearl;
+      outgoingLight += sqrt(specular) * (
+        coatLight*.82*windowLight +
+        vec3(.32,.33,.41)*glancing*glancing*(.65+.35*mirrorRay.y));
+      #include <opaque_fragment>`,
+    );
+  };
+  coat.customProgramCacheKey = () => "genzo-glaze";
+  return coat;
+}
+
+// Dry fibres pressed into the paper. These strokes are baked once with
+// the print, never drawn in screen space or regenerated while it moves.
+export function washi(c: C) {
+  const { width, height } = c.canvas;
+  const rand = series(1119);
+  c.save();
+  for (const [tint, size] of [
+    ["#6e391526", 1.2],
+    ["#fff7d94d", 1.6],
+  ] as const) {
+    c.strokeStyle = tint;
+    c.lineWidth = size;
+    c.beginPath();
+    for (let i = 0; i < (width * height) / 590; i++) {
+      const x = rand() * width,
+        y = rand() * height;
+      const dx = 4 + rand() * 19,
+        dy = 6 * rand() - 3;
+      c.moveTo(x, y);
+      c.quadraticCurveTo(x + dx * 0.33, y + rand() * 5 - 2, x + dx, y + dy);
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+
+// Derivative normals follow the moving pleats and the unrolling page.
+// A small unlit contribution keeps the ink readable throughout the turn.
+export function printedPaper(map: T.Texture) {
+  return new T.MeshPhongMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+    flatShading: true,
+    map,
+    color: 0xe7e6eb,
+    emissive: 0x736c60,
+    emissiveMap: map,
+    specular: 0x312118,
+    shininess: 11,
+  });
+}
 export function sketch(c: C, d: string, fill: string, stroke = "", size = 1) {
   const p = new Path2D(d);
   if (fill) {
@@ -172,6 +243,7 @@ export function fanPrint() {
         y = (i % 2 ? (x - 640) * 0.84 + 50 : 225) + r() * 74 - 30;
       blossom(c, x, y, 9 + 22 * r(), i % 3 !== 0);
     }
+    washi(c);
     flecks(c, 960, 512, 7600);
   });
 }
@@ -287,6 +359,7 @@ export function landscape() {
       for (let x = 0; x < 650; x += 42)
         sketch(c, `M${x} ${y + 6} l19 19 -19 20 -19 -20Z`, "#ad3d1c", "#fcbd51", 3);
     }
+    washi(c);
     flecks(c, 640, 896, 17400);
   });
 }

@@ -207,6 +207,7 @@ export function blocking(age: number) {
   const play = smooth((t - 2.327) / 0.584);
   const focus = smooth((t - 0.19) / 0.44) * (1 - smooth((t - 1.22) / 0.48));
   return {
+    age,
     lower,
     release,
     retreat,

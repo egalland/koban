@@ -1,7 +1,7 @@
 import * as T from "three";
-import { group, turn, geometry, type XYZ, type Ink } from "./form";
+import { group, turn, geometry, type XYZ } from "./form";
 import { hands } from "./hand";
-import { lamellar, lacque, brocade, crepe, throat } from "./pigments";
+import { lamellar, lacque, brocade, crepe, throat, scalesPerPlate } from "./pigments";
 import { smith, gild, kiku, outline, oldGold, lightGold, deepGold } from "./engraving";
 import { silk } from "./odoshi";
 
@@ -27,17 +27,38 @@ function skin(p: T.Object3D, material: T.Material, at: Surface, m = 29, n = 9) {
 }
 const tip = (a: XYZ, dz: number, dy = 0, dx = 0): XYZ => [a[0] + dx, a[1] + dy, a[2] + dz];
 const run = (fn: (t: number) => XYZ, n = 12) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
-function edge(p: T.Object3D, path: XYZ[], r: number, color: Ink = oldGold) {
+// Each painted scale has a shallow convex face and a recessed joint.
+// Flatten the tips so the chased trim sits flush against the plate.
+function fluting(u: number, v: number) {
+  const phase = turn * scalesPerPlate * u;
+  return -(0.0065 * Math.cos(phase) + 0.0014 * Math.cos(phase * 2)) * (0.24 + 0.76 * Math.sin(Math.PI * v));
+}
+function edge(p: T.Object3D, path: XYZ[], r: number, color: string = oldGold) {
   strand(p, ink, path, r * 1.72, 0.87, path.length * 2, 7);
-  strand(
+  const engraved = !p.userData.compact && path.length > 10;
+  const steps = path.length * (engraved ? 5 : 2);
+  const trim = strand(
     p,
     color,
     path.map((pt) => tip(pt, r * 0.77, r * 0.18)),
     r * 1.07,
     1,
-    path.length * 2,
+    steps,
     7,
   );
+  // Diagonal cuts in the gold lip. Bake the recess and bright facet into
+  // the existing ribbon's vertex colours so all the fittings still batch.
+  if (engraved) {
+    const tint = trim.geometry.getAttribute("color");
+    for (let i = 0; i <= steps; i++) {
+      for (let j = 0; j < 7; j++) {
+        const k = i * 7 + j;
+        const facet = (i + Math.round(1.3 * Math.cos((turn * j) / 7))) % 5;
+        const weight = facet === 0 ? 0.39 : facet === 1 ? 1.32 : 1;
+        tint.setXYZ(k, tint.getX(k) * weight, tint.getY(k) * weight, tint.getZ(k) * weight);
+      }
+    }
+  }
   if (!p.userData.compact && r > 0.015)
     strand(
       p,
@@ -51,7 +72,7 @@ function edge(p: T.Object3D, path: XYZ[], r: number, color: Ink = oldGold) {
 }
 function pin(p: T.Object3D, at: XYZ, r: number, d = 0.78) {
   const [x, y, z] = at;
-  ball(p, outline, x, y - 0.003, z, r * 1.34, r * d * 1.39, r * 0.392, 9);
+  ball(p, ink, x + r * 0.09, y - r * 0.21, z, r * 1.42, r * d * 1.51, r * 0.392, 9);
   ball(p, oldGold, x, y, z + r * 0.236, r, r * d, r * 0.642, 10);
   ball(p, lightGold, x - r * 0.097, y + r * 0.11, z + r * 0.578, r * 0.53, r * d * 0.536, r * 0.333, 8);
 }
@@ -159,6 +180,34 @@ function waves(p: T.Object3D, at: Surface) {
     ],
     [0.002, 0.017, 0.025, 0.014, 0.007, 0.001],
   );
+  // Spray rising off the two crests, in the same raised gold as the wave.
+  for (const [u, v, r] of [
+    [0.185, 0.485, 0.022],
+    [0.219, 0.322, 0.013],
+    [0.272, 0.251, 0.01],
+    [0.714, 0.422, 0.018],
+    [0.753, 0.356, 0.01],
+  ]) {
+    const path = [at(u, v), at(u + 0.016, v - 0.052), at(u + 0.046, v - 0.093)];
+    strand(
+      p,
+      outline,
+      path.map((a) => tip(a, 0.008, -0.004)),
+      [r * 0.65, r * 1.17, 0],
+      0.8,
+      5,
+      6,
+    );
+    strand(
+      p,
+      lightGold,
+      path.map((a) => tip(a, 0.016)),
+      [r * 0.55, r, 0],
+      0.82,
+      5,
+      6,
+    );
+  }
 }
 
 export function armor(p: T.Object3D) {
@@ -171,7 +220,7 @@ export function armor(p: T.Object3D) {
   const bust = group(p);
   const shoulders: T.Group[] = [];
   const small = !!p.userData.compact;
-  const lineCount = small ? 47 : 95;
+  const lineCount = scalesPerPlate * (small ? 4 : 6);
 
   // Back of the haramaki, sternum, and neck. The near shoulder sits higher
   // than the one the raised arm hides, giving the chest a three-quarter turn.
@@ -316,7 +365,7 @@ export function armor(p: T.Object3D) {
           0.035 * v -
           0.016 * level +
           (top ? 0.067 : 0) +
-          (top ? 0.066 * Math.sin(v * 3.14) : 0.006 * Math.sin(u * turn * 16 + 0.422));
+          (top ? 0.066 * Math.sin(v * Math.PI) : fluting(u, v));
         return [s * x, y, z];
       };
       const rear: Surface = (u, v) => tip(plate(u, v), -0.116, -0.024, s * 0.011);
@@ -384,7 +433,12 @@ export function armor(p: T.Object3D) {
   };
   for (let i = 4; i >= 0; i--) {
     const piece: Surface = (u, v) =>
-      tip(bridge(u, v + i), -0.051 * i + 0.022 * Math.sin(v * Math.PI), 0, -0.013 * i);
+      tip(
+        bridge(u, v + i),
+        -0.051 * i + 0.022 * Math.sin(v * Math.PI) + (i ? fluting(u, v) : 0),
+        0,
+        -0.013 * i,
+      );
     skin(bust, i === 0 ? black : plates, piece, i ? lineCount : 32, 6);
     edge(
       bust,

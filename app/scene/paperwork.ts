@@ -2,7 +2,7 @@ import { writePage } from "./ink";
 import * as T from "three";
 import { group, clamp, geometry, turn } from "./form";
 import { scrollFrame } from "../../lib/stagecraft";
-import { fanPrint, landscape } from "./brocade";
+import { fanPrint, landscape, printedPaper, washi } from "./brocade";
 import { shop, bevel, cord, brass, black, gold, fire, lacquer, blue, ink, milk, type Cue } from "./regalia";
 
 const { mesh, disk, ball, hoop, strand } = shop;
@@ -37,11 +37,7 @@ export function fan(root: T.Group) {
     }
   }
   const geo = geometry(pos, tri, tone, uv);
-  const cloth = mesh(
-    hinge,
-    geo,
-    new T.MeshBasicMaterial({ map: fanPrint(), vertexColors: true, side: T.DoubleSide }),
-  );
+  const cloth = mesh(hinge, geo, printedPaper(fanPrint()));
   cloth.userData.live = true;
   cloth.frustumCulled = false;
   const points = geo.getAttribute("position") as T.BufferAttribute;
@@ -136,19 +132,13 @@ export function fan(root: T.Group) {
 function manuscript() {
   const map = landscape();
   const canvas = map.image as HTMLCanvasElement;
-  const c = canvas.getContext("2d")!;
-  const cover = document.createElement("canvas");
-  cover.width = canvas.width;
-  cover.height = canvas.height;
+  const page = canvas.getContext("2d")!;
+  const cover = canvas.cloneNode() as HTMLCanvasElement;
   cover.getContext("2d")!.drawImage(canvas, 0, 0);
-  let last = "";
-  const write = (text = "") => {
-    if (text === last) return;
-    last = text;
+  const stationery = () => {
+    const sheet = canvas.cloneNode() as HTMLCanvasElement;
+    const c = sheet.getContext("2d")!;
     c.drawImage(cover, 0, 0);
-    map.needsUpdate = true;
-    if (!text) return;
-    c.save();
     const grain = c.createLinearGradient(36, 0, 604, 0);
     grain.addColorStop(0, "#e5aa5e");
     grain.addColorStop(0.13, "#fff0bc");
@@ -156,6 +146,16 @@ function manuscript() {
     grain.addColorStop(1, "#df9a4a");
     c.fillStyle = grain;
     c.fillRect(37, 32, 566, 840);
+    const curled = c.createLinearGradient(0, 32, 0, 872);
+    curled.addColorStop(0, "#71300e96");
+    curled.addColorStop(0.055, "#ad5d1f24");
+    curled.addColorStop(0.105, "#fbd99d00");
+    curled.addColorStop(0.88, "#fbd99d00");
+    curled.addColorStop(0.96, "#ad5d1f37");
+    curled.addColorStop(1, "#71300eab");
+    c.fillStyle = curled;
+    c.fillRect(37, 32, 566, 840);
+    washi(c);
     c.globalAlpha = 0.19;
     c.drawImage(cover, 42, 551, 556, 304, 42, 662, 556, 193);
     c.globalAlpha = 1;
@@ -179,7 +179,6 @@ function manuscript() {
     c.fillRect(312, 129, 16, 16);
     c.fillStyle = "#a4501f";
     for (const x of [98, 394]) c.fillRect(x, 135, 148, 4);
-    writePage(c, text);
     c.translate(498, 758);
     c.rotate(-0.143);
     c.fillStyle = "#b52316";
@@ -192,7 +191,16 @@ function manuscript() {
     c.textBaseline = "middle";
     c.fillStyle = "#fff0c1";
     c.fillText("源", 0, 3, 56);
-    c.restore();
+    return sheet;
+  };
+  let last = "",
+    sheet: HTMLCanvasElement | undefined;
+  const write = (text = "") => {
+    if (text === last) return;
+    last = text;
+    page.drawImage(text ? (sheet ??= stationery()) : cover, 0, 0);
+    if (text) writePage(page, text);
+    map.needsUpdate = true;
   };
   return { map, write };
 }
@@ -261,11 +269,7 @@ export function kakemono(root: T.Group) {
   }
   const geo = geometry(coords, indices, colors, uv);
   const page = manuscript();
-  const surface = mesh(
-    top,
-    geo,
-    new T.MeshBasicMaterial({ map: page.map, side: T.DoubleSide, vertexColors: true }),
-  );
+  const surface = mesh(top, geo, printedPaper(page.map));
   surface.userData.live = true;
   surface.frustumCulled = false;
   const vertices = geo.getAttribute("position") as T.BufferAttribute;

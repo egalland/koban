@@ -25,6 +25,7 @@ export type Expression = Stage & {
   ty: number;
   showAge?: number;
   transfer?: number;
+  wings?: number;
 };
 const phonemes = [
   [0.315, 1.086],
@@ -762,6 +763,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
             0.009 * Math.sin(2.29 * t));
     }
     anatomy.move(t, dt, quiet, play, gust, arm, fist, route, props.drives);
+    props.finish(route, lobby, state.wings ?? 0);
     fabric(t, dt, quiet, head, height - 0.315, gust, raise + l);
     tassels.forEach((m, i) => {
       m.rotation.z =

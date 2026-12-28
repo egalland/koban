@@ -44,13 +44,27 @@ export function footlights(portrait: boolean) {
       angle,
     );
   };
+  // Soft impressions on the distant screen follow the actual head
+  // and turntable through the tracking shot, independent of the pointer.
+  const face = new T.Vector3(),
+    stand = new T.Vector3();
+  const cast = (head: T.Group, table: T.Group) => {
+    head.updateWorldMatrix(true, false);
+    table.updateWorldMatrix(true, false);
+    const a = head.matrixWorld,
+      b = table.matrixWorld;
+    face.set(a.elements[12], a.elements[13], a.getMaxScaleOnAxis());
+    stand.set(b.elements[12], b.elements[13], b.getMaxScaleOnAxis());
+  };
   const shared = {
+    face: { value: face },
+    stand: { value: stand },
     cue: { value: cue },
     wind: { value: wind },
     lamps: { value: lamps },
     portrait: { value: portrait ? 1 : 0 },
   };
-  return { cue, wind, lamps, tick, bounce, shared };
+  return { cue, wind, lamps, tick, bounce, shared, cast };
 }
 export type Footlights = ReturnType<typeof footlights>;
 
@@ -101,13 +115,14 @@ export function byobu(pigment: T.Texture, glow: Footlights) {
      varying vec3 point;
      void main(){
        mark=uv;fold=color.r;
-       vec4 v=modelMatrix*vec4(position,1.);point=v.xyz;
+       vec4 v=modelMatrix*vec4(position,1.);point=vec3(v.xy,position.z);
        gl_Position=projectionMatrix*viewMatrix*v;
      }`,
     fragmentShader:
       pulse +
       `
      uniform sampler2D pigment;
+     uniform vec3 face, stand;
      varying vec2 mark;
      varying float fold;
      varying vec3 point;
@@ -128,19 +143,33 @@ export function byobu(pigment: T.Texture, glow: Footlights) {
      }
      void main(){
        float dusk=cue.x;
-       vec3 ink=texture2D(pigment,mark).rgb;
+       vec2 behind=(point.xy-face.xy-vec2(.31,-.34))/max(.48,face.z);
+       vec2 torso=(behind+vec2(.13,2.184))*vec2(.348,.61);
+       vec2 scalp=behind*vec2(.685,.63);
+       vec2 rack=(point.xy-stand.xy-vec2(.18,.59))*vec2(.324,.424)/max(.26,stand.z);
+       float figure=max(exp(-dot(torso,torso)),exp(-dot(scalp,scalp)));
+       float fall=max(figure,.96*exp(-dot(rack,rack)));
+       // Lose a little detail where the fine contours of his hair and
+       // the blade must remain legible against the printed waves.
+       vec3 ink=texture2D(pigment,mark,.235+1.65*fall).rgb;
        float height=.5+.225*point.y;
        float lum=dot(ink,vec3(.288,.612,.10));
        float sky=smoothstep(.15,.80,lum);
        float sun=smoothstep(.17,.61,ink.r-ink.g*1.41);
        vec3 indigo=vec3(.002,.021,.081)+ink*vec3(.308,.411,.735);
-       vec3 bronze=ink*vec3(1.21,.893,.42);
+       vec3 bronze=ink*vec3(1.486,.836,.32);
        vec3 deep=mix(indigo,bronze,.54*sky+.36*sun);
        vec3 paint=mix(ink*vec3(1.031,.936,.826),deep,.235+.728*dusk);
        float nightshade=(1.-.624*dusk)*(.535+.465*height);
        paint=mix(paint,paint*vec3(.39,.669,.93)+vec3(.001,.012,.081),.161*dusk+.75*cue.z);
-       paint*=fold*nightshade;
-       paint+=vec3(.124,.013,.003)*sun;
+       float distanceToEdge=wind.y*.5-abs(point.x);
+       float eaves=smoothstep(.04,.77,distanceToEdge)*(1.-smoothstep(1.45,1.98,point.y));
+       // Blue hours in the upper sky, pale gold in the sea mist.
+       float twilight=smoothstep(.51,1.04,height)*(.156+.624*dusk)*(1.-sun);
+       paint=mix(paint,paint*vec3(.236,.476,.811)+vec3(.005,.031,.087),twilight);
+       paint*=fold*nightshade*mix(.32,1.,eaves);
+       paint+=vec3(.167,.074,.026)*sky*(1.-dusk*.68)*exp(-9.*(height-.58)*(height-.58));
+       paint+=vec3(.449,.023,.003)*sun;
        // Ember spill from the two paper lamps on the gilded paper.
        vec2 dl=point.xy-lamps.xy,dr=point.xy-lamps.zw;
        float light=(candle(-1.)*exp(-dot(dl,dl)*.384)+candle(1.)*exp(-dot(dr,dr)*.384));
@@ -153,7 +182,10 @@ export function byobu(pigment: T.Texture, glow: Footlights) {
        volume*=smoothstep(-.12,.98,height)*(.71+.41*cue.y);
        vec3 beam=mix(vec3(1.,.716,.356),vec3(.55,.75,1.),cue.z*.5)*volume*(.467+.133*max(cue.w,0.));
        paint+=beam*(1.-paint*.41);
-       paint+=vec3(.78,.165,.016)*light*light*.36;
+       paint+=vec3(.78,.165,.016)*light*light*.27;
+       paint=mix(paint,paint*vec3(.17,.254,.41)+vec3(.005,.015,.039),smoothstep(.016,.874,fall));
+       float ledge=smoothstep(-1.6,-.93,point.y);
+       paint*=.54+.46*ledge;
        gl_FragColor=vec4(paint,1.);
        #include <colorspace_fragment>
      }`,

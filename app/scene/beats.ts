@@ -17,7 +17,7 @@ import {
   type Cue,
 } from "./regalia";
 import { handle } from "./optics";
-import { textile, sketch } from "./brocade";
+import { glaze, textile, sketch } from "./brocade";
 import { series } from "./brush";
 const { disk, ball, hoop, strand, mesh, box } = shop;
 
@@ -65,9 +65,42 @@ function cordSide(rim: T.Group, s: number) {
     segment(1, guide, striker.position);
   };
 }
+// A brushed vermilion ground, paler where the two beads strike.
+// Both faces share one print and the same raised brass ornament.
+function drumhead() {
+  const map = textile(256, 256, (c) => {
+    const vermilion = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+    vermilion.addColorStop(0, "#6e1511");
+    vermilion.addColorStop(0.53, "#bd3218");
+    vermilion.addColorStop(0.87, "#8d1b14");
+    vermilion.addColorStop(0.94, "#d44e1d");
+    vermilion.addColorStop(0.96, "#f0a644");
+    vermilion.addColorStop(1, "#5b0d0a");
+    c.fillStyle = vermilion;
+    c.fillRect(0, 0, 256, 256);
+    const r = series(69);
+    for (let i = 0; i < 320; i++) {
+      const start = turn * r();
+      c.beginPath();
+      c.arc(128, 128, 12 + 112 * r(), start, start + 0.06 + 0.82 * r());
+      c.strokeStyle = i % 2 ? "#f8b15a30" : "#6e15113b";
+      c.lineWidth = 0.6 + 1.6 * r();
+      c.stroke();
+    }
+    for (const x of [30, 226]) {
+      const patch = c.createRadialGradient(x, 120, 0, x, 120, 37);
+      patch.addColorStop(0, "#ffbc7580");
+      patch.addColorStop(1, "#ee753800");
+      c.fillStyle = patch;
+      c.fillRect(x - 37, 83, 74, 74);
+    }
+  });
+  return glaze({ map, specular: 0x301b10, shininess: 27 });
+}
 export function drum(root: T.Group) {
   handle(root);
   const rim = group(root, -0.072, 0.745, 0);
+  const skin = drumhead();
   disk(rim, lacquer, 0, 0, 0, 0.394, 0.394, 0.35, 44).rotation.x = Math.PI / 2;
   hoop(rim, brass, 0, 0, 0, 0.395, 0.009, 46);
   for (const side of [-1, 1]) {
@@ -75,7 +108,7 @@ export function drum(root: T.Group) {
     hoop(rim, black, 0, 0, side * 0.19, 0.39, 0.027, 48);
     hoop(rim, gold, 0, 0, side * 0.196, 0.371, 0.014, 48);
     hoop(rim, brass, 0, 0, side * 0.203, 0.299, 0.008, 48);
-    disk(rim, "=#98291c", 0, 0, side * 0.205, 0.281, 0.281, 0.011, 42).rotation.x = Math.PI / 2;
+    disk(rim, skin, 0, 0, side * 0.205, 0.281, 0.281, 0.011, 42).rotation.x = Math.PI / 2;
     // Raised three-tomoe mon. The taper follows the direction of rotation.
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * turn,
@@ -126,9 +159,25 @@ export function drum(root: T.Group) {
 }
 function blackboard() {
   return textile(640, 284, (c) => {
-    c.fillStyle = "#162e39";
+    const stone = c.createLinearGradient(0, 0, 0, 284);
+    stone.addColorStop(0, "#070f15");
+    stone.addColorStop(0.22, "#263f49");
+    stone.addColorStop(0.87, "#122d39");
+    stone.addColorStop(1, "#091d21");
+    c.fillStyle = stone;
     c.fillRect(0, 0, 640, 284);
     const r = series(62);
+    // Ghosts left by a felt eraser and dry scratches in the slate.
+    for (let i = 0; i < 40; i++) {
+      const x = 640 * r(),
+        y = 284 * r();
+      c.beginPath();
+      c.moveTo(x, y);
+      c.quadraticCurveTo(x - 72, y + 12, x - 145, y - 32 + 46 * r());
+      c.lineWidth = 5 + 23 * r();
+      c.strokeStyle = i % 2 ? "#f1d8ac0e" : "#0b111c11";
+      c.stroke();
+    }
     for (let i = 0; i < 1713; i++) {
       c.fillStyle = i % 2 ? "#f6dda61a" : "#ffffff10";
       c.fillRect(r() * 640, r() * 284, r() * 20, 1 + r());
@@ -144,12 +193,20 @@ function blackboard() {
     }
     sketch(
       c,
-      "M63 81 L124 33 L96 88 M136 81 L188 30 L175 87 M61 171 L178 138 M75 242 L188 211 M501 221 L566 249 M488 154 L564 156",
+      "M44 83 L99 36 L132 37 L169 66 L184 60 L214 82 M74 58 L90 64 L104 54 L120 62 L134 53 L158 58 M57 167 L96 145 L119 157 L154 132 L208 164 M77 237 L181 223 M500 246 L563 237 M504 220 L551 216 M493 149 L573 142",
       "",
       chalk,
       7,
     );
     sketch(c, "M503 46 Q535 11 554 35 C582 55 525 73 500 95 L567 82", "", chalk, 9);
+    c.beginPath();
+    c.arc(182, 39, 14, 0, turn);
+    c.fillStyle = "#eb6432";
+    c.fill();
+    for (let i = 0; i < 1400; i++) {
+      c.fillStyle = "#0d212858";
+      c.fillRect(640 * r(), 284 * r(), 0.8 + 3 * r(), 0.7 + r());
+    }
     for (let i = 0; i < 16; i++) {
       c.fillStyle = "#e4a957";
       c.fillRect(i * 42 + 8, 1, 23, 6);
@@ -163,7 +220,7 @@ export function slate(root: T.Group) {
   const drawing = mesh(
     board,
     new T.PlaneGeometry(1.137, 0.573),
-    new T.MeshBasicMaterial({ map: blackboard() }),
+    new T.MeshPhongMaterial({ map: blackboard(), specular: 0x201e18, shininess: 9 }),
     0,
     -0.193,
     0.083,

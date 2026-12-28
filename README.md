@@ -17,6 +17,10 @@ Maître Genzō confie 250 000 kōbans à ton équipe. Tu peux aussi relever le d
 
 À l’accueil et au salon, Genzō joue avec son kōban. Il le range quand la partie commence. Le cadrage suit automatiquement sa main sur la table en laque, puis revient à son visage.
 
+Regarde les petites vagues sur les épaulières et le fil doré qui borde les plaques. À la lumière des lanternes, les cordons de soie rouge prennent un reflet plus doux que la laque. Quand Genzō tire son katana, un éclat court sur la partie visible de l’acier.
+
+En 3D, la vue plonge légèrement sur le plateau au moment de la prise. Les ombres des doigts et du bol glissent sur le bois, s’estompent quand Genzō lève le thé et se resserrent au retour sur la soucoupe. Sur téléphone, le cadrage laisse la question en place.
+
 Dès la première question, le vote décide du sujet et un tirage commun au salon varie les gestes de Genzō. Au cinéma, il tient le clap d’une main et rabat la baguette de l’autre. En musique, il peut faire tourner son petit tambour. En sciences, il regarde les joueurs à la loupe. Une légende peut lui donner envie d’enfiler son masque oni.
 
 **À vous de miser !** s’inscrit en lettres d’or sur les trappes quand le chrono démarre. Tu peux aussitôt déplacer les pièces. Le titre s’efface dès la première prise. En finale, **Tout ou rien !** accompagne le choix entre les deux dernières trappes, sans limite de temps.
@@ -151,7 +155,6 @@ Le socle et les nœuds sont dans `regalia.ts`. Les motifs de `brocade.ts` suiven
 Les 23 bruitages originaux ont été créés avec Sound, montés et mixés en mono pour évoquer les films de sabre des années 1950. Les attaques franches, les résonances courtes du bois et la bande passante resserrée donnent sa couleur au son. La piste [objets.wav](public/sons/objets.wav) est un fichier PCM 16 bits à 24 kHz. [L’index](lib/foley-bank.ts) repère chaque son par son premier échantillon et sa longueur. Il faut remplacer la piste et son index ensemble.
 
 [Le déclenchement](lib/foley.ts) suit les gestes du modèle, y compris les deux séries de trois coups de tambour, la sortie du sabre et son retour dans le fourreau. Le navigateur programme les impacts fixes jusqu’à 400 ms à l’avance sur l’horloge audio pour garder le rythme si une image tarde. La gorgée attend que Genzō se taise et porte le thé à ses lèvres. Le lancer du kōban reste réservé à l’accueil et au salon. Le même minutage sert aux planches illustrées. En cas de retour tardif, les gestes passés restent silencieux.
-
 [Le lecteur](lib/prop-audio.ts) partage le contexte Web Audio de la voix. Il charge la piste après une interaction, module légèrement la hauteur entre les prises et atténue les bruitages sous la parole. Les effets peuvent rester actifs avec la voix coupée. Si la piste manque ou que le navigateur bloque le son, la partie continue. [Les tests](tests/foley.test.mjs) vérifient les échantillons, le rythme des impacts, les mises anticipées et la reprise sur des écrans de 15 à 144 images par seconde.
 
 ## Voix de Genzō

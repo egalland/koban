@@ -37,14 +37,83 @@ function flecks(b: Brush, n: number, bias = 0) {
     b.dot(R() > 0.52 ? "#fff0c52d" : "#160b1677", x, y, 0.0009 + 0.009 * R(), 0.00046 + 0.0027 * R(), a);
   }
 }
+// In the orthographic theatre the viewing ray is parallel to +Z. The
+// lantern and the folded paper screen appear as two different reflections
+// in the varnish. Use the filtered ink itself for shallow engraved relief.
+function urushi(b: Brush) {
+  const mat = print(
+    b.sheet(),
+    `
+    void main(){
+      vec3 ink=texture2D(pigment,st).rgb;
+      vec3 n=normalize(normalView);
+      if(n.z<0.) n=-n;
+      float value=dot(ink,vec3(.29,.55,.16));
+      vec2 bevel=clamp(vec2(dFdx(value),dFdy(value))*.43,vec2(-.044),vec2(.044));
+      vec3 face=normalize(n-vec3(bevel,0.));
+      vec3 ray=reflect(vec3(0.,0.,-1.),face);
+      float key=dot(face,normalize(vec3(-.5,.71,.65)));
+      float light=.61+.31*smoothstep(-.39,.51,key)+.18*smoothstep(.35,.91,key);
+      float varnish=smoothstep(.047,.19,value);
+      float gold=smoothstep(.036,.265,ink.r-ink.b);
+      vec3 c=ink*light;
+
+      // Soft sky, a narrow strip of shoji, then the reflected lantern.
+      float sky=smoothstep(-.32,.71,ray.y);
+      float band=abs(ray.x-.23*ray.y-.36);
+      // Use the unperturbed reflection for filtering. The bevel already
+      // contains derivatives, whose higher-order derivatives are undefined.
+      float feather=min(.22,.35*fwidth(2.*n.z*(n.x-.23*n.y)));
+      float strip=1.-smoothstep(.028,.102+feather,band);
+      float shoji=(1.-smoothstep(.11,.38,band))*.57+strip*.61;
+      shoji*=smoothstep(-.66,.25,ray.y)*smoothstep(-.2,.45,ray.z);
+      vec3 lamp=normalize(vec3(-.83,bounce.w,.48));
+      float fire=dot(ray,lamp);
+      float hot=smoothstep(.78,.97,fire)*.33+smoothstep(.958,.998,fire)*.68;
+      float fresnel=(1.-n.z)*(1.-n.z);
+      vec3 glaze=vec3(.35,.62,.94)*(sky*(.048+.12*fresnel)+shoji*(.147+bounce.y*.26));
+      glaze+=vec3(1.,.61,.23)*hot*(.082+.33*bounce.x);
+      c+=glaze*varnish*(1.-.6*gold);
+      c+=vec3(1.,.77,.33)*gold*(.11+.28*hot+.22*shoji);
+      c=mix(vec3(.049,.036,.052),c,smoothstep(.025,.219,n.z));
+      gl_FragColor=vec4(clamp(sidelight(c,n)+grain()*.053,.0,1.),1.);
+    }`,
+  );
+  mat.side = T.DoubleSide;
+  return mat;
+}
+
+// Two staggered rows of seigaiha. The upper arcs are inlaid with blue
+// mother-of-pearl, with only fragments of gold left along the lower row.
+export const scalesPerPlate = 16;
+function waveInlay(b: Brush) {
+  const unit = 1 / scalesPerPlate;
+  for (let row = 0; row < 2; row++) {
+    for (let j = 0; j <= scalesPerPlate; j += 2) {
+      const center = -0.5 + (j + row) * unit;
+      const baseline = -0.086 - row * 0.188;
+      for (let k = 0; k < 3; k++) {
+        const r = 1 - k * 0.278;
+        const arc: XY[] = Array.from({ length: 11 }, (_, i) => {
+          const angle = (i / 10 - 0.5) * 2.71;
+          return [center + r * unit * Math.sin(angle), baseline + r * 0.192 * Math.cos(angle)];
+        });
+        const glimmer = !row ? "#8eb9e595" : k === 0 ? "#cb91477a" : "#95abcb7a";
+        b.pen("#070e23e0", arc, [0.002, 0.014, 0.015, 0.002]);
+        b.pen(glimmer, arc, [0.002, 0.0071, 0.0063, 0.001]);
+        if (row && k === 0 && b.rand() > 0.46) b.pen("#e3ae5cb5", arc.slice(1, 5), 0.0043);
+      }
+    }
+  }
+}
 export function lamellar() {
-  const b = new Brush(1024, 1, "#151318"),
+  const b = new Brush(1024, 1, "#090d1c"),
     R = b.rand;
-  const n = 16,
+  const n = scalesPerPlate,
     size = 1 / n;
   for (let j = 0; j < n; j++) {
     const x = -0.5 + (j + 0.5) / n;
-    const shade = ["#2a303f", "#31384a", "#282d3e", "#33394a", "#303446", "#36394c"][Math.floor(R() * 6)];
+    const shade = ["#172d44", "#223759", "#1a2541", "#243955", "#1b304d", "#293b57"][Math.floor(R() * 6)];
     const stroke = (color: string, l: number, w: number, y0 = 0.412, y1 = -0.467) => {
       const u = x + l * size,
         v = x + (l + R() * 0.112 - 0.04) * size;
@@ -63,8 +132,8 @@ export function lamellar() {
     stroke(shade, 0, size * 0.94, 0.476);
     stroke("#141521cc", 0.379, 0.016);
     stroke("#17131aaf", -0.27, 0.009);
-    stroke("#656776", -0.394, 0.0048, 0.457 - offset);
-    stroke("#a9a591", -0.415, 0.0016, 0.481 - offset, -0.26);
+    stroke("#486783", -0.394, 0.0058, 0.457 - offset);
+    stroke("#accad3", -0.415, 0.0021, 0.481 - offset, -0.26);
     stroke("#161420", -0.488, 0.005, 0.5, -0.5);
     stroke("#030307", 0.488, 0.0026, 0.5, -0.5);
     stroke("#6c75865e", -0.129, 0.016, 0.371 - offset);
@@ -98,6 +167,7 @@ export function lamellar() {
     b.wash("#13121bd9", x, 0.402, size * 0.7, 0.29);
     b.wash("#f4ca7a55", x, -0.471, size * 0.32, 0.055);
   }
+  waveInlay(b);
   b.pen(
     "#0c0911e4",
     [
@@ -120,13 +190,13 @@ export function lamellar() {
   b.wash("#000009b4", 0.406, -0.29, 0.226, 1.63);
   b.wash("#ffe89e3a", -0.347, -0.479, 0.063, 0.151, -0.429);
   flecks(b, 1290, 1.23);
-  return finish(b, 1);
+  return urushi(b);
 }
 
 export function lacque() {
-  const b = new Brush(768, 1, "#211e20"),
+  const b = new Brush(768, 1, "#13192a"),
     R = b.rand;
-  b.wash("#756960", -0.176, 0.115, 0.543, 0.821, -0.14);
+  b.wash("#354766", -0.176, 0.115, 0.543, 0.821, -0.14);
   b.wash("#0b0c15", 0.314, -0.203, 0.36, 0.95);
   b.wash("#131318", -0.236, -0.253, 0.461, 0.641);
   for (let i = 0; i < 216; i++) {
@@ -162,7 +232,7 @@ export function lacque() {
     0.014,
   );
   flecks(b, 1604, 0.07);
-  return finish(b, 0.91);
+  return urushi(b);
 }
 
 function bloom(b: Brush, x: number, y: number, r: number, a: number, ink: string) {

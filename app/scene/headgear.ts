@@ -3,6 +3,7 @@ import { group, turn, type XYZ } from "./form";
 import { smith, oldGold, lightGold, outline, kiku } from "./engraving";
 import { fabric, seam, midnight, red, orange, ore, bolt, type Fabrics } from "./tailor";
 import { cord } from "./regalia";
+import { glaze } from "./brocade";
 import daemon from "./oni-relief.json";
 
 const { mesh, ball, hoop, disk } = smith;
@@ -138,10 +139,10 @@ export function oni(p: T.Group) {
   );
   model.setAttribute("color", new T.BufferAttribute(color, 3));
   model.setIndex(new T.BufferAttribute(new Uint16Array(decode(daemon.f)), 1));
-  const varnish = new T.MeshPhongMaterial({
+  const varnish = glaze({
     vertexColors: true,
-    specular: 0x302015,
-    shininess: 27,
+    specular: 0x462e22,
+    shininess: 39,
     side: T.DoubleSide,
   });
   const shell = new T.Mesh(model, varnish);

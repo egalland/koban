@@ -5,6 +5,7 @@ import type { BeardCue } from "./grooming";
 import { heel, wristBasis, wristPath, type Grip, type ShapeHand, type Side } from "./prehension";
 import { seat, type Cue } from "./regalia";
 import { delivery } from "./delivery";
+import { urushi } from "./urushi";
 import { accessories } from "./accessories";
 import type { Fabrics } from "./tailor";
 import { ramp, railLevel, rim, tableX, tableZ, type Steps } from "../../lib/stagecraft";
@@ -39,6 +40,7 @@ export function business(
   const body = h.arm.parent!;
   const stage = accessories(actor, kit),
     carry = delivery(actor, head);
+  const polish = urushi(stage, h);
   const inv = q(),
     rest = q(),
     orient = q(),
@@ -302,8 +304,10 @@ export function business(
       h.metal.quaternion.slerp(goal, lower);
     }
   }
-  function mount() {
-    actor.localToWorld(aim.copy(seat));
+  function mount(slide = 0) {
+    aim.copy(seat);
+    aim.x -= slide;
+    actor.localToWorld(aim);
     h.metal.position.copy(h.grip.worldToLocal(aim));
     h.grip.getWorldQuaternion(orient).invert();
     actor.getWorldQuaternion(base);
@@ -401,5 +405,15 @@ export function business(
     if (resting) mount();
     return helmet;
   };
-  return { tick, stage, drives, host };
+  function finish(m: Steps, coin: boolean, wings: number) {
+    // Foreground parallax only on close-ups, after a tool has left
+    // its shoe. The tray is stationary throughout all contact beats.
+    const slide = wings * (1 - m.frame);
+    if (slide && (!coin || m.t >= 0.902)) mount(slide);
+    const { base, wheel } = stage.table;
+    base.position.x = wheel.position.x = tableX - slide;
+    for (const { node, key } of stage.items) if (key !== m.tool || m.t < m.contact) node.position.x -= slide;
+    polish();
+  }
+  return { tick, stage, drives, host, finish };
 }
