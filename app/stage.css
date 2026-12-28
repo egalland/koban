@@ -132,6 +132,9 @@
 .theatre.flat .cel.approach.returning {
   background-image:url(/genzo-retour.webp?v=11);
 }
+.theatre.flat .cel.reading {
+  background-size: 600% 400%;
+}
 .theatre.flat .cel.gesture {
   background-image: url(/genzo-gestes.webp?v=11);
   background-size: 1200% 1700%;
@@ -1846,11 +1849,70 @@ button.actingToggle[aria-pressed="true"] {
   z-index: 1;
   box-shadow: 0 2px 6px #38161242;
 }
+.actorProp {
+  position: absolute;
+  left: 51px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 11px 0 4px;
+  height: 34px;
+  color: #ffe19c;
+  background: #251915eb;
+  border: 1px solid #deb372;
+  box-shadow: 0 2px 6px #38161242;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 750;
+  z-index: 1;
+}
+.theatre.flat ~ .actorProp {
+  left: 10px;
+}
+.actorProp i {
+  width: 31px;
+  height: 23px;
+  background: url(/accessoires.webp?v=11) no-repeat 0 0 / 400% 300%;
+}
+.actorProp svg {
+  margin: 0 4px;
+}
+.actorProp:has(i) svg {
+  display: none;
+}
+.theatre:has([data-prop]:not([data-prop=""])) ~ .actorProp {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .actorProp {
+    display: none;
+  }
+}
+.actorProp:hover:not(:disabled),
 .actorZoom:hover:not(:disabled) {
   background: var(--red);
   color: white;
 }
 @media (max-width: 760px), (max-height: 488px) {
+  .speaker .actorZoom {
+    left: calc(var(--spot) - 30px);
+  }
+  .actorProp {
+    left: 5px;
+    bottom: 5px;
+    height: 29px;
+    width: 29px;
+    justify-content: center;
+    padding: 0;
+  }
+  .actorProp:has(i) svg {
+    display: block;
+  }
+  .actorProp i,
+  .actorProp span {
+    display: none;
+  }
   .actorZoom {
     left: 5px;
     bottom: 5px;

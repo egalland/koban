@@ -330,7 +330,8 @@ export function business(
     let helmet = 0;
     if (m.tool && selected) {
       const carryNow = carry(m.tool, selected.node, m, cue);
-      selected.pose(m.age, { ...cue, show: m.lift, holdingProp: m.closed > 0 });
+      const liveTime = cue.reading && m.tool !== "clap" ? cue.reading.pulse + 2.15 : m.age;
+      selected.pose(liveTime, { ...cue, show: m.lift, holdingProp: m.closed > 0 });
       const { wear, handle, support, primary, second, assisted, open } = carryNow;
       helmet = wear;
       const spin = m.approach && Math.abs(m.wheel.delta) > 0.001 && m.elapsed < 3.41;

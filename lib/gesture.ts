@@ -1,10 +1,11 @@
-import { finishStep, span, scoreTime, material } from "./stagecraft.ts";
+import { readingTime, finishStep, span, scoreTime, material } from "./stagecraft.ts";
 import type { Curtain } from "./curtain.ts";
 import type { Taunt } from "./banter.ts";
 import {
   duration,
   props,
   programme,
+  accessory,
   asideDelay,
   type Interlude,
   type Episode,
@@ -31,6 +32,7 @@ export type Stage = {
   verdict?: number;
   tossId?: number;
   sketchId?: number;
+  repeatId?: number;
   rehearsal?: boolean;
   onSurprise?: (prop: Prop) => void;
   episode?: Episode;
@@ -100,7 +102,11 @@ export function gestures(seed = Math.random()) {
     watchUntil = -10,
     target = 0.5,
     nearby = -10;
-  let returning = false;
+  let returning = false,
+    reading = false,
+    position = 0,
+    repeated = 0,
+    sip = 0;
   let prior: readonly number[] | undefined;
   let handled = 0,
     lastSpoken = -20,
@@ -141,7 +147,10 @@ export function gestures(seed = Math.random()) {
       handled = state.tossId || 0;
     }
     const round = episode?.question && episode.theme ? episode.round + "/" + episode.n : "";
+    const inPlay = current === "think" || current === "bet";
+    if (key !== round || !inPlay || quiet) repeated = state.repeatId || 0;
     if (key !== round) {
+      if (inPlay && prop) prop = undefined;
       key = round;
       plan = episode ? programme(episode) : undefined;
     }
@@ -168,8 +177,14 @@ export function gestures(seed = Math.random()) {
       nearby = -10;
       prior = piles;
       if (reset) {
-        launch = rollAt = began = -50;
-        prop = undefined;
+        launch = rollAt = -50;
+        // A tab can be suspended during a line. Resume the active gesture
+        // instead of marking it as played and losing the object altogether.
+        if (prop && inPlay && !quiet && !returning) {
+          began += dt;
+          if (reading && current === "think" && episode?.elapsed && plan)
+            began = Math.min(began, time - episode.elapsed + plan.delay);
+        } else prop = undefined;
         commentAt = Infinity;
         if (quiet) {
           handled = state.tossId || 0;
@@ -187,12 +202,13 @@ export function gestures(seed = Math.random()) {
     if (cue === "question" || cue === "choice") lastChoice = time;
     const manual = lobby && (state.tossId || 0) !== handled;
     const special = home && (state.sketchId || 0) !== surprise;
-    if (returning && prop) {
-      began = time - finishStep(Math.max(0, time - began - dt), dt, prop);
-    }
-    if (time - began >= span(prop) - 1e-6) {
-      prop = undefined;
-      returning = false;
+    if (prop) {
+      if (returning) position = finishStep(position, dt, prop);
+      else position = reading ? readingTime(time - began) : time - began;
+      if (position >= span(prop) - 1e-6) {
+        prop = undefined;
+        returning = false;
+      }
     }
     const atRest = time - launch > 1.87 && !prop;
     // Watch the hands on the same board the renderer sees. Alternate between
@@ -226,14 +242,19 @@ export function gestures(seed = Math.random()) {
       const scheduled =
         plan &&
         key !== played &&
-        age > plan.delay &&
+        Math.max(age, phase === "think" ? (episode?.elapsed ?? 0) : 0) > plan.delay &&
         !state.taunt &&
         (phase === plan.phase || (phase === "bet" && plan.phase === "think")) &&
-        (plan.prop !== "tea" || time - lastChoice > 0.53);
+        (plan.phase === "think" || plan.prop !== "tea" || time - lastChoice > 0.53);
+      const repeat = inPlay && episode && key && (state.repeatId || 0) !== repeated;
       const rehearsal = home && state.rehearsal && cue === "question" && fresh;
       const idleTime = home && !state.exhibition && time >= nextSketch && time - lastSpoken > 0.85;
-      if (atRest && !manual && (special || scheduled || rehearsal || idleTime)) {
-        if (scheduled && plan) {
+      if (atRest && !manual && (special || repeat || scheduled || rehearsal || idleTime)) {
+        if (repeat) {
+          prop = plan?.prop ?? accessory(episode);
+          played = key;
+          repeated = state.repeatId || 0;
+        } else if (scheduled && plan) {
           prop = plan.prop;
           played = key;
         } else if (rehearsal && !special) {
@@ -244,6 +265,11 @@ export function gestures(seed = Math.random()) {
           idle += 5;
         }
         began = time - (state.quick && state.exhibition ? span(prop) - duration + 1.32 : 0);
+        reading = inPlay && material(prop) && (repeat ? plan?.phase !== "bet" : plan?.phase === "think");
+        if (reading && scheduled && plan && phase === "think" && episode?.elapsed)
+          began -= Math.max(0, episode.elapsed - plan.delay);
+        position = reading ? readingTime(time - began) : time - began;
+        sip = 0;
         commentAt = special ? time + asideDelay(prop) : Infinity;
         nextSketch = time + 21.4 + 5.23 * Math.sin(idle * 1.72);
         next = time + span(prop) + 5.9;
@@ -293,6 +319,13 @@ export function gestures(seed = Math.random()) {
         rollNext = time + 9.9 + 2.26 * Math.sin(time * 0.49);
       }
     }
+    // He can present a steaming bowl while speaking. Save the actual sip
+    // for a gap after the options, with enough time before the next cue.
+    if (reading && prop === "tea") {
+      const elapsed = time - began;
+      const drink = !talking && !returning && elapsed > 9.76 && elapsed < 10.92 && time - lastSpoken > 0.13;
+      sip = bound(sip + Math.min(dt, 0.1) * (drink ? 1.84 : -2.02));
+    }
     prior = piles;
     const flight = toss(!lobby || quiet ? -30 : time - launch);
     const settle = Math.min(prop ? time - began : 10, time - launch);
@@ -308,6 +341,10 @@ export function gestures(seed = Math.random()) {
       reset,
     );
     const lean = sway(quiet ? 0 : look * (0.23 + 0.24 * aim) - glance * 0.59, dt, reset);
+    // With reduced motion, show one posed illustration for the entire
+    // question instead of the walk, the moving tray and camera changes.
+    const still =
+      quiet && phase === "think" && plan?.phase === "think" && material(plan.prop) ? plan.prop : undefined;
     return {
       flight,
       held,
@@ -319,8 +356,11 @@ export function gestures(seed = Math.random()) {
       glance,
       look,
       lean,
-      prop,
-      age: time - began,
+      prop: still ?? prop,
+      age: still ? readingTime(9.25) : prop ? position : time - began,
+      reading: still ? 9.25 : prop && reading ? time - began : undefined,
+      sip: still ? 0 : smooth(sip),
+      waiting: !!plan && !quiet && key !== played && inPlay,
     };
   };
 }
@@ -333,6 +373,27 @@ function nearest(t: number, list: readonly number[]) {
   let i = 0;
   while (i + 1 < list.length && t > (list[i] + list[i + 1]) * 0.5) i++;
   return i;
+}
+
+// The first sixteen poses show the tool in action. Four pairs of mouth
+// shapes follow its movement so a spoken option never hides it.
+export const readingPoses = [
+  3.42, 3.76, 4.19, 4.72, 5.32, 5.51, 6.24, 6.88, 7.56, 8.29, 8.81, 9.49, 10.38, 11.27, 11.93, 12.51,
+];
+export const readingMouths = [4.57, 5.86, 7.51, 9.34];
+export function sampledReading(
+  movement: ReturnType<ReturnType<typeof gestures>>,
+  mouth: number,
+  talking: boolean,
+) {
+  const { age, reading, prop } = movement;
+  if (reading === undefined || !material(prop) || age < 4.1 || age > 6.89) return;
+  if (talking && mouth > 1 && age > 4.57 && age < 6.5) {
+    return readingPoses.length + 2 * nearest(reading, readingMouths) + (mouth === 2 || mouth === 3 ? 1 : 0);
+  }
+  if (prop === "tea" && reading > 9.82 && reading < 11.62 && movement.sip < 0.24)
+    return reading < 10.7 ? 11 : 14;
+  return nearest(reading, readingPoses);
 }
 export function sampledGesture(
   movement: ReturnType<ReturnType<typeof gestures>>,

@@ -39,26 +39,25 @@ export function delivery(actor: T.Group, head: T.Group) {
   }
   function carry(key: Tool, item: T.Group, m: Steps, cue: Cue) {
     const { t, heavy, closed } = m;
-    const { elapsed: u } = cue;
-    const play = key === "tea" ? bridge(m.elapsed, 4.282, 5.183, 5.749, 6.897) : cue.play;
+    const { elapsed, reading } = cue;
+    const u = reading?.pulse ?? elapsed;
+    const play = key === "tea" && !reading ? bridge(m.elapsed, 4.282, 5.183, 5.749, 6.897) : cue.play;
     // A held prop follows an arm-led phrase. Pause at the high point
     // and offer it towards the audience before drawing it back.
-    const salute = bridge(m.elapsed, 4.298, 5.187, 5.579, 6.91);
-    const offer = bridge(m.elapsed, 4.62, 5.92, 6.231, 7.176);
-    const beat = Math.sin((m.elapsed - 4.522) * 3.215) * salute;
+    const salute = reading?.lift ?? bridge(m.elapsed, 4.298, 5.187, 5.579, 6.91);
+    const offer = reading?.show ?? bridge(m.elapsed, 4.62, 5.92, 6.231, 7.176);
+    const beat = Math.sin((reading ? u : m.elapsed - 4.522) * 3.215) * salute;
     const idle = Math.cos(4.613 * u),
       shake = Math.sin(6.2 * u),
       flutter = Math.sin(8.15 * u);
     const moving = ramp(t, m.contact, heavy ? 3.132 : 2.965);
     const high = ramp(t, m.contact, heavy ? 2.978 : 2.754);
     const arc = Math.sin(high * Math.PI);
-    const wear = bridge(
-      m.elapsed,
-      key === "kabuto" ? 4.222 : 4.435,
-      key === "kabuto" ? 5.376 : 5.312,
-      5.919,
-      6.974,
-    );
+    const wear = reading
+      ? key === "kabuto"
+        ? reading.helmet
+        : reading.wear
+      : bridge(m.elapsed, key === "kabuto" ? 4.222 : 4.435, key === "kabuto" ? 5.376 : 5.312, 5.919, 6.974);
     begin.copy(item.position);
     source.copy(item.quaternion);
     end.set(-1.587, -0.811, 1.796);
@@ -94,7 +93,9 @@ export function delivery(actor: T.Group, head: T.Group) {
         face.x -= 0.173;
         face.y -= 0.367 + 0.019 * Math.sin(u * 9.27);
         face.z = 1.897;
-        end.set(-1.249, -1.552, 1.829).lerp(face, play);
+        end
+          .set(-1.249 + 0.422 * offer, -1.552 + 0.44 * salute + 0.068 * beat, 1.829 + 0.354 * offer)
+          .lerp(face, play);
         angles(0.166 - 0.855 * play + 0.048 * Math.sin(u * 9.27) * play, -0.13, -0.083 * play);
         wristTwist = 0.698;
         assisted = ramp(t, 1.965, 2.864);
@@ -106,7 +107,7 @@ export function delivery(actor: T.Group, head: T.Group) {
         inHead(face.copy(eye));
         face.z += 0.389 + 0.073 * beat;
         face.sub(local.set(0, 0.717, 0).applyQuaternion(final));
-        end.set(-1.497, -1.083, 1.73).lerp(face, play);
+        end.set(-1.497 - 0.197 * salute, -1.083 + 0.41 * salute, 1.73 + 0.21 * offer).lerp(face, play);
         wristTwist = 1.19;
         break;
       }
@@ -129,25 +130,46 @@ export function delivery(actor: T.Group, head: T.Group) {
         wristTwist = 0.348;
         break;
       case "scroll":
-        end.set(
-          -2.167 + 0.613 * salute + 0.061 * idle,
-          -1.244 + 0.416 * salute + 0.064 * beat,
-          1.874 + 0.426 * offer,
-        );
-        angles(0.037, 0.248 - 0.387 * offer + 0.071 * idle, -0.131 + 0.152 * salute + 0.047 * beat);
+        // Unroll beneath his chin. Turn it out to the house, to the
+        // side of his face, with both hands still on the lacquer rods.
+        if (reading) {
+          end.set(
+            -1.862 - 0.269 * offer + 0.072 * idle,
+            -1.646 + 0.334 * salute + 0.351 * offer + 0.071 * beat,
+            1.923 + 0.336 * offer,
+          );
+          angles(
+            -0.234 + 0.283 * offer,
+            0.551 - 0.537 * offer + 0.047 * idle,
+            -0.134 + 0.222 * offer + 0.027 * beat,
+          );
+        } else {
+          end.set(
+            -2.167 + 0.613 * salute + 0.061 * idle,
+            -1.244 + 0.416 * salute + 0.064 * beat,
+            1.874 + 0.426 * offer,
+          );
+          angles(0.037, 0.248 - 0.387 * offer + 0.071 * idle, -0.131 + 0.152 * salute + 0.047 * beat);
+        }
         wristTwist = 0.476;
         assisted = ramp(t, 2.194, 3.147);
         break;
       case "clap":
         end.set(
           -1.559 + 0.617 * offer,
-          -1.68 + 0.419 * salute + 0.034 * shake - 0.135 * clamp(1 - Math.abs(u - 1.11) * 4.84),
+          -1.68 +
+            0.419 * salute +
+            0.034 * shake -
+            0.135 * (reading?.strike ?? clamp(1 - Math.abs(u - 1.11) * 4.84)),
           1.927 + 0.176 * offer,
         );
         angles(
           -0.024,
           0.089 + 0.151 * Math.cos(u * 4.12),
-          -0.034 + 0.053 * Math.sin(27 * (u - 1.033)) * play,
+          -0.034 +
+            (reading
+              ? 0.06 * reading.strike - 0.027 * idle
+              : 0.053 * Math.sin(27 * (elapsed - 1.033)) * play),
         );
         wristTwist = 1.14;
         assisted = ramp(t, 2.117, 2.989);
@@ -160,7 +182,14 @@ export function delivery(actor: T.Group, head: T.Group) {
         actor.getWorldQuaternion(inv);
         headAngle.premultiply(inv.invert());
         const jump = Math.sin(wear * Math.PI);
-        end.set(helm ? -0.447 : -0.907, helm ? -1.31 : -1.581, helm ? 1.785 : 2.144).lerp(face, wear);
+        if (reading) {
+          end.set(
+            helm ? -0.328 : -1.111 + 0.128 * offer,
+            (helm ? -2.539 : -1.971) + 0.116 * salute + 0.039 * beat,
+            helm ? 1.898 : 2.068,
+          );
+        } else end.set(helm ? -0.447 : -0.907, helm ? -1.31 : -1.581, helm ? 1.785 : 2.144);
+        end.lerp(face, wear);
         end.z += jump * (helm ? 0.505 : 0.451);
         end.y += jump * (helm ? 1.711 : 0.529);
         angles(helm ? 0.036 : -0.099, helm ? -0.134 : 0.148, 0.055 * idle).slerp(headAngle, wear);

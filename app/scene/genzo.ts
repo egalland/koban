@@ -236,7 +236,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
         : scripted;
     const route =
       state.transfer !== undefined ? marks("beard", state.transfer, true) : marks(prop, showAge, lobby);
-    const act = expression(prop, route.age);
+    const act = expression(prop, route.age, movement.reading, movement.sip);
     const brush = styleBeard(prop === "beard" ? route.age : 0);
     const {
       quip: q,
@@ -764,7 +764,15 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
             0.063 * lean +
             0.049 * gust);
     });
-    return { ...route, verdictTime: time - age, hostEnding: isEnding(ending), present: play.active };
+    return {
+      ...route,
+      prop,
+      waiting: movement.waiting,
+      reading: movement.reading !== undefined,
+      verdictTime: time - age,
+      hostEnding: isEnding(ending),
+      present: play.active,
+    };
   };
   return {
     actor,

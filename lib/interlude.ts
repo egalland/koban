@@ -23,9 +23,10 @@ export type Interlude = { prop: Prop; phase: "think" | "bet"; delay: number };
 export function subject(theme: string, text: string): Prop {
   const cue = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   if (/\b(the|cafe|boisson|soupe|degust\w*|tasse|eau chaude)\b/.test(cue)) return "tea";
-  if (/samourai|shogun|escrime|sabre|lame|forgeron/.test(cue)) return "katana";
-  if (/casque|empereur|bataille|armure|guerrier/.test(cue)) return "kabuto";
-  if (/folklore|legende|mytholog|demon|monstre|masque|theatre/.test(cue)) return "oni";
+  if (/samourai|shogun|escrime|sabre|lame|forgeron|levee du siege/.test(cue)) return "katana";
+  if (/casque|empereur|bataille|armure|guerrier|souverain|chateau japonais/.test(cue)) return "kabuto";
+  if (/folklore|legende|mytholog|demon|monstre|masque|theatre|moliere|l[’']avare|hamlet/.test(cue))
+    return "oni";
   if (/ninja|lancer|vitesse|acrobate|fleche|projectile/.test(cue)) return "kunai";
   if (/insecte|aile|papillon|fleur|abeille|pollen|chenille/.test(cue)) return "butterfly";
   if (/\b(cine\w*|film\w*|tournage|acteur|actrice|oscar\w*)\b/.test(cue)) return "clap";
@@ -48,35 +49,48 @@ export function subject(theme: string, text: string): Prop {
   };
   return directions[theme] ?? "beard";
 }
-export type Episode = Pick<Board, "round" | "show" | "n" | "theme" | "question"> & { order?: number };
-export function episodeOf({ round, show, n, theme, question, history }: Board): Episode {
-  return { round, show, n, theme, question, order: history.length + 1 };
+export type Episode = Pick<Board, "round" | "show" | "n" | "theme" | "question"> & {
+  order?: number;
+  elapsed?: number;
+};
+export function episodeOf(
+  { round, show, n, theme, question, history, phase, since }: Board,
+  now?: number,
+): Episode {
+  const elapsed =
+    phase === "think" && now !== undefined ? Math.max(0, Math.min(12, (now - since) / 1000)) : undefined;
+  return { round, show, n, theme, question, order: history.length + 1, elapsed };
 }
-// Plusieurs rythmes pour éviter un gag systématique une question sur deux.
+// Le premier sujet se joue toujours avec un objet du plateau. Les apartés
+// suivants dépendent du nombre de questions réellement jouées, sauts compris.
 const intervals = [
   [1, 3, 5, 7],
-  [2, 4, 6, 8],
-  [1, 4, 7],
-  [2, 4, 7],
   [1, 3, 6, 8],
   [1, 4, 6, 8],
-  [1, 3, 6],
-  [2, 5, 7],
-  [1, 4, 6],
-  [2, 5, 8],
   [1, 3, 5, 8],
-  [2, 4, 6],
+  [1, 4, 7],
+  [1, 3, 6],
 ];
-export function programme({ round, show, n, theme, question, order }: Episode): Interlude | undefined {
+export function accessory({ theme, question }: Episode) {
+  const cue = subject(theme, question);
+  if (cue === "butterfly") return theme === "Nature" ? "lens" : "fan";
+  if (cue === "beard") return "scroll";
+  return cue;
+}
+export function programme(episode: Episode): Interlude | undefined {
+  const { round, show, n, theme, question, order } = episode;
   if (!round || !question || !theme || n < 1 || n > 8) return;
+  const number = order || n;
   const ticket = parseInt(lineKey("dojo-" + (show || round)), 36);
-  if (!intervals[ticket % intervals.length].includes(order || n)) return;
+  if (!intervals[ticket % intervals.length].includes(number)) return;
   const seed = parseInt(lineKey(round + "-" + n + "-" + theme), 36);
+  if (number === 1) return { prop: accessory(episode), phase: "think", delay: 0.21 };
   const prop = seed % 5 === 0 ? props[(seed >>> 5) % props.length] : subject(theme, question);
+  const bet = prop === "tea" || prop === "beard" || (seed >>> 8) % 5 === 0;
   return {
     prop,
-    phase: prop === "tea" || prop === "beard" || (seed >>> 8) % 4 === 0 ? "bet" : "think",
-    delay: 0.61 + ((seed >>> 12) % 133) / 100,
+    phase: bet ? "bet" : "think",
+    delay: bet ? 0.61 + ((seed >>> 12) % 133) / 100 : 0.21 + ((seed >>> 12) % 39) / 100,
   };
 }
 const smooth = (v: number) => {

@@ -23,6 +23,7 @@ export type Direction = {
   verdict?: number;
   tossId?: number;
   sketchId?: number;
+  repeatId?: number;
   rehearsal?: boolean;
   onSurprise?: (prop: Prop) => void;
   episode?: Episode;
@@ -313,6 +314,8 @@ export function theatre(
     py += (y - py) * delta;
     const t = (now - offset) * 0.001;
     const route = run(t, { ...data, pose, acting: data.direction?.(), tx: px, ty: py, quiet });
+    const prop = route.prop ?? (route.waiting ? "pending" : "");
+    if (canvas.dataset.prop !== prop) canvas.dataset.prop = prop;
     // The title and question never move. Track the stand within the
     // presenter's allocation, then return to the portrait for his line.
     const wide = framing;
@@ -323,12 +326,14 @@ export function theatre(
     // Ease in on the rail and the grip without moving the question.
     // Back off before he raises an object or turns to face the players.
     const contact = route.tool ? bridge(route.t, 0.433, 1.148, 1.946, 2.553) : 0;
-    const handScale = Math.min(0.511 + 0.112 * contact, space / (10.314 - 3.414 * contact));
+    const handScale = Math.min(0.504 + 0.069 * contact, space / (10.314 - 3.414 * contact));
     const reaction = route.present * (route.hostEnding ? 1 : data.curtain?.kind === "clean" ? 0.867 : 0.573);
     const shotSize = Math.min(closeScale, Math.max(0.499, Math.min(0.648, space / 6.765)));
     const reactionSize = closeScale + (shotSize - closeScale) * reaction;
-    const close = reactionSize * (1 - 0.222 * over);
-    const level = closeLevel + 0.301 * over + reaction * (0.366 - closeLevel);
+    const tall = route.tool === "katana" || route.tool === "kabuto";
+    const show = route.reading && !tall ? over : 0;
+    const close = reactionSize * (1 - 0.222 * over + 0.099 * show);
+    const level = closeLevel + (tall ? 0.036 : 0.301) * over - 0.152 * show + reaction * (0.366 - closeLevel);
     const centreHand = 2.631 + 0.102 * contact;
     const footX = body.position.x * (1 - route.scene);
     const walk = clamp(Math.abs(footX) * 1.6);
@@ -338,7 +343,7 @@ export function theatre(
       focusX * wideScale * wide +
       centreHand * handScale * hand -
       near * close * (footX * 0.6 * walk - 0.171 * over);
-    actor.position.y = level * near + wideScale * 3.71 * wide + handScale * (1.985 + 0.376 * contact) * hand;
+    actor.position.y = level * near + wideScale * 3.71 * wide + handScale * (1.985 + 0.067 * contact) * hand;
     actor.rotation.x = 0.114 * wide + (0.186 - 0.053 * contact) * hand;
     actor.rotation.y = -(0.108 + 0.014 * contact) * hand;
     deck.visible = wide > 0.892 || (hand > 0.025 && handScale < 0.288);

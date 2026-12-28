@@ -4,9 +4,10 @@ import { read, save, type useVoice } from "@/lib/client";
 import { span } from "@/lib/stagecraft";
 import { sampledCurtain } from "@/lib/acting";
 import { stills } from "@/lib/presence";
-import { gestures, sampledGesture } from "@/lib/gesture";
-import { PersonStanding, UserRound, Sparkles } from "lucide-react";
-import { props, type Episode } from "@/lib/interlude";
+import { gestures, sampledGesture, sampledReading } from "@/lib/gesture";
+import { PersonStanding, UserRound, Sparkles, RotateCcw } from "lucide-react";
+import { accessory, programme, props, type Episode } from "@/lib/interlude";
+import { shelf } from "@/lib/showcase";
 import type { Direction } from "./scene/theatre";
 type Voice = ReturnType<typeof useVoice>;
 export function Presenter({
@@ -33,11 +34,20 @@ export function Presenter({
   const ref = useRef<HTMLCanvasElement>(null),
     anchor = useRef<HTMLDivElement>(null);
   const tossId = useRef(0),
-    sketchId = useRef(0);
+    sketchId = useRef(0),
+    repeatId = useRef(0);
   const [nextTrick, setNextTrick] = useState(false);
   const [whole, frame] = useState(() => read("camera") === "full");
   const preview = center && phase === "welcome";
   const label = nextTrick ? "Demander une surprise à Genzō" : "Faire lancer son kōban à Genzō";
+  const sketch = episode && programme(episode);
+  const optional = phase === "bet" || (phase === "think" && !sketch);
+  const trick = optional && episode?.question ? (sketch?.prop ?? accessory(episode)) : undefined;
+  const item = shelf.findIndex(([key]) => key === trick);
+  const propLabel =
+    (sketch ? "Revoir le geste de Genzō" : "Demander un geste à Genzō") +
+    " · " +
+    (shelf[item]?.[1] ?? "Barbe");
   const cel = useRef<HTMLSpanElement>(null);
   const [mode, set] = useState<"wait" | "3d" | "flat">("wait");
   const state = useRef<Direction>({
@@ -105,7 +115,12 @@ export function Presenter({
         dispose = theatre(
           ref.current,
           anchor.current,
-          () => ({ ...state.current, tossId: tossId.current, sketchId: sketchId.current }),
+          () => ({
+            ...state.current,
+            tossId: tossId.current,
+            sketchId: sketchId.current,
+            repeatId: repeatId.current,
+          }),
           fallback,
           portrait,
         );
@@ -127,6 +142,7 @@ export function Presenter({
       previous = "";
     const perform = gestures();
     const sample = stills();
+    const detail = new Image();
     const base = new Image(),
       extra = new Image(),
       approach = new Image(),
@@ -179,7 +195,7 @@ export function Presenter({
         if (act === "rally" && energy > 0.66) pose = 18;
         if (act === "sigh" && energy > 0.49) pose = 19;
       }
-      const quiet = reduced.matches || !el.dataset.gestures;
+      const quiet = reduced.matches;
       const seconds = (performance.now() - start) / 1000;
       const movement = perform(seconds, {
         ...direction,
@@ -187,13 +203,29 @@ export function Presenter({
         acting: cue,
         tossId: tossId.current,
         sketchId: sketchId.current,
+        repeatId: repeatId.current,
       });
       if (previous !== direction.phase) {
         previous = direction.phase;
         began = seconds;
       }
       const coin = !direction.noCoin && (direction.phase === "welcome" || direction.phase === "lobby");
-      const action = quiet ? undefined : sampledGesture(movement, speakingPose, direction.talking);
+      const prop = movement.prop ?? (movement.waiting ? "pending" : "");
+      if (el.dataset.prop !== prop) el.dataset.prop = prop;
+      // Only fetch the sheet used in this round. Keep the existing poses
+      // visible until it has loaded, including on a slow connection.
+      if (movement.reading !== undefined && movement.prop && detail.dataset.tool !== movement.prop) {
+        detail.dataset.tool = movement.prop;
+        detail.src = "/lecture/" + movement.prop + ".webp?v=12";
+      }
+      const close =
+        detail.complete && detail.naturalWidth && movement.prop === detail.dataset.tool
+          ? sampledReading(movement, quiet ? 0 : speakingPose, !quiet && direction.talking)
+          : undefined;
+      const action =
+        quiet || !el.dataset.gestures || close !== undefined
+          ? undefined
+          : sampledGesture(movement, speakingPose, direction.talking);
       // The first 32 frames are tosses and hand-offs, all reserved for the lobby.
       const returning = movement.prop && movement.age > span(movement.prop) * 0.5;
       const walk =
@@ -210,43 +242,50 @@ export function Presenter({
           ? sampledCurtain(direction.curtain, seconds - began, speakingPose)
           : undefined;
       const breath =
-        !quiet && el.dataset.life && index === undefined && verdict === undefined
+        !quiet && el.dataset.life && close === undefined && index === undefined && verdict === undefined
           ? sample(seconds, direction.taunt, direction.talking, speakingPose)
           : undefined;
       const breathing = coin && breath !== undefined && breath < 36 ? breath + 120 : breath;
-      const frame = verdict ?? index ?? breathing ?? pose + (coin ? 0 : 20);
+      const frame = verdict ?? close ?? index ?? breathing ?? pose + (coin ? 0 : 20);
       const key =
         frame +
         (verdict !== undefined
           ? 500
-          : walk !== undefined
-            ? returning
-              ? 1100
-              : 800
-            : index !== undefined
-              ? 50
-              : breathing !== undefined
-                ? 300
-                : 0);
+          : close !== undefined && movement.prop
+            ? 1500 + props.indexOf(movement.prop) * 24
+            : walk !== undefined
+              ? returning
+                ? 1100
+                : 800
+              : index !== undefined
+                ? 50
+                : breathing !== undefined
+                  ? 300
+                  : 0);
       if (last === key) return;
       last = key;
+      el.classList.toggle("reading", close !== undefined);
+      el.style.backgroundImage = close !== undefined ? "url(" + detail.src + ")" : "";
       el.classList.toggle("gesture", index !== undefined && walk === undefined);
       el.classList.toggle("approach", walk !== undefined);
       el.classList.toggle("returning", walk !== undefined && returning);
       el.classList.toggle("alive", breathing !== undefined);
       el.classList.toggle("finale", verdict !== undefined);
-      const baseFrame = verdict === undefined && index === undefined && breathing === undefined;
+      const baseFrame =
+        close === undefined && verdict === undefined && index === undefined && breathing === undefined;
       const rows =
-        walk !== undefined
-          ? 20
-          : index !== undefined
-            ? 17
-            : breathing !== undefined
-              ? 13
-              : verdict !== undefined
-                ? 16
-                : 8;
-      const columns = baseFrame ? 5 : 12;
+        close !== undefined
+          ? 4
+          : walk !== undefined
+            ? 20
+            : index !== undefined
+              ? 17
+              : breathing !== undefined
+                ? 13
+                : verdict !== undefined
+                  ? 16
+                  : 8;
+      const columns = close !== undefined ? 6 : baseFrame ? 5 : 12;
       el.style.backgroundPosition =
         ((frame % columns) * 100) / (columns - 1) +
         "% " +
@@ -299,6 +338,26 @@ export function Presenter({
           }}
         >
           {whole ? <UserRound size={17} /> : <PersonStanding size={19} />}
+        </button>
+      )}
+      {mode !== "wait" && trick && (
+        <button
+          type="button"
+          className="actorProp"
+          title={propLabel}
+          aria-label={propLabel}
+          onClick={() => {
+            repeatId.current++;
+          }}
+        >
+          {sketch ? <RotateCcw size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
+          {item >= 0 && (
+            <i
+              aria-hidden="true"
+              style={{ backgroundPosition: ((item % 4) * 100) / 3 + "% " + Math.floor(item / 4) * 50 + "%" }}
+            />
+          )}
+          <span>{sketch ? "Revoir" : "Un geste"}</span>
         </button>
       )}
       {mode !== "wait" && voice.lobby && preview && (

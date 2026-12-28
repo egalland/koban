@@ -198,8 +198,9 @@ export function slate(root: T.Group) {
   for (const a of [-1, 1]) ball(board, gold, -0.512 + 0.052 * a, 0.185, 0.125, 0.014, 0.014, 0.009, 8);
   return (_: number, s: Cue) => {
     const t = s.elapsed;
-    upper.rotation.z =
-      0.666 * clamp((t + 0.279) / 0.49) * (1 - clamp((t - 0.942) / 0.104)) +
-      0.14 * clamp((t - 1.046) / 0.08) * clamp((1.37 - t) / 0.244);
+    upper.rotation.z = s.reading
+      ? 0.666 * s.reading.slate
+      : 0.666 * clamp((t + 0.279) / 0.49) * (1 - clamp((t - 0.942) / 0.104)) +
+        0.14 * clamp((t - 1.046) / 0.08) * clamp((1.37 - t) / 0.244);
   };
 }

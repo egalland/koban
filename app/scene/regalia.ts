@@ -3,7 +3,9 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { group, batch, studio, turn, type Ink, type XYZ } from "./form";
 import { blocking } from "../../lib/interlude";
 
-export type Cue = ReturnType<typeof blocking>;
+import type { presentation } from "../../lib/stagecraft";
+
+export type Cue = ReturnType<typeof blocking> & { reading?: ReturnType<typeof presentation> };
 export const shop = studio();
 const { strand, hoop, mesh, disk, ball, box } = shop;
 export const black = "~#22171d",

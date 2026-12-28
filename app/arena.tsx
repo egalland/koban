@@ -287,7 +287,7 @@ export default function Arena({
             <Presenter
               voice={voice}
               phase={g.phase}
-              episode={episodeOf(g)}
+              episode={episodeOf(g, v.now)}
               carrying={carrying}
               mood={done ? (g.won ? (kept === g.total ? 0.69 : (0.67 * kept) / g.total - 0.25) : -0.61) : 0}
               piles={g.phase === "bet" ? g.piles : undefined}

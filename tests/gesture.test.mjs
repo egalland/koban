@@ -203,7 +203,7 @@ test("la pièce est calée avant de relâcher les doigts et tenue de nouveau ava
 });
 test("le programme est commun au salon et laisse des questions entières sans sketch, même avec les sauts", () => {
   const ever = new Set();
-  for (let game = 0; game < 120; game++) {
+  for (let game = 0; game < 384; game++) {
     let count = 0,
       last = -2;
     for (let n = 1; n <= 8; n++) {
@@ -269,8 +269,11 @@ test("les objets répondent seulement au thème et aux mots prononcés dans la q
   const stage = { phase: "think", episode };
   assert.equal(move(0.12, stage).prop, undefined);
   assert.equal(move(2.35, stage).prop, programme(episode).prop);
-  assert.equal(move(duration, stage).prop, undefined);
-  assert.equal(move(1.5, stage).prop, undefined);
+  const atThree = move(duration, stage);
+  assert.equal(atThree.prop, "lens");
+  assert.ok(atThree.reading > 9);
+  assert.equal(move(1.5, stage).prop, "lens");
+  assert.equal(move(5.2, { ...stage, phase: "bet" }).prop, undefined);
 });
 
 test("l'extrait déplie une estampe et une mise anticipée conserve l'intermède sans le rejouer", () => {
@@ -285,11 +288,14 @@ test("l'extrait déplie une estampe et une mise anticipée conserve l'intermède
   bet(0.087, { phase: "think", episode: board });
   const state = { phase: "bet", episode: board };
   assert.equal(bet(2.13, state).prop, programme(board).prop);
-  assert.equal(bet(10, state).prop, undefined);
+  assert.equal(bet(10, state).prop, "scroll");
+  assert.equal(bet(4, state).prop, undefined);
+  assert.equal(bet(18, state).prop, undefined);
 });
 test("la gorgée attend la dernière option et l’aparté s’achève avant de boire", () => {
-  const board = { n: 1, theme: "Cuisine", question: "Le thé vert ?", show: "genzo16", round: "act" };
-  for (let i = 0; i < 128 && programme(board)?.prop !== "tea"; i++) board.round = "act" + i;
+  const board = { n: 3, theme: "Cuisine", question: "Le thé vert ?", show: "genzo16", round: "act" };
+  for (let i = 0; i < 128 && programme(board)?.prop !== "tea"; i++) board.show = board.round = "soir" + i;
+  assert.equal(programme(board)?.phase, "bet");
   assert.equal(programme(board)?.prop, "tea");
   const stage = { phase: "bet", episode: board };
   const move = simulateStage();

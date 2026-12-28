@@ -92,6 +92,43 @@ export function elapsedAt(age: number, prop: Prop) {
   if (!material(prop) || age < 1.15) return age;
   return age + turnBeat + presentBeat * limit((age - 2.76) / 1.32);
 }
+// Clock for the twelve seconds of reflection. Ease from a brisk approach
+// into the presentation, then back to the normal return. Only the blocking
+// follows this clock. Facial acting, the cloth and prop beats run in real time.
+function changeSpeed(t: number, start: number, end: number) {
+  const d = Math.max(0, t - start);
+  const width = end - start;
+  return d < width ? (d * d) / (2 * width) : d - width / 2;
+}
+export function readingTime(seconds: number) {
+  return (
+    1.24 * seconds - 1.055 * changeSpeed(seconds, 3.47, 4.14) + 0.935 * changeSpeed(seconds, 11.52, 12.58)
+  );
+}
+// Two distinct gestures as he reads: inspect, then turn the object towards
+// the players. The envelope also closes on a shortened return during suspense.
+export function presentation(seconds: number, age: number, sip: number) {
+  const active = bridge(age, 2.46, 2.947, 4.2, 4.675);
+  const show = bridge(seconds, 4.6, 5.85, 6.37, 7.59) + bridge(seconds, 7.94, 8.97, 10.77, 11.99);
+  const lift = bridge(seconds, 3.42, 4.62, 5.43, 6.65) + bridge(seconds, 7.31, 8.55, 9.77, 11.18);
+  const inspect = bridge(seconds, 4.17, 5.27, 6.39, 7.26) + bridge(seconds, 8.07, 8.97, 10.41, 11.67);
+  const hit = (at: number) => {
+    const t = seconds - at;
+    return bridge(t, -1.226, -0.662, -0.146, 0) + 0.174 * bridge(t, 0, 0.084, 0.108, 0.261);
+  };
+  return {
+    active,
+    show: active * show,
+    lift: active * lift,
+    inspect: active * inspect,
+    sip: active * sip,
+    wear: active * bridge(seconds, 4.62, 5.752, 7.248, 8.62),
+    helmet: active * bridge(seconds, 4.53, 5.87, 10.34, 11.84),
+    slate: active * (hit(5.43) + hit(8.92)),
+    strike: active * Math.max(0, 1 - 4.84 * Math.min(Math.abs(seconds - 5.43), Math.abs(seconds - 8.92))),
+    pulse: seconds - 3.49,
+  };
+}
 export function finishStep(elapsed: number, dt: number, prop?: Prop) {
   const last = span(prop);
   if (elapsed < (material(prop) ? 1.466 : 1.894)) return elapsed <= dt * 1.76 ? last : elapsed - dt * 1.76;
