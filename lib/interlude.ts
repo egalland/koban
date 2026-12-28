@@ -1,7 +1,20 @@
 import type { Board } from "./types.ts";
 import { lineKey, line, mise, type Line } from "./lines.ts";
 
-export const props = ["butterfly", "tea", "fan", "lens", "scroll", "drum", "clap", "beard"] as const;
+export const props = [
+  "butterfly",
+  "tea",
+  "fan",
+  "lens",
+  "scroll",
+  "drum",
+  "clap",
+  "beard",
+  "katana",
+  "kabuto",
+  "oni",
+  "kunai",
+] as const;
 export type Prop = (typeof props)[number];
 export type Interlude = { prop: Prop; phase: "think" | "bet"; delay: number };
 
@@ -10,6 +23,10 @@ export type Interlude = { prop: Prop; phase: "think" | "bet"; delay: number };
 export function subject(theme: string, text: string): Prop {
   const cue = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   if (/\b(the|cafe|boisson|soupe|degust\w*|tasse|eau chaude)\b/.test(cue)) return "tea";
+  if (/samourai|shogun|escrime|sabre|lame|forgeron/.test(cue)) return "katana";
+  if (/casque|empereur|bataille|armure|guerrier/.test(cue)) return "kabuto";
+  if (/folklore|legende|mytholog|demon|monstre|masque|theatre/.test(cue)) return "oni";
+  if (/ninja|lancer|vitesse|acrobate|fleche|projectile/.test(cue)) return "kunai";
   if (/insecte|aile|papillon|fleur|abeille|pollen|chenille/.test(cue)) return "butterfly";
   if (/\b(cine\w*|film\w*|tournage|acteur|actrice|oscar\w*)\b/.test(cue)) return "clap";
   if (/\b(orchestre|percussion\w*|instrument\w*|rythme|chanson\w*|musique)\b/.test(cue)) return "drum";
@@ -101,6 +118,10 @@ export const asides: Record<Prop, string> = {
   drum: "Du rythme, mes amis !",
   clap: "Silence sur le plateau…",
   beard: "Attendez… Je consulte ma barbe.",
+  katana: "Mon katana ? Un coupe-papier !",
+  kabuto: "Encore un casque trop petit !",
+  oni: "Bouh ! Alors, on a peur ?",
+  kunai: "Un petit tour de passe-passe !",
 };
 export function asideFor(episode: Episode): Line[] {
   if (episode.n === 8) return [];

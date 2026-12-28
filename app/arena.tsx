@@ -31,6 +31,7 @@ import {
 import { letters, amount, colors, CAP, ended, type View, type Board } from "@/lib/types";
 import { episodeOf } from "@/lib/interlude";
 import { Presenter } from "./presenter";
+import { Visit } from "./showcase";
 import { useGold } from "./use-gold";
 import type { useRoom, useVoice } from "@/lib/client";
 import { Coin, Kabuto, Torii, Mon } from "./marks";
@@ -167,6 +168,7 @@ export default function Arena({
   share,
   scoreNotice,
   showInvite,
+  visit,
   quit,
   notify,
 }: {
@@ -175,6 +177,7 @@ export default function Arena({
   share: ReactNode;
   scoreNotice: ReactNode;
   showInvite: () => void;
+  visit?: () => void;
   quit: () => void;
   notify: (s: string) => void;
 }) {
@@ -183,10 +186,8 @@ export default function Arena({
     { act, seconds } = room;
   const host = v.people[0].id === v.me,
     solo = v.solo;
-  const { unit, select, left, pointer, canvas, move, grab, bindings, holding, drag, prevent } = useGold(
-    room,
-    notify,
-  );
+  const { carrying, unit, select, left, pointer, canvas, move, grab, bindings, holding, drag, prevent } =
+    useGold(room, notify);
   const active = g.phase === "bet",
     done = ended(g.phase),
     think = g.phase === "think";
@@ -213,6 +214,10 @@ export default function Arena({
     </div>
   );
   const wonAll = g.won === g.total && g.n < 8;
+  const kept = done ? g.piles[g.correct] : 0;
+  const lost = g.total - kept;
+  const fall = lost - left;
+  const aside = voice.taunt?.text || (done && voice.animated && g.curtain && g.quip);
   return (
     <main className={"playfield " + g.phase + (drag ? " dragging" : "")} {...bindings}>
       {room.offline && <div className="connection">Reconnexion au salon…</div>}
@@ -220,7 +225,12 @@ export default function Arena({
         <div className="waitroom wrap">
           {/* Keep the same WebGL stage when the host starts the timed vote. */}
           <div key="presenter" className="lobbyHost">
-            <Presenter voice={voice} phase={g.phase} center />
+            {visit && (
+              <>
+                <Presenter voice={voice} phase={g.phase} center />
+                <Visit open={visit} />
+              </>
+            )}
           </div>
           <div className="waitBanner">
             <h1>{v.title}</h1>
@@ -278,17 +288,21 @@ export default function Arena({
               voice={voice}
               phase={g.phase}
               episode={episodeOf(g)}
-              mood={done ? (g.won ? 1 : -1) : 0}
+              carrying={carrying}
+              mood={done ? (g.won ? (kept === g.total ? 0.69 : (0.67 * kept) / g.total - 0.25) : -0.61) : 0}
               piles={g.phase === "bet" ? g.piles : undefined}
               verdict={done ? g.correct / Math.max(1, g.options.length - 1) : undefined}
             />
             <div className="actorGap" aria-hidden="true" />
             <section className="bubble">
-              <div className="source" data-tease={voice.taunt?.kind}>
+              <div
+                className="source"
+                data-tease={voice.taunt?.kind || (voice.animated ? g.curtain?.kind : undefined)}
+              >
                 <b className="speakerName">Maître Genzō</b> {speech}
-                {g.theme && !voice.taunt && <span>{g.theme}</span>}
+                {g.theme && !aside && <span>{g.theme}</span>}
                 <em className="quip" role="status" aria-atomic="true">
-                  {voice.taunt && <strong key={voice.taunt.at}>{voice.taunt.text}</strong>}
+                  {aside && <strong key={voice.taunt?.at ?? g.round}>{aside}</strong>}
                 </em>
               </div>
               <h1>{theme ? g.quip : g.question}</h1>
@@ -547,8 +561,19 @@ export default function Arena({
                               : amount(g.won) + " kōbans sauvés"}
                       </h2>
                       <p>
-                        {g.quip}
-                        {left > 0 && " " + amount(left) + " kōbans non misés ont été perdus."}
+                        {g.won > kept
+                          ? "Sceau intact · " + amount(kept) + " kōbans × 2"
+                          : lost === 0
+                            ? kept === 1
+                              ? "La dernière pièce est sauvée !"
+                              : "Les " + kept + " pièces sont sauvées."
+                            : [
+                                kept === 1 ? "1 pièce sauvée" : kept ? kept + " pièces sauvées" : "",
+                                fall === 1 ? "1 pièce tombée" : fall > 0 ? fall + " pièces tombées" : "",
+                                left ? amount(left) + " kōbans non misés" : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
                       </p>
                     </div>
                   </div>

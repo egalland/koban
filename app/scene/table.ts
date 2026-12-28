@@ -142,20 +142,30 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
     const t = (now - changedAt) * 0.001;
     const done = ended(phase);
     const items = new Map<number, { i: number; own: boolean; x: number; y: number; n: number }>();
-    const carry = (point: Point, ids: number[], own: boolean) => {
+    const inAir = (field.carrying ??= []);
+    inAir.length = 0;
+    const carry = (point: Point, ids: number[], own: boolean, player: string) => {
       const pos = coords(point);
       if (!pos) return;
+      if (phase === "bet" && !quiet && ids.length)
+        inAir.push({
+          x: clip(pos.x / width),
+          y: clip(pos.y / height),
+          amount: ids.length / Math.max(1, g.total),
+          seat: v.people.findIndex((p) => p.id === player),
+        });
       ids.forEach((id, i) => items.set(id, { ...pos, i, own, n: ids.length }));
     };
     for (const hand of hands) {
       if (hand.player === v.me && local?.grip === hand.grip) continue;
       const pointer = v.cursors.find((q) => q.player === hand.player && q.grip === hand.grip);
-      carry(pointer || hand.point, hand.ids, false);
+      carry(pointer || hand.point, hand.ids, false, hand.player);
     }
     if (local && !done && phase === "bet") {
       const real = hands.find((h) => h.grip === local.grip && h.player === v.me);
-      carry(local.point, real?.ids || local.ids, true);
+      carry(local.point, real?.ids || local.ids, true, v.me);
     }
+    if (inAir.length > 1) inAir.sort((a, b) => a.seat - b.seat);
     frame.winning = done ? g.correct : -1;
     frame.time = quiet ? 0 : t;
     frame.emphasis =

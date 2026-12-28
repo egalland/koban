@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState, useLayoutEffect } from "react";
-import type { useVoice } from "@/lib/client";
+import { read, save, type useVoice } from "@/lib/client";
+import { sampledCurtain } from "@/lib/acting";
 import { stills } from "@/lib/presence";
 import { gestures, sampledGesture } from "@/lib/gesture";
-import { Sparkles } from "lucide-react";
+import { PersonStanding, UserRound, Sparkles } from "lucide-react";
 import type { Episode } from "@/lib/interlude";
 import type { Direction } from "./scene/theatre";
 type Voice = ReturnType<typeof useVoice>;
@@ -13,6 +14,7 @@ export function Presenter({
   mood = 0,
   center = false,
   piles,
+  carrying,
   verdict,
   portrait = false,
   episode,
@@ -22,6 +24,7 @@ export function Presenter({
   mood?: number;
   center?: boolean;
   piles?: readonly number[];
+  carrying?: Direction["carrying"];
   verdict?: number;
   portrait?: boolean;
   episode?: Episode;
@@ -31,12 +34,16 @@ export function Presenter({
   const tossId = useRef(0),
     sketchId = useRef(0);
   const [nextTrick, setNextTrick] = useState(false);
+  const [whole, frame] = useState(() => read("camera") === "full");
   const preview = center && phase === "welcome";
   const label = nextTrick ? "Demander une surprise à Genzō" : "Faire lancer son kōban à Genzō";
   const cel = useRef<HTMLSpanElement>(null);
   const [mode, set] = useState<"wait" | "3d" | "flat">("wait");
   const state = useRef<Direction>({
     taunt: voice.taunt,
+    curtain: voice.curtain,
+    noCoin: !voice.lobby,
+    full: false,
     pose: voice.pose,
     direction: voice.direction,
     talking: voice.talking,
@@ -50,7 +57,10 @@ export function Presenter({
   });
   useLayoutEffect(() => {
     state.current = {
+      full: whole && !portrait && !preview,
       taunt: voice.taunt,
+      curtain: voice.curtain,
+      noCoin: !voice.lobby,
       pose: voice.pose,
       direction: voice.direction,
       talking: voice.talking,
@@ -58,12 +68,18 @@ export function Presenter({
       onSurprise: voice.onSurprise,
       mood,
       phase,
+      carrying,
       piles,
       verdict,
       episode,
     };
   }, [
+    whole,
+    portrait,
+    carrying,
     voice.taunt,
+    voice.curtain,
+    voice.lobby,
     voice.pose,
     voice.direction,
     voice.talking,
@@ -105,12 +121,18 @@ export function Presenter({
     const el = cel.current;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const start = performance.now();
-    let last = -1;
+    let last = -1,
+      began = 0,
+      previous = "";
     const perform = gestures();
     const sample = stills();
     const base = new Image(),
       extra = new Image(),
-      life = new Image();
+      life = new Image(),
+      finale = new Image();
+    finale.onload = () => {
+      el.dataset.finale = "true";
+    };
     base.onload = () => {
       el.dataset.ready = "true";
     };
@@ -120,10 +142,11 @@ export function Presenter({
     life.onload = () => {
       el.dataset.life = "true";
     };
-    base.src = "/genzo-poses.webp?v=8";
+    base.src = "/genzo-poses.webp?v=9";
     const loadExtra = () => {
-      if (!reduced.matches && !extra.src) extra.src = "/genzo-gestes.webp?v=8";
-      if (!reduced.matches && !life.src) life.src = "/genzo-vivant.webp?v=8";
+      if (!reduced.matches && !finale.src) finale.src = "/genzo-verdict.webp?v=9";
+      if (!reduced.matches && !extra.src) extra.src = "/genzo-gestes.webp?v=9";
+      if (!reduced.matches && !life.src) life.src = "/genzo-vivant.webp?v=9";
     };
     loadExtra();
     reduced.addEventListener("change", loadExtra);
@@ -154,19 +177,34 @@ export function Presenter({
         tossId: tossId.current,
         sketchId: sketchId.current,
       });
-      const index = quiet ? undefined : sampledGesture(movement, speakingPose, direction.talking);
-      const breathing =
-        !quiet && el.dataset.life && index === undefined
+      if (previous !== direction.phase) {
+        previous = direction.phase;
+        began = seconds;
+      }
+      const coin = !direction.noCoin && (direction.phase === "welcome" || direction.phase === "lobby");
+      const action = quiet ? undefined : sampledGesture(movement, speakingPose, direction.talking);
+      // The first 32 frames are tosses and hand-offs, all reserved for the lobby.
+      const index = !coin && action !== undefined && action < 32 ? undefined : action;
+      const verdict =
+        !quiet && el.dataset.finale && direction.curtain
+          ? sampledCurtain(direction.curtain, seconds - began, speakingPose)
+          : undefined;
+      const breath =
+        !quiet && el.dataset.life && index === undefined && verdict === undefined
           ? sample(seconds, direction.taunt, direction.talking, speakingPose)
           : undefined;
-      const frame = index ?? breathing ?? pose;
-      const key = index !== undefined ? index + 20 : breathing !== undefined ? breathing + 164 : pose;
+      const breathing = coin && breath !== undefined && breath < 36 ? breath + 120 : breath;
+      const frame = verdict ?? index ?? breathing ?? pose + (coin ? 0 : 20);
+      const key =
+        frame + (verdict !== undefined ? 500 : index !== undefined ? 50 : breathing !== undefined ? 300 : 0);
       if (last === key) return;
       last = key;
       el.classList.toggle("gesture", index !== undefined);
       el.classList.toggle("alive", breathing !== undefined);
-      const rows = index !== undefined ? 12 : breathing !== undefined ? 10 : 4;
-      const columns = rows === 4 ? 5 : 12;
+      el.classList.toggle("finale", verdict !== undefined);
+      const baseFrame = verdict === undefined && index === undefined && breathing === undefined;
+      const rows = index !== undefined ? 17 : breathing !== undefined ? 13 : verdict !== undefined ? 16 : 8;
+      const columns = baseFrame ? 5 : 12;
       el.style.backgroundPosition =
         ((frame % columns) * 100) / (columns - 1) +
         "% " +
@@ -178,12 +216,13 @@ export function Presenter({
     return () => {
       clearInterval(id);
       reduced.removeEventListener("change", loadExtra);
-      base.onload = extra.onload = life.onload = null;
+      base.onload = extra.onload = life.onload = finale.onload = null;
     };
   }, [mode]);
   return (
     <>
       <div
+        data-playing={!voice.lobby || undefined}
         className={"theatre " + mode + (center ? " center" : "")}
         role="img"
         aria-label="Maître Genzō sur la scène du dojo"
@@ -193,7 +232,7 @@ export function Presenter({
         </div>
         <canvas ref={ref} aria-hidden="true" />
       </div>
-      {mode !== "wait" && (phase === "welcome" || phase === "lobby") && (
+      {mode !== "wait" && voice.lobby && (phase === "welcome" || phase === "lobby") && (
         <button
           type="button"
           className="flipKoban"
@@ -206,7 +245,21 @@ export function Presenter({
           }}
         />
       )}
-      {mode !== "wait" && preview && (
+      {mode === "3d" && !preview && !portrait && (
+        <button
+          type="button"
+          className="actorZoom"
+          aria-label={whole ? "Voir Genzō en portrait" : "Voir Genzō en pied"}
+          title={whole ? "Portrait" : "En pied"}
+          onClick={() => {
+            save("camera", whole ? "bust" : "full");
+            frame(!whole);
+          }}
+        >
+          {whole ? <UserRound size={17} /> : <PersonStanding size={19} />}
+        </button>
+      )}
+      {mode !== "wait" && voice.lobby && preview && (
         <button
           type="button"
           className="genzoTrick"

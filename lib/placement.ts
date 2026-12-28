@@ -1,3 +1,4 @@
+import type { Carry } from "./gesture.ts";
 import type { Board, Point, View } from "./types.ts";
 import { freeIds } from "./coins.ts";
 export type Box = { x: number; y: number; w: number; h: number };
@@ -12,7 +13,7 @@ export type Pick = {
   moved: boolean;
   pending: boolean;
 };
-export type Field = { view: View; local: Pick | null; hover: number };
+export type Field = { view: View; local: Pick | null; hover: number; carrying?: Carry[] };
 export type Slot = Location & { w: number; angle: number; layer: number };
 export type CoinPose = Slot & { id: number; float: number; tilt: number; face: number; shade: number };
 export type Frame = {

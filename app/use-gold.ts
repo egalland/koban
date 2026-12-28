@@ -36,6 +36,7 @@ export function useGold(room: ReturnType<typeof useRoom>, notify: (s: string) =>
   useLayoutEffect(() => {
     field.current.view = v;
   }, [v]);
+  const carrying = useCallback(() => field.current.carrying, []);
   const holding = !!g.hands?.length || drag > 0;
   const prevent = useRef(0);
   const visible = g.options.length > 0;
@@ -209,5 +210,19 @@ export function useGold(room: ReturnType<typeof useRoom>, notify: (s: string) =>
       }
     },
   };
-  return { unit, select, left, step, pointer, canvas, move, grab, bindings, holding, drag, prevent };
+  return {
+    carrying,
+    unit,
+    select,
+    left,
+    step,
+    pointer,
+    canvas,
+    move,
+    grab,
+    bindings,
+    holding,
+    drag,
+    prevent,
+  };
 }

@@ -92,6 +92,12 @@ try {
   assert.equal(next.view.people[0].id, guest.me);
   assert.equal((await call(1, "lock", { locked: true })).view.locked, true);
   console.log("Transfert d’hôte OK.");
+  for (let i = players.length - 1; i >= 2; i--) assert.deepEqual(await call(i, "leave"), {});
+  await call(1, "sync", { point: spot });
+  assert.deepEqual(await call(1, "leave"), {});
+  assert.equal((await call(1, "sync")).expired, true);
+  players.length = 0;
+  console.log("Fermeture du salon et de son dernier curseur OK.");
 } finally {
   for (const player of players) await post({ ...player, action: "leave" });
 }

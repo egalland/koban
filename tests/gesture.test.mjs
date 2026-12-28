@@ -81,7 +81,7 @@ test("une pause entre les paroles ne déclenche pas de lancer automatique", () =
   assert.ok(advance(1).flight.height > 0.95);
   const bet = simulateStage();
   bet(0.04, { phase: "bet", talking: true, acting: { act: "coin", energy: 0.4, progress: 0.1 } });
-  assert.ok(bet(0.71, { phase: "bet" }).flight.height > 0.96);
+  assert.equal(bet(0.71, { phase: "bet" }).flight.height, 0);
   assert.equal(bet(0.6, { phase: "suspense" }).flight.height, 0);
 });
 test("les mouvements d’or attirent parfois son regard. Aucune case ne déclenche de bras tendu", () => {
@@ -161,11 +161,11 @@ test("les mouvements du modèle choisissent les mêmes gestes sur l’écran san
   assert.equal(sampledGesture(move(0.04, { quiet: true }), 0, false), undefined);
 });
 
-test("Genzō peut poser la pièce, explorer les huit accessoires et la reprendre avant le lancer", () => {
+test("Genzō peut poser la pièce, enchaîner les douze saynètes et la reprendre avant le lancer", () => {
   const move = simulateStage(),
     seen = new Set(),
     tiles = new Set();
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= props.length; i++) {
     const cue = { sketchId: i };
     const pose = move(0.09, cue);
     assert.ok(pose.prop);
@@ -182,9 +182,9 @@ test("Genzō peut poser la pièce, explorer les huit accessoires et la reprendre
     assert.equal(rest.prop, undefined);
   }
   assert.deepEqual(seen, new Set(props));
-  assert.ok(tiles.size >= 112);
-  assert.ok([...tiles].every((n) => n >= 22 && n < 144));
-  assert.ok(move(0.802, { sketchId: 8, tossId: 1 }).flight.height > 0.9);
+  assert.ok(tiles.size >= 14 * props.length);
+  assert.ok([...tiles].every((n) => n >= 22 && n < 32 + 14 * props.length));
+  assert.ok(move(0.802, { sketchId: props.length, tossId: 1 }).flight.height > 0.9);
 });
 test("la pièce est calée avant de relâcher les doigts et tenue de nouveau avant le retrait du socle", () => {
   for (let i = 0; i < 720; i++) {
@@ -319,4 +319,68 @@ test("une surprise demandée peut faire parler Genzō une seule fois sans interr
   assert.deepEqual(said, ["butterfly"]);
   advance(4, { ...request, sketchId: 3, quiet: true });
   assert.deepEqual(said, ["butterfly"]);
+});
+test("la pièce quitte la main au démarrage même si un lancer est encore en cours", () => {
+  for (const phase of ["theme", "think", "bet", "suspense", "answer", "end", "welcome"]) {
+    const advance = simulateStage();
+    assert.ok(advance(0.8, { phase: "lobby", tossId: 1 }).flight.height > 0.9);
+    const state = {
+      phase,
+      tossId: 2,
+      noCoin: phase === "welcome",
+      acting: { act: "coin", energy: 0.94, progress: 0.1 },
+    };
+    for (let i = 0; i < 48; i++) {
+      const move = advance(0.35, state);
+      assert.equal(move.flight.height, 0);
+      assert.equal(move.roll, 0);
+      assert.ok(move.tossAge > 2);
+    }
+  }
+});
+test("les quatre nouveaux accessoires se rattachent aux questions et aux coulisses", () => {
+  for (const [text, prop] of [
+    ["Le sabre du samouraï", "katana"],
+    ["Le casque de l’empereur", "kabuto"],
+    ["Masque de théâtre", "oni"],
+    ["Quel ninja ?", "kunai"],
+  ]) {
+    assert.equal(subject("Japon", text), prop);
+    const move = simulateStage();
+    let seen = [];
+    for (let j = 0; j < 125; j++) {
+      const pose = move(0.1, { noCoin: true, exhibition: true, exhibit: prop, quick: true, sketchId: 1 });
+      if (pose.prop) seen.push(pose.prop);
+      assert.equal(pose.flight.height, 0);
+    }
+    assert.ok(seen.length >= 55 && seen.length < 64);
+    assert.deepEqual(new Set(seen), new Set([prop]));
+  }
+});
+
+test("le regard alterne entre les deux mains actives et rend la priorité à la lecture", () => {
+  const advance = simulateStage(),
+    left = { x: 0.08, y: 0.71, amount: 0.16, seat: 0 },
+    right = { x: 0.94, y: 0.34, amount: 0.68, seat: 1 };
+  let active = [left, right];
+  const state = { phase: "bet", carrying: () => active };
+  const a = advance(0.71, state);
+  assert.ok(a.aim < 0.09 && a.held > 0.95 && a.depth > 0.66);
+  const b = advance(0.91, state);
+  assert.ok(b.aim > 0.9 && b.depth < 0.395 && b.weight > a.weight);
+  active = [left];
+  assert.ok(advance(0.66, state).aim < 0.1);
+  left.x = 0.67;
+  assert.ok(advance(0.51, state).aim > 0.6);
+  const host = advance(0.61, {
+    ...state,
+    talking: true,
+    acting: { act: "choice", target: 0, energy: 0.5, progress: 0.4 },
+  });
+  assert.ok(host.aim < 0.05 && host.held < 0.05);
+  const frozen = advance(0.15, { ...state, quiet: true });
+  assert.equal(frozen.held, 0);
+  assert.equal(frozen.weight, 0);
+  active = [];
+  assert.equal(advance(0.6, state).depth, 0);
 });

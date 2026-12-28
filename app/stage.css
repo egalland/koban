@@ -99,10 +99,17 @@
   bottom: 0;
   left: 50%;
   z-index: 1;
-  background: url(/genzo-poses.webp?v=8) no-repeat 0 0 / 500% 400%;
+  background: url(/genzo-poses.webp?v=9) no-repeat 0 0 / 500% 800%;
   aspect-ratio: 420 / 340;
   height: 100%;
   transform: translateX(-50%);
+}
+.theatre[data-playing] .cel {
+  background-position: 0 57.142857%;
+}
+.theatre.flat .cel.finale {
+  background-image: url(/genzo-verdict.webp?v=9);
+  background-size: 1200% 1600%;
 }
 .theatre.flat .actorSpace {
   container-type: size;
@@ -115,12 +122,12 @@
   mask-image: linear-gradient(to right, transparent, #000 5% 98%, transparent);
 }
 .theatre.flat .cel.alive {
-  background-image: url(/genzo-vivant.webp?v=8);
-  background-size: 1200% 1000%;
+  background-image: url(/genzo-vivant.webp?v=9);
+  background-size: 1200% 1300%;
 }
 .theatre.flat .cel.gesture {
-  background-image: url(/genzo-gestes.webp?v=8);
-  background-size: 1200% 1200%;
+  background-image: url(/genzo-gestes.webp?v=9);
+  background-size: 1200% 1700%;
 }
 .painting.onAir .theatre:not(.flat) .cel {
   display: none;
@@ -1817,5 +1824,30 @@ button.actingToggle[aria-pressed="true"] {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+.actorZoom {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  height: 34px;
+  width: 34px;
+  border: 1px solid #deb372;
+  color: #ffe19c;
+  background: #251915dc;
+  border-radius: 50%;
+  z-index: 1;
+  box-shadow: 0 2px 6px #38161242;
+}
+.actorZoom:hover:not(:disabled) {
+  background: var(--red);
+  color: white;
+}
+@media (max-width: 760px), (max-height: 488px) {
+  .actorZoom {
+    left: 5px;
+    bottom: 5px;
+    height: 29px;
+    width: 29px;
   }
 }

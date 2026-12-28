@@ -1,3 +1,4 @@
+import type { Finale, Curtain } from "./curtain.ts";
 import type { Taunt } from "./banter.ts";
 import type { Receipt } from "./score.ts";
 export type Phase = "lobby" | "theme" | "think" | "bet" | "suspense" | "answer" | "end";
@@ -16,7 +17,7 @@ export type Pointer = Point & { player: string; at: number };
 export type Session = { room: string; key: string };
 export type Listing = { id: string; title: string; count: number; locked: boolean; phase: Phase };
 export type Log = { id: string; name: string; color: number; what: string };
-export type Round = { n: number; theme: string; saved: number; skip: boolean };
+export type Round = { n: number; theme: string; saved: number; skip: boolean; encore?: Finale };
 export type Board = {
   round: string;
   show?: string;
@@ -45,6 +46,7 @@ export type Board = {
   skip: boolean;
   quip: string;
   taunt?: Taunt;
+  curtain?: Curtain;
 };
 export type View = {
   id: string;

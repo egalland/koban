@@ -1,3 +1,4 @@
+import { katana, kunai } from "./blades";
 import { insect } from "./swallowtail";
 import { drum, slate } from "./beats";
 import { loupe } from "./optics";
@@ -22,6 +23,8 @@ export function accessories(actor: T.Group, grip: T.Group, finger: T.Group) {
     ["scroll", kakemono],
     ["drum", drum],
     ["clap", slate],
+    ["katana", katana],
+    ["kunai", kunai],
   ] as const;
   const items = entries.map(([key, make]) => {
     const node = group(onHand);
@@ -31,14 +34,17 @@ export function accessories(actor: T.Group, grip: T.Group, finger: T.Group) {
     return { key, node, animate };
   });
   wingRoot.visible = false;
-  return (prop: Prop | undefined, age: number, s: Cue) => {
-    stand.visible = !!prop;
+  return (prop: Prop | undefined, age: number, s: Cue, lobby = true) => {
+    stand.visible = lobby && !!prop;
     stand.position.y = seat.y - (1 - s.stand) * 1.691;
     wingRoot.visible = prop === "butterfly";
     if (wingRoot.visible) fly(age, s, finger);
     for (const { node, key, animate } of items) {
       node.visible = key === prop && s.holdingProp;
-      if (node.visible) animate(age, s);
+      if (node.visible) {
+        node.scale.setScalar(Math.max(0.003, Math.min(1, s.show * 3.1)));
+        animate(age, s);
+      }
     }
   };
 }

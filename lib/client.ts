@@ -347,6 +347,26 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     } else replay();
   }
   const cue = v ? v.id + v.game.round + v.game.phase : "";
+  const reveal = v && (v.game.phase === "answer" || v.game.phase === "end") ? v.game.curtain : undefined;
+  const showId = v && reveal ? v.game.round + "-doors" : "";
+  const [unfolding, setUnfolding] = useState("");
+  const firstCurtain = useRef("");
+  const elapsed = showId && v ? Math.max(0, v.now - v.game.since) : 0;
+  useEffect(() => {
+    // Share one arrival decision between the actor and the audio. Polling
+    // and returning to a saved result must not start another performance.
+    if (!showId || elapsed > 2100 || showId === firstCurtain.current || showId === rememberedAside()) return;
+    firstCurtain.current = rememberedAside(showId);
+  }, [showId, elapsed]);
+  useEffect(() => {
+    if (!showId || firstCurtain.current !== showId) return;
+    const start = window.setTimeout(() => setUnfolding(showId), 0);
+    const stop = window.setTimeout(() => setUnfolding(""), 4800);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(stop);
+    };
+  }, [showId]);
   const quip = v?.game.taunt;
   const onStage = v?.game.phase === "bet" || v?.game.phase === "suspense";
   const teaseId = v && quip && onStage ? v.game.round + "-" + quip.at : "";
@@ -409,8 +429,11 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
         ),
         true,
       );
-    else n.speak(reading(v.game, v.solo));
-  }, [cue, v, enabled, n, quip, teaseId]);
+    else {
+      const current = !showId || firstCurtain.current === showId;
+      n.speak(reading(v.game, v.solo, current));
+    }
+  }, [cue, v, enabled, n, quip, teaseId, showId]);
   const words = quip?.text;
   const kind = quip?.kind;
   useEffect(() => {
@@ -448,6 +471,8 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
   return {
     enabled,
     talking: !!spoken,
+    lobby: !v || v.game.phase === "lobby",
+    curtain: animated && showId && unfolding === showId ? reveal : undefined,
     taunt: animated && teaseId && caption === teaseId ? quip : undefined,
     rehearsal: !v && !!spoken && quizPreview.includes(spoken),
     onSurprise: (prop: Prop) => {
@@ -463,6 +488,8 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       save("reactions", active ? "1" : "0");
     },
     toggle,
+    tryLine: (text: Line) => perform([text]),
+    endVisit: () => n.stop(),
     replay,
     preview: () => (v ? replay() : perform(quizPreview)),
     encore,

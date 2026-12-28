@@ -211,6 +211,18 @@ function knot(ties: T.Object3D, p: T.Object3D, f: Fibres) {
     }
     plait(bun, line, f, 0.058, 8);
   }
+  for (let row = 0; row < 3; row++) {
+    const end: XYZ[] = [];
+    for (let j = 0; j <= 9; j++) {
+      const a = 2.41 + ((turn - 4.82) * j) / 9;
+      end.push([
+        0.446 * Math.sin(a) - 0.016,
+        0.005 + row * 0.084 + 0.045 * Math.cos(a),
+        0.019 + 0.481 * Math.cos(a),
+      ]);
+    }
+    plait(bun, end, f, 0.057, 3);
+  }
   for (let i = 0; i < 2; i++) {
     const path: XYZ[] =
       i === 0
@@ -285,8 +297,8 @@ function knot(ties: T.Object3D, p: T.Object3D, f: Fibres) {
 export function crown(p: T.Object3D, ties: T.Object3D, f: Fibres) {
   const { lock, R, ball, wisp } = f;
   // The temples recede just above the outer ends of the eyebrows.
-  ball(p, "=#3f3530", 0, 0.353, -0.347, 0.994, 0.984, 0.779, 34);
-  ball(p, "=#271e19", 0, -0.102, -0.338, 0.838, 0.658, 0.681, 32);
+  ball(p, "=#3f3530", 0, 0.353, -0.347, 0.962, 0.966, 0.746, 34);
+  ball(p, "=#271e19", 0, -0.102, -0.338, 0.816, 0.642, 0.637, 32);
   for (const s of [-1, 1]) {
     const path = (line: XYZ[]) =>
       line.map(([x, y, z]) => [s * x, y + (s === -1 ? -0.036 * x : 0.038 * x), z] as XYZ);

@@ -23,7 +23,7 @@ type Score = Record<string, Entry>;
 const parts = new Map<string, Promise<ArrayBuffer>>();
 let index: Promise<Score> | undefined;
 async function asset(name: string) {
-  const r = await fetch("/voix/" + name + "?v=8", { signal: AbortSignal.timeout(6000) });
+  const r = await fetch("/voix/" + name + "?v=9", { signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw Error("Piste indisponible");
   return r;
 }
@@ -66,7 +66,10 @@ export class Narrator {
     return !this.active || this.asidePending;
   }
   prepareBanter() {
-    if (!this.voice && this.reactions) void pack("chambrage").catch(() => {});
+    if (!this.voice && this.reactions) {
+      void pack("chambrage").catch(() => {});
+      void pack("trappes").catch(() => {});
+    }
   }
   reactions = true;
   speed = 1;
@@ -164,6 +167,7 @@ export class Narrator {
     this.stop();
     this.active = true;
     this.unlock();
+    const begin = performance.now();
     const token = this.sequence,
       ok = () => token === this.sequence;
     const fail = () => {
@@ -281,8 +285,14 @@ export class Narrator {
           source.start();
           this.speaking(l);
         };
-        if (ctx.state === "running") launch();
-        else {
+        // Measure from the reveal, including fetch and decoding. The staged
+        // line lands with the falling stack and is cancelled by a new cue.
+        const wait = (l.delay ?? 0) - (performance.now() - begin);
+        if (l.delay && wait < -1650) return next();
+        if (ctx.state === "running") {
+          if (wait > 0) this.timer = window.setTimeout(launch, wait);
+          else launch();
+        } else {
           this.suspended = launch;
           this.unlock();
         }

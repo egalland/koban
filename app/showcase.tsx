@@ -1,0 +1,347 @@
+"use client";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  AudioLines,
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  Coins,
+  Crown,
+  Hourglass,
+  MoveHorizontal,
+  Pause,
+  PersonStanding,
+  Play,
+  Rotate3D,
+  RotateCcw,
+  Shield,
+  Smile,
+  Star,
+  Trophy,
+  UsersRound,
+  UserRound,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { Mon } from "./marks";
+import { line, welcome, type Line } from "@/lib/lines";
+import { curtainWords, intonation } from "@/lib/curtain";
+import { comment } from "@/lib/interlude";
+import { scenario, scenes, shelf, type Trick } from "@/lib/showcase";
+import type { useVoice } from "@/lib/client";
+import type { Sitting } from "./scene/showcase";
+type Voice = ReturnType<typeof useVoice>;
+const symbols = [
+  Coins,
+  Star,
+  UsersRound,
+  UsersRound,
+  Hourglass,
+  Coins,
+  Coins,
+  Coins,
+  Coins,
+  Shield,
+  Shield,
+  Hourglass,
+  Star,
+  Trophy,
+  Trophy,
+  Crown,
+];
+const turn = Math.PI * 2;
+const face = 0.139;
+const nameOf = (name: Trick) => [...shelf, ...scenes].find(([key]) => name === key)![1];
+
+export function Visit({ open }: { open: () => void }) {
+  return (
+    <button className="visit" type="button" aria-haspopup="dialog" onClick={open}>
+      <Rotate3D size={19} aria-hidden="true" /> Genzō en 3D
+    </button>
+  );
+}
+
+function sample(name: Trick, index: number): Line {
+  const { curtain, exhibit } = scenario(name, index);
+  if (curtain) {
+    const { kind } = curtain;
+    const lines = curtainWords[kind];
+    return { ...line(lines[index % lines.length], 1, 0.93, 100, intonation[kind]), delay: 405 };
+  }
+  if (exhibit)
+    return {
+      ...comment(exhibit),
+      extra: false,
+      delay: exhibit === "tea" ? 0 : exhibit === "clap" ? 230 : 624,
+    };
+  return welcome[1];
+}
+
+export default function Showcase({ voice, close }: { voice: Voice; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [mode, setMode] = useState<"opening" | "live" | "print">("opening");
+  const [tab, setTab] = useState<"props" | "scenes">("props");
+  const [camera, setCamera] = useState({ yaw: face, tilt: 0.071 });
+  const [portrait, zoom] = useState(false);
+  const [pause, freeze] = useState(false);
+  const [{ name, take, phrase }, setAction] = useState<{ name: Trick; take: number; phrase: Line }>({
+    name: "coin",
+    take: 0,
+    phrase: sample("coin", 0),
+  });
+  const [portraitIndex, print] = useState(0);
+  const last = useRef<Partial<Record<Trick, number>>>({});
+  const now: Sitting = { direction: voice, name, take, portrait, pause, ...camera };
+  const current = useRef(now);
+  const held = useRef<{ x: number; y: number; yaw: number; tilt: number; id: number } | undefined>(undefined);
+  const live = mode === "live";
+  const flat = mode === "print";
+  useLayoutEffect(() => {
+    current.current = now;
+  });
+  useEffect(() => {
+    const d = dialog.current!;
+    d.showModal();
+    const old = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = old;
+      d.close();
+    };
+  }, []);
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let dispose: (() => void) | undefined;
+    let closed = false;
+    const fallback = () => {
+      if (!closed) {
+        setMode("print");
+        dispose?.();
+        dispose = undefined;
+      }
+    };
+    const motion = () => {
+      if (reduced.matches) fallback();
+    };
+    reduced.addEventListener("change", motion);
+    if (reduced.matches) fallback();
+    else
+      import("./scene/showcase")
+        .then(({ exhibition }) => {
+          if (closed || !canvas.current || reduced.matches) return;
+          dispose = exhibition(canvas.current, () => current.current, fallback);
+          setMode("live");
+        })
+        .catch(fallback);
+    return () => {
+      closed = true;
+      reduced.removeEventListener("change", motion);
+      dispose?.();
+    };
+  }, []);
+  const exit = () => {
+    voice.endVisit();
+    close();
+  };
+  const play = (next: Trick, forceVoice = false) => {
+    const count = last.current[next] ?? 0;
+    last.current[next] = count + 1;
+    const nextLine = sample(next, count);
+    setAction({ name: next, take: take + 1, phrase: nextLine });
+    freeze(false);
+    const id = [...shelf, ...scenes].findIndex(([n]) => n === next);
+    print(12 + id);
+    if (forceVoice || voice.enabled) voice.tryLine(nextLine);
+  };
+  const rotate = (d: number) => {
+    const yaw = camera.yaw + (turn * d) / 12;
+    setCamera({ ...camera, yaw });
+    print(((Math.round((yaw * 12) / turn) % 12) + 12) % 12);
+  };
+  const reset = () => {
+    setCamera({ yaw: face + turn * Math.round((camera.yaw - face) / turn), tilt: 0.071 });
+    print(0);
+  };
+  const text = phrase.text;
+  const label = nameOf(name);
+  return (
+    <dialog
+      className="greenroom"
+      aria-label="Genzō en 3D"
+      ref={dialog}
+      onCancel={exit}
+      onClick={(e) => {
+        if (e.target === dialog.current) exit();
+      }}
+    >
+      <div className="backstage">
+        <button className="greenClose" onClick={exit} aria-label="Fermer">
+          <X size={21} />
+        </button>
+        <div className="podium" data-portrait={portrait}>
+          <div className="backSun" aria-hidden="true" />
+          <div
+            className="turntable"
+            tabIndex={0}
+            role="group"
+            aria-roledescription="vue panoramique"
+            aria-label="Faire tourner Genzō avec la souris, le doigt ou les flèches du clavier"
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft") rotate(-1);
+              else if (e.key === "ArrowRight") rotate(1);
+              else if (e.key === "Home") reset();
+              else return;
+              e.preventDefault();
+            }}
+            onPointerDown={(e) => {
+              if (held.current || e.button !== 0) return;
+              held.current = { x: e.clientX, y: e.clientY, id: e.pointerId, ...camera };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              const h = held.current;
+              if (!h || h.id !== e.pointerId) return;
+              const scale = 5.65 / e.currentTarget.clientWidth;
+              const yaw = h.yaw + (e.clientX - h.x) * scale;
+              const tilt = Math.min(0.36, Math.max(-0.1, h.tilt + (e.clientY - h.y) * scale * 0.127));
+              setCamera({ yaw, tilt });
+              print(((Math.round((yaw * 12) / turn) % 12) + 12) % 12);
+            }}
+            onLostPointerCapture={(e) => {
+              if (held.current?.id === e.pointerId) held.current = undefined;
+            }}
+          >
+            {flat ? (
+              <div
+                className="printed"
+                role="img"
+                aria-label={
+                  "Genzō · " + (portraitIndex < 12 ? "vue à " + portraitIndex * 30 + " degrés" : label)
+                }
+                style={{
+                  backgroundPosition:
+                    ((portraitIndex % 8) * 100) / 7 + "% " + Math.floor(portraitIndex / 8) * 25 + "%",
+                }}
+              />
+            ) : (
+              <>
+                <canvas ref={canvas} aria-label="Genzō en pied" role="img" />
+                <div className="arriving" />
+              </>
+            )}
+          </div>
+          <div className="framing">
+            <button onClick={() => zoom(false)} aria-pressed={!portrait}>
+              <PersonStanding size={17} />
+              En pied
+            </button>
+            <button onClick={() => zoom(true)} aria-pressed={portrait}>
+              <UserRound size={15} />
+              Portrait
+            </button>
+          </div>
+          <div className="turnControls">
+            <button onClick={() => rotate(-1)} aria-label="Tourner à gauche">
+              <ChevronLeft size={20} />
+            </button>
+            <button onClick={reset} title="Recentrer" aria-label="Revenir de face">
+              <MoveHorizontal size={17} />
+              {flat ? "12 angles" : "360°"}
+            </button>
+            <button onClick={() => rotate(1)} aria-label="Tourner à droite">
+              <ChevronRight size={20} />
+            </button>
+            {live && (
+              <button
+                className="stopFrame"
+                onClick={() => {
+                  if (!pause) voice.endVisit();
+                  freeze(!pause);
+                }}
+                title={pause ? "Reprendre" : "Arrêt sur image"}
+                aria-label={pause ? "Reprendre" : "Arrêt sur image"}
+              >
+                {pause ? <Play size={16} /> : <Pause size={16} />}
+              </button>
+            )}
+          </div>
+        </div>
+        <section className="dressing">
+          <header>
+            <div className="stamp">
+              <Mon />
+            </div>
+            <div>
+              <small>Les coulisses du dojo</small>
+              <h2>Maître Genzō</h2>
+            </div>
+          </header>
+          <div className="trayTabs" role="group" aria-label="Choisir une animation">
+            <button aria-pressed={tab === "props"} onClick={() => setTab("props")}>
+              <Clapperboard size={17} />
+              Accessoires
+            </button>
+            <button aria-pressed={tab === "scenes"} onClick={() => setTab("scenes")}>
+              <Smile size={17} />
+              Réactions
+            </button>
+          </div>
+          <div className="trays">
+            {tab === "props" ? (
+              <div className="relics">
+                {shelf.map(([key, label], i) => (
+                  <button type="button" key={key} aria-pressed={name === key} onClick={() => play(key)}>
+                    <span
+                      className="tokenImage"
+                      aria-hidden="true"
+                      style={{
+                        backgroundPosition: ((i % 4) * 100) / 3 + "% " + Math.floor(i / 4) * 50 + "%",
+                      }}
+                    />
+                    <b>{label}</b>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="encoreGrid">
+                {scenes.map(([key, label], i) => {
+                  const Icon = symbols[i];
+                  return (
+                    <button key={key} aria-pressed={name === key} onClick={() => play(key)}>
+                      <Icon aria-hidden="true" size={16} />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <div className="catchphrase">
+            <button
+              aria-pressed={voice.enabled}
+              aria-label={voice.enabled ? "Couper la voix de Genzō" : "Activer la voix de Genzō"}
+              title={voice.enabled ? "Couper la voix" : "Écouter Genzō"}
+              onClick={() => (voice.enabled ? voice.toggle() : play(name, true))}
+            >
+              {voice.talking ? (
+                <AudioLines size={21} />
+              ) : voice.enabled ? (
+                <Volume2 size={21} />
+              ) : (
+                <VolumeX size={21} />
+              )}
+            </button>
+            <p aria-live="polite" aria-atomic="true">
+              {text}
+            </p>
+            <button aria-label={"Rejouer · " + label} title="Rejouer" onClick={() => play(name)}>
+              <RotateCcw size={19} />
+            </button>
+          </div>
+        </section>
+      </div>
+    </dialog>
+  );
+}

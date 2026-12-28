@@ -1,6 +1,9 @@
+import type { Stage } from "../../lib/gesture";
+import type { Curtain } from "../../lib/curtain";
 import type { Taunt } from "../../lib/banter.ts";
 import * as T from "three";
 import { group, renderer, batch, dispose, geometry, clamp, lights, studio, turn } from "./form";
+import { dais } from "./podium";
 import { genzo } from "./genzo";
 import type { Episode, Prop } from "../../lib/interlude";
 import type { Performance } from "../../lib/lines";
@@ -12,6 +15,10 @@ export type Direction = {
   phase: string;
   piles?: readonly number[];
   taunt?: Taunt;
+  curtain?: Curtain;
+  noCoin?: boolean;
+  full?: boolean;
+  carrying?: Stage["carrying"];
   verdict?: number;
   tossId?: number;
   sketchId?: number;
@@ -161,7 +168,16 @@ export function theatre(
   const camera = new T.OrthographicCamera(-1, 1, 2.12, -2.12, 0.1, 80);
   camera.position.z = 12;
   // Fewer subdivisions on the small bust, full meshes in the large portrait.
-  const { actor, run } = genzo(scene, canvas.clientHeight * (devicePixelRatio || 1) < 470);
+  const { actor, run } = genzo(
+    scene,
+    canvas.clientHeight * (devicePixelRatio || 1) < 470,
+    Math.random(),
+    !portrait,
+  );
+  const deck = portrait ? undefined : dais(actor);
+  let closeScale = 1,
+    closeLevel = 0,
+    framing = latest().full ? 1 : 0;
   const leaves = air(scene);
   const tex = portrait
     ? undefined
@@ -196,8 +212,8 @@ export function theatre(
     actor.position.x = (a.x + a.width / 2 - bound.x) * scale - width / 2;
     // Keep the entire gesture in the stage, from the topknot down to the sleeves.
     const s = clamp((a.width * scale) / 4.326, portrait ? 0.762 : 0.65, 0.897);
-    actor.position.y = Math.min(0.195, 1.99 - 2.009 * s, 3.04 * s - 2.12);
-    actor.scale.setScalar(s);
+    closeLevel = Math.min(0.195, 1.99 - 2.009 * s, 3.04 * s - 2.12);
+    closeScale = s;
     if (w !== bound.width || h !== bound.height) {
       w = bound.width;
       h = bound.height;
@@ -257,7 +273,16 @@ export function theatre(
       quiet = reduce.matches;
     const pose = data.pose(),
       talking = data.talking;
-    if (quiet && !needs && pose === lastPose && talking === lastTalk && lastPhase === data.phase) return;
+    const target = data.full && deck ? 1 : 0;
+    if (
+      quiet &&
+      !needs &&
+      target === framing &&
+      pose === lastPose &&
+      talking === lastTalk &&
+      lastPhase === data.phase
+    )
+      return;
     if (!needs && now - prev < (talking ? 25 : 38)) return;
     if (!needs && data.phase === lastPhase && now < cooldown) return;
     if (previousFrame) {
@@ -267,6 +292,19 @@ export function theatre(
     }
     const before = performance.now();
     const delta = clamp((now - prev) / 145);
+    const d = Math.min(1, (now - prev) / 1000);
+    framing =
+      quiet || Math.abs(framing - target) < 0.001
+        ? target
+        : framing + (target - framing) * (1 - Math.exp(-d * 10));
+    // Frame the full bow and the dais without moving the question bubble.
+    const blend = framing;
+    actor.scale.setScalar(closeScale + (0.325 - closeScale) * blend);
+    actor.position.y = closeLevel + (1.218 - closeLevel) * blend;
+    actor.rotation.x = 0.066 * blend;
+    if (deck) deck.visible = blend > 0.87;
+    const shot = target ? "full" : "bust";
+    if (canvas.dataset.shot !== shot) canvas.dataset.shot = shot;
     prev = now;
     needs = false;
     px += (x - px) * delta;

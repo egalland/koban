@@ -212,7 +212,9 @@ async function handle(input: Command) {
           )
         : [];
       const updated = awards.length ? (await db.batch([...awards, query]))[awards.length] : await query.run();
-      if (updated.meta.changes !== 1) continue;
+      // Deleting the last seat cascades to its cursor rows. Zero alone
+      // means another request already moved the room past this version.
+      if (updated.meta.changes === 0) continue;
       r.version++;
       if (action === "leave") {
         if (s.people.length)

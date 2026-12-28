@@ -89,6 +89,7 @@ function flexible(
 export function drape(
   hair: T.Group,
   nape: T.Group,
+  falls: T.Group,
   beard: T.Group,
   whiskers: T.Group,
   ties: T.Group,
@@ -112,6 +113,14 @@ export function drape(
     (x, y) => {
       const u = clamp((x * 0.61 - y * 0.73) / 0.895);
       return [u * u, u * u * clamp(y + 0.76), u * u * u];
+    },
+    neckAir,
+  );
+  const loose = flexible(
+    falls,
+    (x, y, z) => {
+      const u = clamp((-y - 0.14) / 0.976);
+      return [u * u, u * u * clamp(x, -1, 1), u * u * clamp(-z, -1, 1)];
     },
     neckAir,
   );
@@ -172,7 +181,7 @@ export function drape(
     const beardWind = heavy(wind, dt, quiet);
     if (quiet) {
       for (const field of [air, neckAir, chinAir, lipAir]) field.set(0, 0, 0, 0);
-      for (const field of [locks, trail, ends, tips, braids, ...hems]) field.multiplyScalar(0);
+      for (const field of [locks, trail, loose, ends, tips, braids, ...hems]) field.multiplyScalar(0);
       return;
     }
     const ripple = Math.sin(time * 4.876 + 0.91) + 0.54 * Math.sin(time * 6.719);
@@ -196,6 +205,17 @@ export function drape(
       0.189 * lagged - 0.08 * airFlow,
       0.052 * ripple,
       0.031 * breath,
+    );
+    loose.set(
+      0.074 * airFlow - 0.252 * lagged,
+      0.051 * breath,
+      0.092 * wind,
+      0.041 * wind + 0.196 * lift,
+      0.063 * breath,
+      0.026 * ripple,
+      0.229 * lagged - 0.043 * airFlow,
+      0.054 * ripple,
+      0.098 * bend,
     );
     locks.set(
       -0.058 * wind,

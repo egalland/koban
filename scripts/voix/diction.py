@@ -98,6 +98,8 @@ PRONONCIATIONS = {
     "!.": "!",
 }
 DITES = {
+    "Duo de choc !": "Du-o de choc !",
+    "Une seule ! Pas un geste…": "Une seule ! Pas un geste !",
     "Oh ! Un duo de ninjas !": "Oh ! Un duo de ninja !",
     "Naruhodo…": "Naruhodo !",
     "Yosh !": "Yoche !",

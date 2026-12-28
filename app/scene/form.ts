@@ -176,7 +176,7 @@ export function batch(root: T.Object3D) {
     if (list.length < 2) continue;
     const parts = list.map((o) => {
       o.updateMatrix();
-      const g = o.geometry.index ? o.geometry.clone() : o.geometry.toNonIndexed();
+      const g = o.geometry.clone();
       if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
       if (!(mat instanceof T.ShaderMaterial) && !("map" in mat && mat.map)) g.deleteAttribute("uv");
       g.applyMatrix4(o.matrix);

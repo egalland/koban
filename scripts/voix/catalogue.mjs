@@ -1,3 +1,4 @@
+import { curtainWords } from "../../lib/curtain.ts";
 import { taunts } from "../../lib/banter.ts";
 import { asides } from "../../lib/interlude.ts";
 import { questions } from "../../lib/questions.ts";
@@ -47,6 +48,7 @@ for (const [i, text] of Object.values(repliques).flat().entries()) {
 }
 for (const text of Object.values(asides)) add(text, "apartes", "quip");
 for (const text of Object.values(taunts).flat()) add(text, "chambrage", "quip");
+for (const text of Object.values(curtainWords).flat()) add(text, "trappes", "quip");
 for (let n = 1; n <= 50; n++) {
   add(cash(n), "tresor", "cash");
   add(cash(2 * n), "tresor", "cash");

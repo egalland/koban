@@ -4,7 +4,6 @@ import { hands } from "./hand";
 import { lamellar, lacque, brocade, crepe, throat } from "./pigments";
 import { smith, gild, kiku, outline, oldGold, lightGold, deepGold } from "./engraving";
 import { silk } from "./odoshi";
-import { radius } from "./brush";
 
 const { strand, ball, profile, mesh } = smith;
 const ink = "=#141117",
@@ -209,17 +208,6 @@ export function armor(p: T.Object3D) {
   );
   for (const s of [-1, 1]) {
     const near = s > 0;
-    const drape: Surface = (u, v) => {
-      const a = (u - 0.46) * 2.34;
-      const r = 0.816 + 0.078 * v + 0.047 * Math.sin(30 * u + v * 2.7) + 0.031 * Math.sin(18 * u - v * 2.37);
-      const x = 1.242 + v * 0.462 + r * Math.sin(a);
-      return [
-        s * x,
-        (near ? -1.061 : -1.319) - v * 2.44 - 1.76 * (u - 0.479) ** 2 + 0.025 * Math.cos(a),
-        -0.213 + r * Math.cos(a) - 0.143 * v + (near ? 0.04 : -0.197) - 0.227 * Math.max(0, 1 - 5 * v),
-      ];
-    };
-    skin(bust, cloth, drape, small ? 31 : 51, 13);
     // Inner lining and red brocade, folded from the nape toward the chest.
     const lapel: Surface = (u, v) => {
       const x =
@@ -442,101 +430,6 @@ export function armor(p: T.Object3D) {
   const arm = group(p, -2.047, -1.47, 1.02);
   const fist = group(p, 0.742, -3.62, 1.673);
   const joints = hands(arm, fist);
-  const otherSleeve: Surface = (u, v) => {
-    const a = (u - 0.5) * turn;
-    const r = 0.376 + 0.257 * v + 0.043 * Math.sin(7 * a + v * 1.6) + 0.018 * Math.cos(16 * a - 3 * v);
-    return [
-      -0.161 - 0.37 * v + r * Math.sin(a),
-      -0.582 - 2.02 * v + 0.136 * Math.sin(a) + 0.052 * Math.cos(a * 2),
-      -0.083 + 0.966 * r * Math.cos(a),
-    ];
-  };
-  skin(fist, crimson, otherSleeve, small ? 36 : 55, 17);
-  for (const [v, r, c] of [
-    [-0.028, 0.047, ink],
-    [-0.016, 0.031, linen],
-    [0.012, 0.025, outline],
-    [0.088, 0.015, ink],
-  ] as const) {
-    strand(
-      fist,
-      c,
-      run((u) => otherSleeve(u, v), 41),
-      r,
-      1,
-      55,
-      7,
-    );
-  }
-  ball(fist, outline, -0.18, -0.614, -0.104, 0.346, 0.12, 0.246, 22);
-  // Kimono sleeve opens in a V around the wrist. The near fold overlaps the lining.
-  ball(arm, "=#271816", -0.111, -0.291, -0.08, 0.411, 0.528, 0.266, 22).rotation.z = -0.307;
-  ball(arm, "=#351814", -0.276, -0.561, -0.094, 0.417, 0.607, 0.185, 26).rotation.z = -0.289;
-  for (const s of [-1, 1]) {
-    const inner = (u: number): XYZ => [
-      s > 0
-        ? radius([0.264, 0.218, 0.088, -0.13, -0.39, -0.67, -0.861], u)
-        : radius([-0.243, -0.363, -0.48, -0.53, -0.559, -0.57, -0.711], u),
-      0.15 - 1.398 * u - (s > 0 ? 0 : 0.009),
-      radius(
-        s > 0
-          ? [-0.092, 0.21, 0.317, 0.396, 0.443, 0.464, 0.486]
-          : [-0.011, 0.168, 0.251, 0.28, 0.311, 0.326, 0.34],
-        u,
-      ),
-    ];
-    const sleeve: Surface = (u, v) => {
-      const [x, y, z] = inner(u);
-      const full = 0.175 + 0.188 * u;
-      return [x + s * full * v, y - v * (0.227 - 0.062 * u), z + 0.061 * Math.sin(3.47 * v) + 0.031 * v];
-    };
-    skin(arm, crimson, sleeve, 26, 10);
-    const seam = run((t) => tip(sleeve(t, 0), 0.014, 0.006, -s * 0.014), 16);
-    strand(arm, ink, seam, 0.056, 0.862, 26);
-    strand(
-      arm,
-      linen,
-      seam.map((a) => tip(a, 0.027)),
-      0.039,
-      0.924,
-      29,
-    );
-    strand(
-      arm,
-      "=#fff3d4",
-      seam.map((a) => tip(a, 0.062, 0, -s * 0.016)),
-      [0, 0.01, 0.004, 0.002],
-      1,
-      16,
-      5,
-    );
-    const fold: Surface = (u, v) => {
-      const [x, y, z] = inner(u);
-      return [
-        x + s * v * (s > 0 ? 0.458 : 0.842) + s * 0.117 + s * 0.174 * Math.sin(3.57 * u) * v,
-        y - 0.108 - v * (0.81 - 0.35 * u) - 0.062 * Math.sin(v * 3.14),
-        z - 0.056 - 0.267 * v + 0.063 * Math.sin(13.13 * v + 3.45 * u),
-      ];
-    };
-    skin(arm, crimson, fold, 24, 16);
-    strand(
-      arm,
-      "=#601710",
-      run((t) => sleeve(t, 0.971), 14),
-      0.026,
-      0.61,
-      18,
-    );
-    strand(
-      arm,
-      "=#661b12",
-      run((t) => fold(t, 0.62), 12),
-      [0, 0.021, 0.014, 0],
-      0.54,
-      16,
-    );
-  }
   gild(bust);
-  gild(arm);
-  return { arm, ...joints, tassels, fist, shoulders };
+  return { arm, ...joints, tassels, fist, shoulders, kit: { cloth, crimson, plates, black } };
 }

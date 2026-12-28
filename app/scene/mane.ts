@@ -1,3 +1,4 @@
+import { backComb } from "./occiput";
 import * as T from "three";
 import { crown } from "./crown";
 import { group, type XYZ } from "./form";
@@ -594,8 +595,10 @@ export function mane(p: T.Object3D) {
   const whiskers = group(p, 0, -0.309, 0.939);
   const jaw = group(p, 0, -0.683, 0.851);
   const goatee = group(jaw);
-  const { breeze, nape, bun } = crown(p, ties, f);
+  const cap = group(p);
+  const { breeze, nape, bun } = crown(cap, ties, f);
   moustache(whiskers, f);
   beard(p, goatee, f);
-  return { brows, breeze, nape, bun, ties, jaw, goatee, whiskers };
+  const falls = backComb(p, f);
+  return { cap, falls, brows, breeze, nape, bun, ties, jaw, goatee, whiskers };
 }

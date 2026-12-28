@@ -191,6 +191,6 @@ export function fibres() {
     comb(geo, points, n, 2, 1.04);
     p.add(new T.Mesh(geo, silk));
   }
-  return { lock, wisp, strand, ball, R };
+  return { mat, lock, wisp, strand, ball, R };
 }
 export type Fibres = ReturnType<typeof fibres>;

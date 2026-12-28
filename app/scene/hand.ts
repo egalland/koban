@@ -1,5 +1,5 @@
 import * as T from "three";
-import { group, geometry, clamp, turn } from "./form";
+import { group, geometry, clamp, turn, type XYZ } from "./form";
 import { Brush, print, radius, type XY } from "./brush";
 import { coin } from "./engraving";
 
@@ -582,6 +582,62 @@ function weatheredSkin() {
   return print(b.sheet(), shader);
 }
 
+// A second pose follows the knuckles instead of stretching the fingertips.
+// The roots stay embedded in the palm. The ink, contours and surface normals
+// travel with the same sections as the finger opens.
+function relaxedFinger(forms: Section[]) {
+  const [id, y] = forms[0];
+  const end: Record<string, XYZ[]> = {
+    index: [
+      [911, 408, -4],
+      [949, 354, 10],
+      [1002, 314, 0],
+      [1033, 300, -17],
+    ],
+    middle: [
+      [891, 426, 12],
+      [967, 389, 37],
+      [1028, 369, 29],
+      [1065, 363, -6],
+    ],
+    ring: [
+      [884, 452, 23],
+      [962, 435, 51],
+      [1016, 431, 37],
+      [1053, 437, 7],
+    ],
+    little: [
+      [881, 485, 17],
+      [940, 482, 64],
+      [980, 484, 53],
+      [1011, 494, 23],
+    ],
+    thumb: [
+      [958, 504, -49],
+      [999, 507, -49],
+      [1037, 525, -38],
+      [1055, 543, -27],
+    ],
+  };
+  const key =
+    id === 894 || id === 899
+      ? "index"
+      : id === 874
+        ? "middle"
+        : id === 867
+          ? y === 463
+            ? "ring"
+            : "little"
+          : id === 941 || id === 945
+            ? "thumb"
+            : "";
+  if (!key) return;
+  const [x0, y0, z0] = forms[0];
+  const targets: XYZ[] = [[x0, y0, z0], ...end[key]];
+  const keys = [0, 1, 2].map((a) => targets.map((row) => row[a]));
+  return (u: number) =>
+    new T.Vector3(radius(keys[0], u) - 1058, 328 - radius(keys[1], u), radius(keys[2], u));
+}
 // A sweep with changing cross-sections. Broad knuckles flatten on top and
 // narrow at the joints. The tips curve back toward the middle of the palm.
 function anatomy(p: T.Object3D, skin: T.Material, forms: Section[], width = 16) {
@@ -591,6 +647,8 @@ function anatomy(p: T.Object3D, skin: T.Material, forms: Section[], width = 16) 
   const centre = (u: number) =>
     new T.Vector3(radius(keys[0], u) - 1058, 328 - radius(keys[1], u), radius(keys[2], u));
   const points: number[] = [],
+    flat: number[] = [],
+    open = relaxedFinger(forms),
     tri: number[] = [],
     uv: number[] = [];
   const curve = (s: number, e: number) => Math.sign(s) * Math.pow(Math.abs(s), e);
@@ -605,6 +663,14 @@ function anatomy(p: T.Object3D, skin: T.Material, forms: Section[], width = 16) 
     if (prev && prev.dot(normal) < 0) normal.negate();
     prev = normal;
     const axis = new T.Vector3().crossVectors(dir, normal);
+    const s = open?.(u);
+    const tangent = open
+      ? open(u + 0.001)
+          .sub(open(u - 0.001))
+          .normalize()
+      : dir;
+    const side = open ? new T.Vector3(-tangent.y, tangent.x, 0).normalize() : normal;
+    const front = new T.Vector3().crossVectors(tangent, side);
     const w = clamp(radius(keys[3], u), 0.045, 128),
       d = clamp(radius(keys[4], u), 0.045, 128);
     for (let j = 0; j < m; j++) {
@@ -616,16 +682,49 @@ function anatomy(p: T.Object3D, skin: T.Material, forms: Section[], width = 16) 
       const k = i * m + j,
         l = i * m + ((j + 1) % m);
       points.push(...pt.toArray());
+      if (s) {
+        const p2 = s
+          .clone()
+          .addScaledVector(side, w * curve(Math.cos(a), 0.89))
+          .addScaledVector(front, d * curve(Math.sin(a), 0.84));
+        flat.push(...p2.toArray());
+      }
       uv.push(0.5 + (pt.x + 1058 - umid) / extent, 0.5 + (pt.y - 328 + vmid) / extent);
       if (i) tri.push(k - m, l - m, k, l - m, l, k);
     }
   }
-  p.add(new T.Mesh(geometry(points, tri, undefined, uv), skin));
+  const geo = geometry(points, tri, undefined, uv);
+  const target = open ? geometry(flat, tri) : geo;
+  const shift = new Float32Array(points.length);
+  if (open) for (let k = 0; k < points.length; k++) shift[k] = flat[k] - points[k];
+  // A counted finger has its own channel so that the other three can curl.
+  const isolation = new Float32Array(points.length / 3);
+  const first = forms[0][0];
+  isolation.fill(first === 894 || first === 899 ? 1 : first === 874 ? 2 : 0);
+  geo.setAttribute("channel", new T.BufferAttribute(isolation, 1));
+  geo.setAttribute("unroll", new T.BufferAttribute(shift, 3));
+  geo.setAttribute("openNormal", target.getAttribute("normal").clone());
+  if (open) target.dispose();
+  p.add(new T.Mesh(geo, skin));
 }
-function outlineHand(pose: T.Group, skin: T.Material) {
+const handVertex = `
+  attribute vec3 unroll;
+  attribute vec3 openNormal;
+  uniform float release;
+  attribute float channel;
+  uniform vec2 countPose;
+  float straighten(){
+    return max(release,channel==1.0?countPose.x:channel==2.0?countPose.y:0.);
+  }
+  vec3 surface(){return normalize(mix(normal,openNormal,straighten()));}
+`;
+function outlineHand(pose: T.Group, skin: T.ShaderMaterial) {
   const contour = new T.ShaderMaterial({
     side: T.BackSide,
-    vertexShader: `void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position+normal*.0062,1.); }`,
+    uniforms: { release: skin.uniforms.release, countPose: skin.uniforms.countPose },
+    vertexShader:
+      handVertex +
+      `void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position+straighten()*unroll+surface()*.0062,1.); }`,
     fragmentShader: `void main(){gl_FragColor=vec4(.121,.063,.043,1.);}`,
   });
   for (const segment of pose.children.slice()) {
@@ -639,7 +738,23 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
   pose.scale.setScalar(0.00481);
   const metal = coin(pose);
   metal.rotation.set(0.02, -0.1, -0.069);
-  const skin = weatheredSkin();
+  const first = weatheredSkin();
+  const second = first.clone();
+  second.uniforms.pigment = first.uniforms.pigment;
+  for (const skin of [first, second]) {
+    skin.uniforms.release = { value: 0 };
+    skin.uniforms.countPose = { value: new T.Vector2() };
+    skin.vertexShader =
+      handVertex +
+      skin.vertexShader
+        .replace("normalMatrix*normal", "normalMatrix*surface()")
+        .replace("vec4(position,1.0)", "vec4(position+straighten()*unroll,1.0)");
+  }
+  const spreadHands = (right: number, other: number, one = 0, two = 0) => {
+    first.uniforms.countPose.value.set(one, two);
+    first.uniforms.release.value = clamp(right);
+    second.uniforms.release.value = clamp(other);
+  };
   // Keep the pad, ink contour and nail on the same joint. A pivot lives in
   // the coordinates of the drawing, not at the centre of the coin.
   const thumb = group(pose, -98, -163, -43);
@@ -658,6 +773,7 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
     pinch = group(thenar, 106, 162, 52);
   fist.scale.x = -1;
   for (const node of [left, pose]) {
+    const skin = node === pose ? first : second;
     anatomy(
       node,
       skin,
@@ -666,10 +782,10 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
         // Only the raised forearm is exposed below its sleeve.
         ...(node === pose
           ? ([
-              [821, 803, -62, 41, 38],
-              [849, 722, -54, 49, 42],
-              [858, 683, -49, 48, 41],
-              [872, 648, -52, 49, 41],
+              [851, 676, -50, 1, 1],
+              [857, 663, -50, 35, 29],
+              [865, 651, -51, 47, 42],
+              [872, 639, -52, 49, 41],
             ] as Section[])
           : ([
               [881, 634, -50, 1, 1],
@@ -819,6 +935,7 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
     );
     outlineHand(node, skin);
   }
-  for (const part of [tip, pad, forefinger, pinch]) outlineHand(part, skin);
-  return { wrist, pose, metal, thumb, finger, palm, left, knuckle, thenar };
+  for (const part of [tip, pad]) outlineHand(part, first);
+  for (const part of [forefinger, pinch]) outlineHand(part, second);
+  return { spreadHands, wrist, pose, metal, thumb, finger, palm, left, knuckle, thenar };
 }

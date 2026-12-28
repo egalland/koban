@@ -17,22 +17,29 @@ function detail(x: number, y: number) {
   // Zygomatic arch, eye socket, brow and temples. The asymmetry also affects
   // the silhouette at three-quarter angles.
   let d =
-    0.124 * hill((u - 0.532) / 0.262, (y + 0.176 - 0.063 * x) / 0.225) -
-    0.078 * hill((u - 0.376) / 0.211, (y - 0.066) / 0.124) +
-    0.071 * hill((u - 0.315) / 0.351, (y - 0.231 - u * 0.041) / 0.155) -
+    0.166 * hill((u - 0.514) / 0.253, (y + 0.164 - 0.058 * x) / 0.195) -
+    0.092 * hill((u - 0.376) / 0.207, (y - 0.068) / 0.114) +
+    0.101 * hill((u - 0.282) / 0.326, (y - 0.202 - u * 0.093) / 0.124) -
     0.037 * hill((u - 0.731) / 0.145, (y - 0.121) / 0.133) -
-    0.045 * hill((u - 0.52) / 0.205, (y + 0.604) / 0.167) +
+    0.072 * hill((u - 0.566) / 0.167, (y + 0.505) / 0.209) +
     0.056 * hill((u - 0.125) / 0.065, (y - 0.212) / 0.114) +
     0.079 * hill((u - 0.21) / 0.35, (y + 0.439 - 0.146 * u) / 0.181);
-  // The entire bridge, rounded tip and the two wings are part of the face.
-  // The sharp turn under the nose leaves room for the philtrum.
+  // A continuous dorsum, keystone and tip. The nose projects forward at
+  // eye level, then turns down into the septum, with a tucked alar groove.
+  const centre = nose + 0.009 * Math.exp(-sq((y + 0.19) / 0.1));
   const bridge =
-    0.174 * Math.exp(-sq(nose / (0.134 + 0.019 * clamp(y * 4)))) * Math.exp(-sq((y + 0.03) / 0.278));
-  const bulb =
-    0.221 * Math.exp(-Math.pow(nose / 0.165, 2)) * Math.exp(-sq((y + 0.204) / (y < -0.204 ? 0.109 : 0.149)));
-  const wings = 0.187 * hill((u - 0.169) / 0.098, (y + 0.222) / 0.094);
-  const fold = 0.033 * hill((u - 0.264) / 0.043, (y + 0.231) / 0.086);
-  d += bridge + bulb + wings - fold - 0.041 * hill(u / 0.027, (y + 0.361) / 0.084);
+    0.278 *
+    Math.exp(
+      -sq(nose / (0.115 + 0.038 * clamp((y + 0.15) * 2.6))) - sq((y + 0.056) / (y < -0.056 ? 0.209 : 0.302)),
+    );
+  const planes = 0.067 * hill(nose / 0.218, (y + 0.042) / 0.222);
+  const point = 0.259 * hill(centre / 0.137, (y + 0.222) / (y < -0.222 ? 0.086 : 0.145));
+  const septum = 0.079 * hill(centre / 0.055, (y + 0.288) / 0.058);
+  const wings = 0.196 * hill((u - 0.17) / 0.083, (y + 0.224) / 0.082);
+  const nostril = 0.087 * hill((u - 0.148) / 0.049, (y + 0.27 - 0.225 * (u - 0.14)) / 0.026);
+  const fold = 0.037 * hill((u - 0.253) / 0.039, (y + 0.227) / 0.089);
+  d +=
+    bridge + planes + point + septum + wings - nostril - fold - 0.04 * hill(u / 0.027, (y + 0.361) / 0.084);
   // Laugh lines and a projecting chin.
   const line = 0.282 + 0.238 * Math.sin(clamp((-y - 0.195) * 3.1) * Math.PI * 0.61);
   d += 0.066 * hill(u / 0.396, (y + 0.558) / 0.139) + 0.065 * hill(u / 0.308, (y + 0.799) / 0.153);
@@ -552,6 +559,35 @@ function pigment() {
     ],
     0.012,
   );
+  // A warm rim over each cheek and a narrow light run along the bony bridge.
+  wash("#67241498", 0.136, -0.038, 0.08, 0.267, -0.28);
+  wash("#ffcd90b0", -0.009, 0.061, 0.061, 0.198, -0.09);
+  wash("#f29860b7", -0.02, -0.209, 0.151, 0.093);
+  wash("#6720129c", 0, -0.317, 0.197, 0.055);
+  for (const s of [-1, 1]) {
+    wash("#ffdc99aa", s * 0.515, -0.151, 0.179, 0.048, s * 0.34);
+    wash("#893a2b67", s * 0.574, -0.278, 0.145, 0.093, s * 0.38);
+    pen(
+      "#ffedb9",
+      [
+        [s * 0.358, -0.16],
+        [s * 0.463, -0.132],
+        [s * 0.52, -0.126],
+        [s * 0.574, -0.126],
+      ],
+      [0, 0.011, 0.006, 0],
+    );
+  }
+  pen(
+    "#ffe7a9",
+    [
+      [0.008, 0.158],
+      [-0.021, 0.096],
+      [-0.025, 0.028],
+      [-0.057, -0.064],
+    ],
+    [0.001, 0.012, 0.008, 0],
+  );
   // Nostrils, ridge, bridge highlights, and the broken contour around the alae.
   pen(
     ink,
@@ -860,8 +896,8 @@ function auricle(p: T.Object3D, s: number, mat: T.Material) {
   root.add(new T.Mesh(geometry(points, tri, undefined, uv), mat));
 }
 export function complexion(p: T.Object3D) {
-  const N = p.userData.compact ? 74 : 112,
-    M = p.userData.compact ? 71 : 106;
+  const N = p.userData.compact ? 90 : 140,
+    M = p.userData.compact ? 84 : 130;
   const vertices: number[] = [],
     triangles: number[] = [],
     uv: number[] = [];
@@ -871,7 +907,7 @@ export function complexion(p: T.Object3D) {
     const w = span(y);
     for (let j = 0; j < N; j++) {
       const t = j / N,
-        a = turn * (t - 0.095 * Math.sin(turn * t)),
+        a = turn * (t - 0.104 * Math.sin(turn * t)),
         x = w * Math.sin(a),
         z = layerZ(x, y, Math.cos(a));
       // Do not mirror the cheek strokes on the side or back of the jaw.

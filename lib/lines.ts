@@ -1,3 +1,4 @@
+import { intonation } from "./curtain.ts";
 import type { Board } from "./types.ts";
 import { amount } from "./types.ts";
 
@@ -27,6 +28,7 @@ export type Line = {
   gap: number;
   act: Acting;
   extra?: boolean;
+  delay?: number;
   target?: number;
 };
 export function line(text: string, speed = 1, pitch = 0.91, gap = 210, act: Acting = "explain"): Line {
@@ -115,20 +117,7 @@ export function lineKey(text: string) {
   return (id >>> 0).toString(36);
 }
 
-// Un jeu de scène commun à tout le salon, sans bavardage sur les choix ni le chrono.
-function response(g: Board): Line[] {
-  const seed = parseInt(lineKey(g.round), 36);
-  if (!g.won) {
-    if (g.n === 8) return [reactions.recul];
-    return [[], [reactions.recul], [reactions.surprise], [reactions.toux, reactions.pardon]][seed % 4];
-  }
-  if (g.phase === "end")
-    return g.won === 100 ? [reactions.bravo, reactions.rire] : [seed % 2 ? reactions.bravo : reactions.yosh];
-  if (g.skip) return [[reactions.ricanement], [reactions.yosh], [reactions.malice], []][seed % 4];
-  if (g.won === 1 || g.won * 3 <= g.total) return [seed % 2 ? reactions.surprise : reactions.recul];
-  return [[reactions.naruhodo], [], [], [reactions.question], [], [reactions.gorge]][seed % 6];
-}
-export function reading(g: Board, solo: boolean): Line[] {
+export function reading(g: Board, solo: boolean, perform = true): Line[] {
   if (g.phase === "lobby") return lobby;
   if (g.phase === "theme")
     return [
@@ -141,11 +130,16 @@ export function reading(g: Board, solo: boolean): Line[] {
   if (g.phase === "suspense") return suspense;
   if (g.phase === "think" || g.phase === "bet")
     return [line(g.question, 1.027, 0.94, 232, "question"), ...choices(g.options)];
+  // Only the optional line is timed to the fall. The actual answer,
+  // amount and fact are always read, even when reactions are off.
+  const cue = g.curtain;
   return [
+    ...(cue && g.quip && perform
+      ? [{ ...reaction(g.quip, intonation[cue.kind], 175), delay: 1000 * cue.impact }]
+      : []),
     lookAt(line(solution(g.correct), 1.035, 0.96, 128, "announce"), g.correct, g.options.length),
     line(g.options[g.correct], 0.976, 0.96, 306, "approve"),
-    ...response(g),
-    line(g.quip, 1.017, 0.94, 350, !g.won ? "sigh" : g.skip ? "challenge" : "present"),
+    ...(!cue && g.quip && perform ? [reaction(g.quip, g.won ? "present" : "sigh")] : []),
     ...(g.won
       ? [
           line(solo ? "Tu conserves…" : "Vous conservez…", 1, 0.87, 95, "aside"),

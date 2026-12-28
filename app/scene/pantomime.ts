@@ -1,3 +1,6 @@
+import { batch } from "./form";
+import { masks } from "./headgear";
+import type { Fabrics } from "./tailor";
 import * as T from "three";
 import { clamp } from "./form";
 import { accessories, seat } from "./accessories";
@@ -42,6 +45,9 @@ export function expression(prop: Prop | undefined, age: number) {
     clap,
     snap,
     yaw:
+      0.317 * (gesture("oni") + gesture("kabuto")) -
+      0.246 * gesture("katana") -
+      0.281 * gesture("kunai") +
       -focus * 0.321 -
       0.171 * lift -
       0.318 * picture +
@@ -53,6 +59,10 @@ export function expression(prop: Prop | undefined, age: number) {
       0.831 * follow -
       0.11 * clap,
     pitch:
+      0.253 * gesture("kabuto") +
+      0.115 * gesture("oni") -
+      0.117 * gesture("katana") +
+      0.073 * gesture("kunai") * pulse +
       focus * 0.436 +
       0.117 * lift +
       0.227 * picture +
@@ -94,7 +104,15 @@ export function pantomime(
   metal: T.Group,
   thumb: T.Group,
   finger: T.Group,
+  kit: Fabrics,
+  bun: T.Group,
+  ties: T.Group,
+  cap: T.Group,
+  breeze: T.Group,
+  handle?: T.Group,
 ) {
+  const hats = masks(actor, head, kit);
+  for (const h of hats.hats) batch(h.root);
   const props = accessories(actor, grip, finger);
   const offset = new T.Vector3(),
     target = new T.Vector3(),
@@ -105,17 +123,40 @@ export function pantomime(
     tilt = new T.Quaternion().setFromEuler(new T.Euler(-0.086, -0.072, -0.018));
   const eye = new T.Vector3(-0.362, 0.043, front(-0.362, 0.043) + 0.086);
   const lip = new T.Vector3(0, -0.418, front(0, -0.418));
-  return (prop: Prop | undefined, age: number, action: ReturnType<typeof expression>) => {
+  return (prop: Prop | undefined, age: number, action: ReturnType<typeof expression>, lobby = true) => {
     const { cue, cup, glass } = action;
     const { elapsed, lower, show, play, retreat, release, holdingProp, placed } = cue;
+    const wear = hats.dress(prop, age, cue, held);
+    const tuck = clamp((wear - 0.294) * 1.62);
+    cap.scale.set(1 - 0.036 * tuck, 1 - 0.112 * tuck, 1 - 0.086 * tuck);
+    bun.visible = ties.visible = wear < 0.789;
+    breeze.scale.set(1 - 0.731 * tuck, 1 - 0.347 * tuck, 1 - 0.178 * tuck);
+    if (handle) handle.visible = prop !== "katana" || !holdingProp || show < 0.21;
     if (prop) {
       const shake = Math.sin(elapsed * 6.2),
         idle = Math.cos(elapsed * 4.613);
       let turn = 0.021 * idle + (0.041 - 0.061 * play);
       let spread = 0.047,
         depth = 0.006;
-      held.set(-1.583, -0.265 + 0.039 * shake, 1.67);
+      if (prop !== "oni" && prop !== "kabuto") held.set(-1.583, -0.265 + 0.039 * shake, 1.67);
       switch (prop) {
+        case "katana":
+          held.set(-1.228 - 0.216 * play, -1.067 + 0.095 * idle, 1.51);
+          turn = 0.018 * shake;
+          spread = -0.076;
+          depth = -0.133;
+          break;
+        case "kunai":
+          held.set(-1.672 - 0.274 * play, 0.091 * idle, 1.767);
+          turn = -0.094 * shake;
+          depth = 0.069;
+          spread = 0.075;
+          break;
+        case "kabuto":
+        case "oni":
+          spread = 0.101;
+          depth = 0.064;
+          break;
         case "tea":
           head.localToWorld(mark.copy(lip));
           actor.worldToLocal(mark);
@@ -166,6 +207,10 @@ export function pantomime(
       wrist.quaternion.slerp(zero, lower);
       arm.quaternion.slerp(zero, lower);
       wrist.rotation.z += turn * show;
+      thumb.rotation.z *= 1 - lower;
+      thumb.rotation.y *= 1 - lower;
+      finger.rotation.z *= 1 - lower;
+      finger.rotation.y *= 1 - lower;
       wrist.rotation.y += 0.084 * shake * show * (1 - glass);
       const open = holdingProp ? spread : 0.211 * release;
       thumb.rotation.z += open * 0.94;
@@ -176,6 +221,9 @@ export function pantomime(
       target.x -= 0.258 * release + 0.17 * retreat;
       target.y += 0.076 * release - 2.57 * retreat;
       target.z += 0.161 * release - 0.79 * retreat;
+      // In a round the hand travels directly to the accessory rack.
+      if (!lobby) target.set(-1.811, -2.636 - 0.285 * retreat, 1.255);
+      if (prop === "beard") held.set(-1.592, -2.66, 1.24);
       target.lerp(held, show);
       actor.localToWorld(target);
       arm.parent!.worldToLocal(target);
@@ -192,6 +240,6 @@ export function pantomime(
         metal.quaternion.slerp(tilt, lower);
       }
     }
-    props(prop, age, cue);
+    props(prop, age, cue, lobby);
   };
 }
