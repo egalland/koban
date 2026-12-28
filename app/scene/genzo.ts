@@ -236,7 +236,12 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
         : scripted;
     const route =
       state.transfer !== undefined ? marks("beard", state.transfer, true) : marks(prop, showAge, lobby);
-    const act = expression(prop, route.age, movement.reading, movement.sip);
+    const act = expression(prop, route.age, movement.reading, movement.sip, movement.scan);
+    if (prop === "scroll" && state.phase === "theme" && act.cue.reading) {
+      // Hold the roll through a long vote, without freezing the wrists.
+      act.cue.reading.pulse += 0.34 * Math.sin(time * 1.39);
+      act.cue.reading.lift *= 0.75 + 0.167 * Math.sin(time * 2.08);
+    }
     const brush = styleBeard(prop === "beard" ? route.age : 0);
     const {
       quip: q,
@@ -454,7 +459,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
         1,
       ),
     );
-    whiskers.position.y = -0.322 + (height - 0.315) * 0.024;
+    whiskers.position.y = -0.322 + 0.042 * act.cup + (height - 0.315) * 0.024;
     whiskers.rotation.z =
       beat * 0.028 + mirth * emphasis * 0.042 + 0.023 * lag + 0.046 * cheek + 0.061 * play.tilt;
     jaw.position.y = -0.683 - (height - 0.315) * 0.097;
@@ -464,6 +469,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
         0.055 * nod -
         0.023 * beat +
         act.wind * 0.061 +
+        0.237 * act.cup +
         act.stroke * (0.117 - 0.103 * act.comb),
       7,
     );
@@ -474,7 +480,8 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
         0.044 * Math.sin(t * 1.37) +
         0.034 * lag -
         act.stroke * (0.051 + 0.119 * act.comb) +
-        act.wind * 0.104,
+        act.wind * 0.104 +
+        0.148 * act.cup,
       4,
     );
     if (t > cycle) {
@@ -722,7 +729,16 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     );
     knuckle.rotation.z += 0.034 * l;
     thenar.rotation.z -= 0.059 * l;
-    const wear = props.tick(time, prop, route, act.cue, lobby, state.transfer !== undefined);
+    const wear = props.tick(
+      time,
+      prop,
+      route,
+      prop === "scroll"
+        ? { ...act.cue, question: state.episode?.question, unroll: movement.unroll }
+        : act.cue,
+      lobby,
+      state.transfer !== undefined,
+    );
     if (ending && !prop) props.host(ending, time - age);
     const tuck = clamp((wear - 0.294) * 1.62);
     cap.scale.set(1 - 0.036 * tuck, 1 - 0.112 * tuck, 1 - 0.086 * tuck);
@@ -769,6 +785,14 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
       prop,
       waiting: movement.waiting,
       reading: movement.reading !== undefined,
+      action:
+        act.cup > 0.75
+          ? "sip"
+          : movement.scan !== undefined && movement.scan < 1
+            ? "read"
+            : prop && route.t >= 2.8
+              ? "show"
+              : "",
       verdictTime: time - age,
       hostEnding: isEnding(ending),
       present: play.active,

@@ -76,7 +76,7 @@ export const lobby = [
   line("Réunis ton équipe. Je prépare les trappes.", 1.01, 0.92, 224, "challenge"),
 ];
 export const mise = (last: boolean) => [
-  line(last ? "Une seule réponse. Tout, ou rien !" : "À vous de miser !", 1.036, 0.96, 165, "coin"),
+  line(last ? "Une seule réponse. Tout, ou rien !" : "À vous de miser !", 1.036, 0.96, 165, "rally"),
 ];
 export const hurry = [line("Cinq secondes !", 1.055, 1.02, 120, "rally")];
 export const suspense = [line("La bonne réponse est…", 1.075, 0.84, 450, "secret")];

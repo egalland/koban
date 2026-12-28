@@ -23,25 +23,13 @@ import {
   Swords,
   Trophy,
   Drama,
-  Smile,
 } from "lucide-react";
 import { read, save, useRoom, useVoice } from "@/lib/client";
 import { CAP, type Listing } from "@/lib/types";
 import { Kabuto, Torii, Mon, Coin } from "./marks";
 import Arena from "./arena";
-import Showcase, { Visit } from "./showcase";
 
-type Pop =
-  | "genzo"
-  | "scores"
-  | "create"
-  | "profile"
-  | "rules"
-  | "settings"
-  | "leave"
-  | "join"
-  | "invite"
-  | null;
+type Pop = "scores" | "create" | "profile" | "rules" | "settings" | "leave" | "join" | "invite" | null;
 const names = ["Rōnin", "Kitsune", "Tanuki", "Sakura", "Akira", "Kaede", "Kumo", "Tora", "Ren", "Yuki"];
 const labels = {
   lobby: "En attente",
@@ -151,15 +139,6 @@ export default function Home() {
   const { view: v, open, act, rooms, loading, offline } = room;
   const stats = useScores(v, pop === "scores");
   const voice = useVoice(v, room.seconds, notify);
-  useEffect(() => {
-    if (pop !== "genzo" || voice.lobby) return;
-    const id = window.setTimeout(() => show(null), 0);
-    return () => window.clearTimeout(id);
-  }, [pop, voice.lobby]);
-  const visit = () => {
-    voice.endVisit();
-    prompt("genzo");
-  };
   const host = v && v.me === v.people[0].id;
   useEffect(() => {
     const init = window.setTimeout(() => {
@@ -357,8 +336,7 @@ export default function Home() {
       {!v ? (
         <main>
           <section className="hero">
-            <Visit open={visit} />
-            {pop !== "settings" && pop !== "genzo" ? (
+            {pop !== "settings" ? (
               <div className={"painting onAir" + (voice.enabled ? " voiced" : "")}>
                 <Presenter voice={voice} phase="welcome" mood={0.72} portrait />
               </div>
@@ -498,7 +476,6 @@ export default function Home() {
         <Arena
           room={room}
           voice={voice}
-          visit={pop === "genzo" ? undefined : visit}
           share={sharing}
           scoreNotice={<ScoreNotice stats={stats} open={() => prompt("scores")} credit={v.credit} />}
           notify={notify}
@@ -506,7 +483,7 @@ export default function Home() {
           quit={() => room.leave()}
         />
       )}
-      {pop === "genzo" && voice.lobby && <Showcase voice={voice} close={hide} />}
+
       {pop === "scores" && (
         <Modal title="Palmarès du dojo" close={hide}>
           <Palmares stats={stats} nick={nick} home={!v} />
@@ -573,23 +550,14 @@ export default function Home() {
               <span className={"switch " + (voice.animated ? "on" : "")} aria-hidden="true" />
             </button>
           )}
-          <div className="samples">
-            <button type="button" className="ink" onClick={voice.preview}>
-              <Volume2 aria-hidden="true" />
-              {v ? "Relire la réplique" : "Écouter un extrait"}
-            </button>
-            {!v && !voice.chosen && voice.animated && (
-              <button
-                type="button"
-                className="ink red"
-                onClick={voice.encore}
-                title="Jouer une autre mimique de Genzō"
-              >
-                <Smile aria-hidden="true" />
-                Une mimique
+          {!v && (
+            <div className="samples">
+              <button type="button" className="ink" onClick={voice.preview}>
+                <Volume2 aria-hidden="true" />
+                Écouter un extrait
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </Modal>
       )}
       {pop === "profile" && (

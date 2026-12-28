@@ -1,3 +1,4 @@
+import { callAt, callLength, rally } from "../../lib/opening";
 import type { Box, Field, Frame, Draw, CoinPose } from "@/lib/placement";
 import { clip, rested, box } from "../../lib/placement";
 import { ended, type Point, type Phase } from "../../lib/types";
@@ -88,6 +89,8 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
     phase: Phase = "lobby",
     round = "",
     changedAt = 0,
+    callStart = -Infinity,
+    usedAt = Infinity,
     finish = 0,
     drag = "",
     hover = -2;
@@ -103,11 +106,16 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
       g = v.game;
     const quiet = reduced.matches;
     if (g.phase !== phase || round !== g.round) {
+      const elapsed = Math.max(0, v.now - g.since);
+      // Start on the same incoming phase as the line, even after an
+      // early validation. A reconnect late in the round stays unobtrusive.
+      callStart = g.phase === "bet" && elapsed < 1450 ? now - (phase === "think" ? 0 : elapsed) : -Infinity;
+      usedAt = Infinity;
       phase = g.phase;
       moved.clear();
       changedAt = now;
       resize = true;
-      finish = now + (ended(phase) ? 1900 : 330);
+      finish = Math.max(now + (ended(phase) ? 1900 : 330), callStart + 1000 * callLength(g.n === 8) + 60);
       if (round !== g.round) {
         round = g.round;
         moved.clear();
@@ -166,6 +174,11 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
       carry(local.point, real?.ids || local.ids, true, v.me);
     }
     if (inAir.length > 1) inAir.sort((a, b) => a.seat - b.seat);
+    const age = (now - callStart) / 1000;
+    if (local || hands.length || g.piles.some(Boolean)) usedAt = Math.min(usedAt, age);
+    frame.call = callAt(age, g.n === 8, quiet, usedAt);
+    const line = frame.call ? rally(frame.call.final) : "";
+    if (surface.dataset.call !== line) surface.dataset.call = line;
     frame.winning = done ? g.correct : -1;
     frame.time = quiet ? 0 : t;
     frame.emphasis =

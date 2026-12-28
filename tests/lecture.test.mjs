@@ -1,8 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { questions } from "../lib/questions.ts";
-import { programme, episodeOf, blocking, openingBets } from "../lib/interlude.ts";
-import { readingTime, presentation, material, trip, slot, scoreTime } from "../lib/stagecraft.ts";
+import { programme, wagerScene, episodeOf, blocking, openingBets } from "../lib/interlude.ts";
+import {
+  readingTime,
+  presentation,
+  material,
+  trip,
+  slot,
+  scoreTime,
+  scrollFrame,
+} from "../lib/stagecraft.ts";
 import { gestures, sampledReading, readingMouths, readingPoses } from "../lib/gesture.ts";
 import { empty } from "../lib/game.ts";
 const history = questions.find((q) => q.text.includes("prison parisienne"));
@@ -55,34 +63,33 @@ test("chaque ouverture du quiz sort un vrai objet, sans consulter les réponses"
     }
     assert.equal(openingBets(sample, 1, true).length, 1);
   }
-  assert.deepEqual([...seen].sort(), Object.keys(slot).sort());
+  assert.deepEqual([...seen], ["scroll"]);
 });
 test("la Bastille, trois secondes de réflexion, le parchemin reste déployé pendant la dernière proposition", () => {
   for (const talking of [true, false]) {
     const tick = player();
-    let rotation;
-    for (let i = 1; i <= 116; i++) {
+    for (let i = 1; i <= 96; i++) {
       const m = tick(0.1, {
         talking,
         acting: talking
-          ? { act: i < 41 ? "question" : "choice", target: i / 116, progress: (i % 10) / 10, energy: 0.5 }
+          ? { act: i < 41 ? "question" : "choice", target: i / 116, progress: i / 41, energy: 0.5 }
           : undefined,
       });
-      if (i < 4) continue;
       assert.equal(m.prop, "scroll");
+      if (talking && i < 41) assert.equal(m.scan, i / 41);
+      if (i > 50) assert.equal(m.scan, 1);
       const route = trip(m.prop, m.age, false);
-      if (i === 18) rotation = route.wheel.rotation;
-      if (i === 28) assert.notEqual(route.wheel.rotation, rotation);
-      if (i < 42) continue;
+      if (i < 5) continue;
       assert.ok(route.lift > 0.99 && route.closed === 1 && route.frame < 0.15);
       assert.equal(blocking(route.age).play, 1);
       const frame = sampledReading(m, talking ? 3 : 0, talking);
       assert.ok(frame >= 0 && frame < 24);
-      if (i === 93) assert.ok(presentation(m.reading, route.age, 0).show > 0.97);
+      if (i === 93) assert.ok(presentation(m.reading, route.age, 0).active > 0.97);
     }
-    assert.equal(tick(0.6, { phase: "bet" }).prop, "scroll");
-    assert.equal(tick(3.9, { phase: "bet" }).prop, undefined);
-    assert.equal(tick(3.9, { phase: "bet" }).prop, undefined);
+    assert.equal(tick(2.4).prop, undefined);
+    assert.equal(tick(0.6, { phase: "bet" }).prop, undefined);
+    assert.equal(tick(3.9, { phase: "bet" }).prop, "tea");
+    assert.equal(tick(3.9, { phase: "bet" }).prop, "tea");
   }
 });
 test("un joueur qui revient en cours de lecture retrouve l’objet au bon moment", () => {
@@ -91,7 +98,7 @@ test("un joueur qui revient en cours de lecture retrouve l’objet au bon moment
   const step = gestures();
   const late = step(30, { ...state, episode: e });
   assert.equal(late.prop, "scroll");
-  assert.ok(Math.abs(late.age - readingTime(9.3 - programme(e).delay)) < 0.001);
+  assert.ok(Math.abs(late.age - readingTime(3.84 + 9.3 * 0.82 + 0.59 * (9.3 - 9.08))) < 0.001);
   const second = gestures();
   second(0, state);
   second(0.35, state);
@@ -99,34 +106,69 @@ test("un joueur qui revient en cours de lecture retrouve l’objet au bon moment
   assert.equal(resume.prop, "scroll");
   assert.ok(Math.abs(late.age - resume.age) < 0.001);
 });
-test("la gorgée d’ouverture attend un silence, même si les options sont longues", () => {
+test("la préparation fait tourner la table pendant les thèmes, la lecture démarre page en main", () => {
+  const move = gestures(0.3);
+  const theme = { ...state, phase: "theme", episode: { ...episode, theme: "", question: "" } };
+  let m;
+  let rotation;
+  for (let i = 0; i < 80; i++) {
+    m = move(0.1 * i, theme);
+    assert.equal(m.prop, "scroll");
+    const route = trip(m.prop, m.age, false);
+    if (i === 12) rotation = route.wheel.rotation;
+    if (i === 22) assert.notEqual(route.wheel.rotation, rotation);
+  }
+  assert.equal(m.unroll, 0);
+  assert.equal(move(8, state).age, m.age);
+  assert.equal(move(8.57, state).unroll, 1);
+  const bet = { ...state, phase: "bet" };
+  assert.equal(move(8.64, bet).addressing, true);
+  const start = move(9.16, bet);
+  assert.equal(start.scan, 1);
+  assert.equal(start.prop, "scroll");
+  assert.ok(trip(start.prop, start.age, false).frame < 0.12);
+  move(9.88, { ...state, phase: "suspense" });
+  assert.equal(move(10.98, { ...state, phase: "suspense" }).addressing, false);
+  assert.ok(trip(m.prop, m.age, false).closed === 1);
+});
+test("la prise du papier suit le cylindre du bas pendant tout le déroulé", () => {
+  for (let i = 0; i < 130; i++) {
+    const p = scrollFrame(i / 130, i / 130, i * 0.03);
+    assert.ok(Math.abs(Math.hypot(p.gripX - p.centre, p.gripY - p.top + p.height) - 0.589 * p.width) < 1e-6);
+    assert.ok(Math.abs(p.gripZ - p.bottom - 0.039) < 1e-6);
+  }
+});
+test("le thé attend les mises et Genzō ne boit pas en parlant", () => {
   const food = { ...episode, round: "diner", theme: "Cuisine", question: "Quel est cet ingrédient ?" };
-  const tea = player();
-  const talking = { episode: food, talking: true };
-  const cup = tea(10.3, talking);
+  const movement = player();
+  const drink = { episode: food, phase: "bet", talking: false };
+  const delay = wagerScene(food).delay;
+  const before = movement(10.3, { episode: food, talking: true });
+  assert.equal(before.prop, "scroll");
+  assert.equal(before.sip, 0);
+  movement(1.7, { episode: food });
+  const cup = movement(delay + 5.1, { ...drink, talking: true });
   assert.equal(cup.prop, "tea");
   assert.equal(cup.sip, 0);
-  assert.ok(tea(0.6, { ...talking, talking: false }).sip > 0.76);
-  assert.equal(tea(0.8, { ...talking, talking: false }).sip, 0);
-  assert.equal(player()(11, talking).sip, 0);
+  assert.ok(movement(0.84, drink).sip > 0.9);
+  assert.equal(movement(0.3, { ...drink, talking: true }).sip, 0);
+  assert.equal(movement(8, drink).prop, undefined);
 });
-test("la commande locale fonctionne une fois par clic, même sur une question sans scène", () => {
-  for (const order of [1, 2]) {
-    const tick = player();
-    const round = { episode: { ...episode, order, n: order } };
-    const first = tick(9.25, round);
-    assert.equal(first.prop, order === 1 ? "scroll" : undefined);
-    const beta = { ...round, phase: "bet", talking: false };
-    tick(9, beta);
-    const click = { ...beta, repeatId: 1 };
-    assert.equal(tick(0.1, click).prop, "scroll");
-    assert.equal(tick(9, click).prop, "scroll");
-    assert.equal(tick(8, click).prop, undefined);
-    assert.equal(tick(8, click).prop, undefined);
-    assert.equal(tick(0.1, { ...click, repeatId: 2 }).prop, "scroll");
-    assert.equal(tick(2.78, { ...click, phase: "suspense", repeatId: 3 }).prop, undefined);
-    assert.equal(tick(0.1, { ...click, phase: "end", repeatId: 3 }).prop, undefined);
-  }
+test("une gorgée spontanée, jamais de redémarrage après une mise ou une reconnexion tardive", () => {
+  const tick = player(),
+    beta = { phase: "bet", talking: false };
+  tick(12);
+  const delay = wagerScene(episode).delay;
+  assert.equal(tick(1.1, beta).prop, undefined);
+  assert.equal(tick(delay + 4.4, beta).prop, "tea");
+  assert.equal(tick(0.4, beta).sip, 1);
+  assert.equal(tick(9, beta).prop, undefined);
+  assert.equal(tick(10, { ...beta, piles: [1, 0, 0] }).prop, undefined);
+  const late = gestures()(46, { ...state, ...beta, episode: { ...episode, elapsed: 24 } });
+  assert.equal(late.prop, undefined);
+  const reset = gestures();
+  reset(1, { ...state, ...beta });
+  assert.equal(reset(37, { ...state, ...beta }).prop, undefined);
 });
 test("la validation à tout instant de la lecture rend les mains libres avant le verdict", () => {
   for (const instant of [
@@ -158,7 +200,11 @@ test("la lecture progresse toujours vers la dépose et utilise les 24 poses par 
     const index = new Set();
     for (const reading of [...readingPoses, ...readingMouths]) {
       const age = readingTime(reading);
-      const sip = presentation(reading, scoreTime(age, prop), 1).sip;
+      const sip = presentation(
+        reading,
+        scoreTime(age, prop),
+        reading === 10.38 ? 1 : reading === 9.49 || reading === 11.27 ? 0.32 : 0,
+      ).sip;
       for (const mouth of [0, 2, 5]) index.add(sampledReading({ reading, prop, age, sip }, mouth, !!mouth));
     }
     assert.deepEqual(

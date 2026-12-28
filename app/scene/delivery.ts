@@ -1,6 +1,6 @@
 import * as T from "three";
 import { clamp } from "./form";
-import { ramp, bridge, type Steps, type Tool } from "../../lib/stagecraft";
+import { ramp, bridge, scrollFrame, type Steps, type Tool } from "../../lib/stagecraft";
 import type { Cue } from "./regalia";
 import { front } from "./complexion";
 
@@ -89,14 +89,17 @@ export function delivery(actor: T.Group, head: T.Group) {
         wristTwist = 0.202;
         break;
       case "tea": {
+        // Tilt towards the drinker about the near rim. That point stays
+        // on the moving lower lip even when the head tilts back.
+        const tilt = 0.073 - 0.427 * play + 0.042 * Math.sin(u * 7.19) * play;
+        angles(tilt, -0.13, -0.073 * play);
         inHead(face.copy(lip));
-        face.x -= 0.173;
-        face.y -= 0.367 + 0.019 * Math.sin(u * 9.27);
-        face.z = 1.897;
+        face.z += 0.179;
+        face.y += 0.003;
+        face.sub(local.set(0, 0.223, -0.385).applyQuaternion(final));
         end
-          .set(-1.249 + 0.422 * offer, -1.552 + 0.44 * salute + 0.068 * beat, 1.829 + 0.354 * offer)
+          .set(-1.141 + 0.454 * offer, -1.383 + 0.422 * salute + 0.055 * beat, 1.895 + 0.296 * offer)
           .lerp(face, play);
-        angles(0.166 - 0.855 * play + 0.048 * Math.sin(u * 9.27) * play, -0.13, -0.083 * play);
         wristTwist = 0.698;
         assisted = ramp(t, 1.965, 2.864);
         break;
@@ -134,14 +137,14 @@ export function delivery(actor: T.Group, head: T.Group) {
         // side of his face, with both hands still on the lacquer rods.
         if (reading) {
           end.set(
-            -1.862 - 0.269 * offer + 0.072 * idle,
-            -1.646 + 0.334 * salute + 0.351 * offer + 0.071 * beat,
-            1.923 + 0.336 * offer,
+            -2.084 - 0.277 * offer + 0.045 * idle,
+            -1.621 + 0.204 * salute + 0.578 * offer + 0.044 * beat,
+            1.989 + 0.296 * offer,
           );
           angles(
-            -0.234 + 0.283 * offer,
-            0.551 - 0.537 * offer + 0.047 * idle,
-            -0.134 + 0.222 * offer + 0.027 * beat,
+            0.354 - 0.395 * offer,
+            -0.336 + 0.36 * offer + 0.039 * idle,
+            -0.113 + 0.198 * offer + 0.022 * beat,
           );
         } else {
           end.set(
@@ -221,9 +224,8 @@ export function delivery(actor: T.Group, head: T.Group) {
     } else if (key === "tea") {
       relative(support, item, 0.054, -0.313, 0.019);
     } else if (key === "scroll") {
-      const f = clamp((m.lift - 0.59) * 1.295 + 0.52 * cue.play);
-      const unfold = 0.109 + 0.891 * f * f * (3 - 2 * f);
-      relative(support, item, 1.074, 0.798 - 1.485 * unfold, 0.039);
+      const page = scrollFrame(m.lift, cue.play, u, cue.unroll);
+      relative(support, item, page.gripX, page.gripY, page.gripZ);
     } else if (key === "clap") {
       relative(handle, item, -0.16, 0.116, 0.017);
       relative(support, item, 1.022, 0.127, 0.017);

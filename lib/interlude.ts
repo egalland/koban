@@ -58,40 +58,48 @@ export function episodeOf(
   now?: number,
 ): Episode {
   const elapsed =
-    phase === "think" && now !== undefined ? Math.max(0, Math.min(12, (now - since) / 1000)) : undefined;
+    now !== undefined && (phase === "theme" || phase === "think" || phase === "bet")
+      ? Math.max(0, (now - since) / 1000)
+      : undefined;
   return { round, show, n, theme, question, order: history.length + 1, elapsed };
 }
-// Le premier sujet se joue toujours avec un objet du plateau. Les apartés
-// suivants dépendent du nombre de questions réellement jouées, sauts compris.
-const intervals = [
-  [1, 3, 5, 7],
-  [1, 3, 6, 8],
-  [1, 4, 6, 8],
-  [1, 3, 5, 8],
-  [1, 4, 7],
-  [1, 3, 6],
-];
-export function accessory({ theme, question }: Episode) {
-  const cue = subject(theme, question);
-  if (cue === "butterfly") return theme === "Nature" ? "lens" : "fan";
-  if (cue === "beard") return "scroll";
-  return cue;
+// The same draw for the whole room, including a player joining mid-line.
+// It only uses the public episode. A skipped round does not spend a gesture.
+const draw = (e: Episode, beat: string) =>
+  parseInt(lineKey([beat, e.show || e.round, e.order || e.n].join("/")), 36);
+export function preparing(e: Episode) {
+  return !!e.round && ((e.order || e.n) === 1 || e.n === 8 || draw(e, "papier") % 10 < 4);
 }
-export function programme(episode: Episode): Interlude | undefined {
-  const { round, show, n, theme, question, order } = episode;
-  if (!round || !question || !theme || n < 1 || n > 8) return;
-  const number = order || n;
-  const ticket = parseInt(lineKey("dojo-" + (show || round)), 36);
-  if (!intervals[ticket % intervals.length].includes(number)) return;
-  const seed = parseInt(lineKey(round + "-" + n + "-" + theme), 36);
-  if (number === 1) return { prop: accessory(episode), phase: "think", delay: 0.21 };
-  const prop = seed % 5 === 0 ? props[(seed >>> 5) % props.length] : subject(theme, question);
-  const bet = prop === "tea" || prop === "beard" || (seed >>> 8) % 5 === 0;
-  return {
-    prop,
-    phase: bet ? "bet" : "think",
-    delay: bet ? 0.61 + ((seed >>> 12) % 133) / 100 : 0.21 + ((seed >>> 12) % 39) / 100,
-  };
+export function programme(e: Episode): Interlude | undefined {
+  if (!e.round || e.n < 1 || e.n > 8) return;
+  if (preparing(e)) return { prop: "scroll", phase: "think", delay: 0 };
+  if (!e.theme || !e.question) return;
+  const prop = subject(e.theme, e.question);
+  if (prop === "scroll") return { prop, phase: "think", delay: 0 };
+  // Leave rests between the larger acts. A cup never competes with the question.
+  if (prop === "tea" || prop === "beard" || draw(e, "sujet") % 10 < 4) return;
+  return { prop, phase: "think", delay: 0.26 + (draw(e, "entrée") % 68) / 100 };
+}
+
+export function wagerScene(e: Episode): Interlude | undefined {
+  if (!e.round || !e.theme || !e.question || e.n < 1 || e.n >= 8) return;
+  const turn = e.order || e.n;
+  const subjectProp = subject(e.theme, e.question);
+  const recent = programme(e)?.prop;
+  const ticket = draw(e, "pause");
+  // A first bowl, then a different pause in each group of three rounds.
+  // Leave the opening call and the last seconds entirely to the players.
+  const interval = Math.floor(turn / 3);
+  const visit = turn >= 3 && turn % 3 === draw({ ...e, order: 3 * interval }, "infusion") % 3;
+  const tea = turn === 1 || visit || (subjectProp === "tea" && turn > 2 && ticket % 2 === 0);
+  let prop: Prop;
+  if (tea) prop = "tea";
+  else if (subjectProp !== recent && subjectProp !== "tea" && ticket % 10 < 6) prop = subjectProp;
+  else if (ticket % 10 === 9) prop = (["beard", "fan", "butterfly", "lens"] as const)[(ticket >>> 6) % 4];
+  else return;
+  if (prop === recent) return;
+  const wait = turn === 1 ? 2.62 + ((ticket >>> 8) % 107) / 100 : 2.65 + ((ticket >>> 8) % 659) / 100;
+  return { prop, phase: "bet", delay: wait };
 }
 const smooth = (v: number) => {
   const x = Math.max(0, Math.min(1, v));
@@ -122,7 +130,7 @@ export function blocking(age: number) {
   };
 }
 // La scène ne doit jamais couvrir une lecture. Les apartés sont courts,
-// à l'ouverture des mises ou sur demande, et s'éteignent avec les réactions.
+// occasionnels et désactivés avec les réactions.
 export const asides: Record<Prop, string> = {
   butterfly: "Oh ! Une spectatrice clandestine…",
   tea: "Je m’accorde une gorgée.",
@@ -139,12 +147,12 @@ export const asides: Record<Prop, string> = {
 };
 export function asideFor(episode: Episode): Line[] {
   if (episode.n === 8) return [];
-  const sketch = programme(episode);
-  if (sketch?.phase !== "bet") return [];
+  const sketch = wagerScene(episode);
+  if (!sketch || draw(episode, "mot") % 4 !== 0 || (episode.order || episode.n) === 1) return [];
   return [comment(sketch.prop)];
 }
 export const asideDelay = (prop: Prop) =>
-  prop === "beard" || prop === "butterfly" ? 1.97 : prop === "tea" ? 2.44 : prop === "clap" ? 3.023 : 3.571;
+  prop === "beard" || prop === "butterfly" ? 1.97 : prop === "tea" ? 2.06 : prop === "clap" ? 3.023 : 3.571;
 export function comment(prop: Prop): Line {
   return {
     ...line(
@@ -162,9 +170,10 @@ export function comment(prop: Prop): Line {
 // sur le geste. Genzō a le temps de finir sa phrase avant de boire.
 export function openingBets(episode: Episode, speed: number, reactions: boolean): Line[] {
   const opening = mise(episode.n === 8);
-  const scene = programme(episode);
-  if (!reactions || episode.n === 8 || scene?.phase !== "bet") return opening;
+  const scene = wagerScene(episode);
+  const aside = reactions ? asideFor(episode) : [];
+  if (!scene || !aside.length) return opening;
   const offset = asideDelay(scene.prop);
   const gap = Math.max(150, Math.round(1000 * ((scene.delay + offset) * speed - 1.332)));
-  return [{ ...opening[0], gap }, ...asideFor(episode)];
+  return [{ ...opening[0], gap }, ...aside];
 }

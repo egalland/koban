@@ -1,3 +1,4 @@
+import type { Call } from "./opening.ts";
 import type { Carry } from "./gesture.ts";
 import type { Board, Point, View } from "./types.ts";
 import { freeIds } from "./coins.ts";
@@ -17,6 +18,7 @@ export type Field = { view: View; local: Pick | null; hover: number; carrying?: 
 export type Slot = Location & { w: number; angle: number; layer: number };
 export type CoinPose = Slot & { id: number; float: number; tilt: number; face: number; shade: number };
 export type Frame = {
+  call?: Call;
   doors: number[];
   winning: number;
   coins: CoinPose[];

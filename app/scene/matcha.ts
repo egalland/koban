@@ -226,9 +226,9 @@ export function tea(root: T.Group) {
   return (age: number, s: Cue) => {
     const sip = s.play;
     // The palm and bowl tip together. The liquid counter-rotates.
-    brew.rotation.x = -0.056 + 0.33 * sip + 0.017 * Math.sin(9.14 * age);
+    brew.rotation.x = -0.073 + 0.427 * sip + 0.013 * Math.sin(9.14 * age);
     brew.rotation.z = 0.038 + 0.07 * sip;
-    brew.position.y = 0.168 - 0.083 * sip - 0.017 * clamp((age - 3.19) * 2);
+    brew.position.y = 0.159 - 0.079 * sip - 0.024 * clamp((age - 7.19) * 2);
     brew.scale.z = 1 - 0.038 * sip;
     fumes.quaternion.copy(root.parent!.quaternion).invert();
     rise(age, sip);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { props, programme } from "../lib/interlude.ts";
+import { props, wagerScene } from "../lib/interlude.ts";
 import { gestures } from "../lib/gesture.ts";
 import { visits } from "../lib/visits.ts";
 import {
@@ -159,8 +159,7 @@ test("la validation des mises laisse le temps de ranger avant les trappes", () =
       }
   }
   const ep = { round: "tea", n: 1, theme: "Cuisine", question: "Quel est ce thé ?" };
-  for (let i = 0; i < 200 && programme(ep)?.prop !== "tea"; i++) ep.round = "tea" + i;
-  const plan = programme(ep);
+  const plan = wagerScene(ep);
   assert.equal(plan.prop, "tea");
   const advance = gestures(0.43);
   let t = 0;

@@ -5,7 +5,8 @@ import {
   duration,
   props,
   programme,
-  accessory,
+  wagerScene,
+  preparing,
   asideDelay,
   type Interlude,
   type Episode,
@@ -32,7 +33,6 @@ export type Stage = {
   verdict?: number;
   tossId?: number;
   sketchId?: number;
-  repeatId?: number;
   rehearsal?: boolean;
   onSurprise?: (prop: Prop) => void;
   episode?: Episode;
@@ -105,12 +105,15 @@ export function gestures(seed = Math.random()) {
   let returning = false,
     reading = false,
     position = 0,
-    repeated = 0,
+    seconds = 0,
+    readThrough = 0,
+    holdUntil = -1,
+    lastWord = 0,
+    sipAt = Infinity,
     sip = 0;
   let prior: readonly number[] | undefined;
   let handled = 0,
     lastSpoken = -20,
-    lastChoice = -20,
     surprise = 0,
     commentAt = Infinity,
     began = -50,
@@ -146,70 +149,95 @@ export function gestures(seed = Math.random()) {
       rollAt = -50;
       handled = state.tossId || 0;
     }
-    const round = episode?.question && episode.theme ? episode.round + "/" + episode.n : "";
-    const inPlay = current === "think" || current === "bet";
-    if (key !== round || !inPlay || quiet) repeated = state.repeatId || 0;
-    if (key !== round) {
-      if (inPlay && prop) prop = undefined;
-      key = round;
-      plan = episode ? programme(episode) : undefined;
-    }
-    if (phase !== current || reset) {
-      // The suspense already lasts 2.8 seconds. Use that time to clear
-      // the table without delaying the doors or starting the next line.
-      returning = !!prop && !reset && current === "suspense" && (phase === "bet" || phase === "think");
-      if (
-        !returning &&
-        !home &&
-        (phase === "welcome" ||
-          phase === "lobby" ||
-          current === "suspense" ||
-          current === "answer" ||
-          current === "end")
-      ) {
+    const inPlay = current === "theme" || current === "think" || current === "bet";
+    const round = episode?.round ? episode.round + "/" + episode.n : "";
+    const stageKey = round + "/" + current;
+    const change = key !== stageKey;
+    if (change) {
+      plan =
+        inPlay && episode
+          ? current === "bet"
+            ? wagerScene(episode)
+            : current === "theme" && !preparing(episode)
+              ? undefined
+              : programme(episode)
+          : undefined;
+      // The unrolled page remains in his hands across the cut from the
+      // choice of theme to the question. A very fast choice cuts straight
+      // to the reading shot, without waiting for the walk to the table.
+      const keep =
+        current === "think" && key === round + "/theme" && prop === "scroll" && plan?.prop === prop;
+      returning =
+        !!prop &&
+        !reset &&
+        ((current === "suspense" && (phase === "bet" || phase === "think")) ||
+          (current === "bet" && phase === "think"));
+      // If the host opens the bets midway through the question, look
+      // up over the page to give the signal before walking to the table.
+      lastWord = readThrough;
+      holdUntil =
+        returning && current === "bet" && prop === "scroll" && position > 4.45 && position < 6.5
+          ? time + (episode?.n === 8 ? 1.54 : 1.03)
+          : -1;
+      key = stageKey;
+      start = time - (inPlay ? (episode?.elapsed ?? 0) : 0);
+      if (keep && !quiet) {
+        began = start;
+        played = key;
+      } else if (!returning && !home) {
         prop = undefined;
-        commentAt = Infinity;
         began = -50;
+        commentAt = Infinity;
       }
+      readThrough = 0;
       phase = current;
-      start = time;
       watchUntil = -10;
       nearby = -10;
       prior = piles;
-      if (reset) {
-        launch = rollAt = -50;
-        // A tab can be suspended during a line. Resume the active gesture
-        // instead of marking it as played and losing the object altogether.
-        if (prop && inPlay && !quiet && !returning) {
-          began += dt;
-          if (reading && current === "think" && episode?.elapsed && plan)
-            began = Math.min(began, time - episode.elapsed + plan.delay);
-        } else prop = undefined;
-        commentAt = Infinity;
-        if (quiet) {
-          handled = state.tossId || 0;
-          surprise = state.sketchId || 0;
-        }
-      }
       if (time - launch > 1.8) next = time + (home ? 2.18 : phase === "bet" ? 9.12 : 5.9);
       if (home) nextSketch = time + 6.53 + seed * 2.2;
       rollNext = time + 1.232;
+    }
+    if (reset) {
+      launch = rollAt = -50;
+      // Resume at the room clock. A suspended tab must neither replay a
+      // scene nor drink the tea after the trap doors have opened.
+      if (quiet || returning || !inPlay) {
+        prop = undefined;
+        returning = false;
+      }
+      commentAt = Infinity;
+      if (quiet) {
+        handled = state.tossId || 0;
+        surprise = state.sketchId || 0;
+      }
     }
     const age = time - start;
     const fresh = a?.act !== cue || (a?.progress ?? 0) + 0.33 < token;
     cue = a?.act || "";
     token = a?.progress || 0;
-    if (cue === "question" || cue === "choice") lastChoice = time;
     const manual = lobby && (state.tossId || 0) !== handled;
     const special = home && (state.sketchId || 0) !== surprise;
-    if (prop) {
-      if (returning) position = finishStep(position, dt, prop);
-      else position = reading ? readingTime(time - began) : time - began;
+    const animate = () => {
+      if (!prop) return;
+      if (returning) {
+        if (time > holdUntil) position = finishStep(position, Math.min(dt, time - holdUntil), prop);
+      } else {
+        const elapsed = Math.max(0, time - began);
+        if (phase === "theme") seconds = Math.min(3.84, elapsed);
+        else if (reading && prop === "scroll" && phase === "think")
+          seconds = 3.84 + elapsed * 0.82 + 0.59 * Math.max(0, elapsed - 9.08);
+        else if (reading && prop === "tea")
+          seconds = elapsed + Math.min(3.61, Math.max(0, elapsed - 4.12) * 0.92);
+        else seconds = elapsed;
+        position = reading ? readingTime(seconds) : elapsed;
+      }
       if (position >= span(prop) - 1e-6) {
         prop = undefined;
         returning = false;
       }
-    }
+    };
+    animate();
     const atRest = time - launch > 1.87 && !prop;
     // Watch the hands on the same board the renderer sees. Alternate between
     // carriers in seating order, never using a name or the correct answer.
@@ -237,39 +265,30 @@ export function gestures(seed = Math.random()) {
           watch(time, index / Math.max(1, piles.length - 1), 0.82);
         }
       }
-      // Opening the bets early still leaves time to play this question's sketch.
-      // Let the last option finish before the tea bowl reaches his mouth.
-      const scheduled =
-        plan &&
-        key !== played &&
-        Math.max(age, phase === "think" ? (episode?.elapsed ?? 0) : 0) > plan.delay &&
-        !state.taunt &&
-        (phase === plan.phase || (phase === "bet" && plan.phase === "think")) &&
-        (plan.phase === "think" || plan.prop !== "tea" || time - lastChoice > 0.53);
-      const repeat = inPlay && episode && key && (state.repeatId || 0) !== repeated;
+      const scheduled = plan && key !== played && age >= plan.delay && !state.taunt;
       const rehearsal = home && state.rehearsal && cue === "question" && fresh;
       const idleTime = home && !state.exhibition && time >= nextSketch && time - lastSpoken > 0.85;
-      if (atRest && !manual && (special || repeat || scheduled || rehearsal || idleTime)) {
-        if (repeat) {
-          prop = plan?.prop ?? accessory(episode);
-          played = key;
-          repeated = state.repeatId || 0;
-        } else if (scheduled && plan) {
+      if (atRest && !manual && (special || scheduled || rehearsal || idleTime)) {
+        if (scheduled && plan) {
           prop = plan.prop;
           played = key;
-        } else if (rehearsal && !special) {
-          prop = "scroll";
-        } else {
+        } else if (rehearsal && !special) prop = "scroll";
+        else {
           surprise = state.sketchId || 0;
           prop = state.exhibit ?? props[idle % props.length];
           idle += 5;
         }
-        began = time - (state.quick && state.exhibition ? span(prop) - duration + 1.32 : 0);
-        reading = inPlay && material(prop) && (repeat ? plan?.phase !== "bet" : plan?.phase === "think");
-        if (reading && scheduled && plan && phase === "think" && episode?.elapsed)
-          began -= Math.max(0, episode.elapsed - plan.delay);
-        position = reading ? readingTime(time - began) : time - began;
+        began =
+          plan && scheduled
+            ? start + plan.delay
+            : time - (state.quick && state.exhibition ? span(prop) - duration + 1.32 : 0);
+        // A live interruption such as a bet takes priority. Start the
+        // reach naturally afterwards, except on late entry to the room.
+        if (scheduled && phase === "bet" && !change && !reset && time - began > 0.28) began = time;
+        reading = inPlay && material(prop) && (phase !== "bet" || prop === "tea");
         sip = 0;
+        sipAt = Infinity;
+        animate();
         commentAt = special ? time + asideDelay(prop) : Infinity;
         nextSketch = time + 21.4 + 5.23 * Math.sin(idle * 1.72);
         next = time + span(prop) + 5.9;
@@ -319,12 +338,27 @@ export function gestures(seed = Math.random()) {
         rollNext = time + 9.9 + 2.26 * Math.sin(time * 0.49);
       }
     }
-    // He can present a steaming bowl while speaking. Save the actual sip
-    // for a gap after the options, with enough time before the next cue.
+    // Follow the recording, including a change of playback speed. In
+    // silent play, let him scan the same page at a natural reading rate.
+    const addressing = prop === "scroll" && returning && phase === "bet" && holdUntil > 0;
+    const readingPage = prop === "scroll" && phase === "think" && !returning;
+    if (readingPage) {
+      const rate = Math.min(6.7, Math.max(2.42, (episode?.question.length ?? 62) / 15));
+      readThrough =
+        cue === "question"
+          ? token
+          : cue === "choice" && age > 0.84
+            ? 1
+            : Math.max(readThrough, bound(age / rate));
+    }
+    // Both hands support the cup. Bring it to the lips only on a silent
+    // beat, then lower it before a quip or a cut to the doors.
     if (reading && prop === "tea") {
       const elapsed = time - began;
-      const drink = !talking && !returning && elapsed > 9.76 && elapsed < 10.92 && time - lastSpoken > 0.13;
-      sip = bound(sip + Math.min(dt, 0.1) * (drink ? 1.84 : -2.02));
+      const silent = !talking && !returning && phase === "bet" && time - lastSpoken > 0.17;
+      if (silent && elapsed >= 4.59 && elapsed < 6.06 && !Number.isFinite(sipAt)) sipAt = time;
+      const drink = silent && time - sipAt < 1.32 && elapsed < 7.19;
+      sip = bound(sip + Math.min(dt, 0.14) * (drink ? 1.72 : talking ? -5.21 : -1.87));
     }
     prior = piles;
     const flight = toss(!lobby || quiet ? -30 : time - launch);
@@ -358,7 +392,14 @@ export function gestures(seed = Math.random()) {
       lean,
       prop: still ?? prop,
       age: still ? readingTime(9.25) : prop ? position : time - began,
-      reading: still ? 9.25 : prop && reading ? time - began : undefined,
+      reading: still ? 9.25 : prop && reading ? seconds : undefined,
+      scan: readingPage
+        ? readThrough
+        : addressing
+          ? lastWord + (1 - lastWord) * smooth(age / 0.273)
+          : undefined,
+      unroll: phase === "theme" ? 0 : readingPage ? smooth(age / 0.46) : 1,
+      addressing,
       sip: still ? 0 : smooth(sip),
       waiting: !!plan && !quiet && key !== played && inPlay,
     };
@@ -386,13 +427,19 @@ export function sampledReading(
   mouth: number,
   talking: boolean,
 ) {
-  const { age, reading, prop } = movement;
+  const { age, prop } = movement;
+  const reading = movement.addressing ? 9.34 : movement.reading;
   if (reading === undefined || !material(prop) || age < 4.1 || age > 6.89) return;
   if (talking && mouth > 1 && age > 4.57 && age < 6.5) {
     return readingPoses.length + 2 * nearest(reading, readingMouths) + (mouth === 2 || mouth === 3 ? 1 : 0);
   }
-  if (prop === "tea" && reading > 9.82 && reading < 11.62 && movement.sip < 0.24)
-    return reading < 10.7 ? 11 : 14;
+  if (prop === "tea") {
+    // The lip-contact poses are driven by the silent sip, not by the
+    // global timer. No mid-sentence drinking on the illustrated board.
+    if (!talking && movement.sip > 0.63) return 12;
+    if (!talking && movement.sip > 0.088) return reading < 10.1 ? 11 : 13;
+    if (reading > 9.12 && reading < 11.63) return reading < 10.7 ? 10 : 14;
+  }
   return nearest(reading, readingPoses);
 }
 export function sampledGesture(

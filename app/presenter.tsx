@@ -1,13 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, useLayoutEffect } from "react";
-import { read, save, type useVoice } from "@/lib/client";
+import type { useVoice } from "@/lib/client";
 import { span } from "@/lib/stagecraft";
 import { sampledCurtain } from "@/lib/acting";
 import { stills } from "@/lib/presence";
 import { gestures, sampledGesture, sampledReading } from "@/lib/gesture";
-import { PersonStanding, UserRound, Sparkles, RotateCcw } from "lucide-react";
-import { accessory, programme, props, type Episode } from "@/lib/interlude";
-import { shelf } from "@/lib/showcase";
+import { props, type Episode } from "@/lib/interlude";
+import { lettering } from "./scene/lettering";
 import type { Direction } from "./scene/theatre";
 type Voice = ReturnType<typeof useVoice>;
 export function Presenter({
@@ -33,33 +32,17 @@ export function Presenter({
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
     anchor = useRef<HTMLDivElement>(null);
-  const tossId = useRef(0),
-    sketchId = useRef(0),
-    repeatId = useRef(0);
-  const [nextTrick, setNextTrick] = useState(false);
-  const [whole, frame] = useState(() => read("camera") === "full");
   const preview = center && phase === "welcome";
-  const label = nextTrick ? "Demander une surprise à Genzō" : "Faire lancer son kōban à Genzō";
-  const sketch = episode && programme(episode);
-  const optional = phase === "bet" || (phase === "think" && !sketch);
-  const trick = optional && episode?.question ? (sketch?.prop ?? accessory(episode)) : undefined;
-  const item = shelf.findIndex(([key]) => key === trick);
-  const propLabel =
-    (sketch ? "Revoir le geste de Genzō" : "Demander un geste à Genzō") +
-    " · " +
-    (shelf[item]?.[1] ?? "Barbe");
   const cel = useRef<HTMLSpanElement>(null);
   const [mode, set] = useState<"wait" | "3d" | "flat">("wait");
   const state = useRef<Direction>({
     taunt: voice.taunt,
     curtain: voice.curtain,
     noCoin: !voice.lobby,
-    full: false,
     pose: voice.pose,
     direction: voice.direction,
     talking: voice.talking,
     rehearsal: preview && voice.rehearsal,
-    onSurprise: voice.onSurprise,
     mood,
     phase,
     piles,
@@ -68,7 +51,6 @@ export function Presenter({
   });
   useLayoutEffect(() => {
     state.current = {
-      full: whole && !portrait && !preview,
       taunt: voice.taunt,
       curtain: voice.curtain,
       noCoin: !voice.lobby,
@@ -76,7 +58,6 @@ export function Presenter({
       direction: voice.direction,
       talking: voice.talking,
       rehearsal: preview && voice.rehearsal,
-      onSurprise: voice.onSurprise,
       mood,
       phase,
       carrying,
@@ -85,7 +66,6 @@ export function Presenter({
       episode,
     };
   }, [
-    whole,
     portrait,
     carrying,
     voice.taunt,
@@ -95,7 +75,6 @@ export function Presenter({
     voice.direction,
     voice.talking,
     voice.rehearsal,
-    voice.onSurprise,
     preview,
     mood,
     phase,
@@ -112,18 +91,7 @@ export function Presenter({
     import("./scene/theatre")
       .then(({ theatre }) => {
         if (closed || !ref.current || !anchor.current) return;
-        dispose = theatre(
-          ref.current,
-          anchor.current,
-          () => ({
-            ...state.current,
-            tossId: tossId.current,
-            sketchId: sketchId.current,
-            repeatId: repeatId.current,
-          }),
-          fallback,
-          portrait,
-        );
+        dispose = theatre(ref.current, anchor.current, () => state.current, fallback, portrait);
         set("3d");
       })
       .catch(fallback);
@@ -135,6 +103,8 @@ export function Presenter({
   useEffect(() => {
     if (mode !== "flat" || !cel.current) return;
     const el = cel.current;
+    const page = lettering(el);
+    let lastPage: string | undefined;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const start = performance.now();
     let last = -1,
@@ -201,9 +171,6 @@ export function Presenter({
         ...direction,
         quiet,
         acting: cue,
-        tossId: tossId.current,
-        sketchId: sketchId.current,
-        repeatId: repeatId.current,
       });
       if (previous !== direction.phase) {
         previous = direction.phase;
@@ -216,7 +183,7 @@ export function Presenter({
       // visible until it has loaded, including on a slow connection.
       if (movement.reading !== undefined && movement.prop && detail.dataset.tool !== movement.prop) {
         detail.dataset.tool = movement.prop;
-        detail.src = "/lecture/" + movement.prop + ".webp?v=12";
+        detail.src = "/lecture/" + movement.prop + ".webp?v=13";
       }
       const close =
         detail.complete && detail.naturalWidth && movement.prop === detail.dataset.tool
@@ -262,7 +229,11 @@ export function Presenter({
                 : breathing !== undefined
                   ? 300
                   : 0);
-      if (last === key) return;
+      const question =
+        close !== undefined && movement.prop === "scroll" ? direction.episode?.question : undefined;
+      if (last === key && question === lastPage) return;
+      if (question || lastPage) page.print(close, question);
+      lastPage = question;
       last = key;
       el.classList.toggle("reading", close !== undefined);
       el.style.backgroundImage = close !== undefined ? "url(" + detail.src + ")" : "";
@@ -296,82 +267,22 @@ export function Presenter({
     const id = setInterval(render, 42);
     return () => {
       clearInterval(id);
+      page.close();
       reduced.removeEventListener("change", loadExtra);
       base.onload = approach.onload = leave.onload = extra.onload = life.onload = finale.onload = null;
     };
   }, [mode]);
   return (
-    <>
-      <div
-        data-playing={!voice.lobby || undefined}
-        className={"theatre " + mode + (center ? " center" : "")}
-        role="img"
-        aria-label="Maître Genzō sur la scène du dojo"
-      >
-        <div ref={anchor} className="actorSpace">
-          <span aria-hidden="true" ref={cel} className="cel" />
-        </div>
-        <canvas ref={ref} aria-hidden="true" />
+    <div
+      data-playing={!voice.lobby || undefined}
+      className={"theatre " + mode + (center ? " center" : "")}
+      role="img"
+      aria-label="Maître Genzō sur la scène du dojo"
+    >
+      <div ref={anchor} className="actorSpace">
+        <span aria-hidden="true" ref={cel} className="cel" />
       </div>
-      {mode !== "wait" && voice.lobby && (phase === "welcome" || phase === "lobby") && (
-        <button
-          type="button"
-          className="flipKoban"
-          aria-label={label}
-          title={label}
-          onClick={() => {
-            if (nextTrick) sketchId.current++;
-            else tossId.current++;
-            if (!preview) setNextTrick(!nextTrick);
-          }}
-        />
-      )}
-      {mode === "3d" && !preview && !portrait && (
-        <button
-          type="button"
-          className="actorZoom"
-          aria-label={whole ? "Voir Genzō en portrait" : "Voir Genzō en pied"}
-          title={whole ? "Portrait" : "En pied"}
-          onClick={() => {
-            save("camera", whole ? "bust" : "full");
-            frame(!whole);
-          }}
-        >
-          {whole ? <UserRound size={17} /> : <PersonStanding size={19} />}
-        </button>
-      )}
-      {mode !== "wait" && trick && (
-        <button
-          type="button"
-          className="actorProp"
-          title={propLabel}
-          aria-label={propLabel}
-          onClick={() => {
-            repeatId.current++;
-          }}
-        >
-          {sketch ? <RotateCcw size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
-          {item >= 0 && (
-            <i
-              aria-hidden="true"
-              style={{ backgroundPosition: ((item % 4) * 100) / 3 + "% " + Math.floor(item / 4) * 50 + "%" }}
-            />
-          )}
-          <span>{sketch ? "Revoir" : "Un geste"}</span>
-        </button>
-      )}
-      {mode !== "wait" && voice.lobby && preview && (
-        <button
-          type="button"
-          className="genzoTrick"
-          title="Demander un tour à Genzō"
-          onClick={() => {
-            sketchId.current++;
-          }}
-        >
-          <Sparkles aria-hidden="true" size={16} /> Une surprise
-        </button>
-      )}
-    </>
+      <canvas ref={ref} aria-hidden="true" />
+    </div>
   );
 }

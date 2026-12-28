@@ -1,3 +1,4 @@
+import { calligraphy } from "./calligraphy";
 import * as T from "three";
 import { group, renderer, batch, dispose, geometry, lights, studio, turn } from "./form";
 import type { Box, Draw, Frame } from "../../lib/placement";
@@ -282,6 +283,7 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void): Draw {
   };
   const atlas = load("/trappes.webp");
   const shine = flash(scene);
+  const title = calligraphy(scene);
   let places: Box[] = [];
   const apply = bullion(scene, load("/koban-or.webp"));
   let traps: ReturnType<typeof trap>[] = [];
@@ -296,6 +298,7 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void): Draw {
       dispose(stage, true);
       stage.clear();
       places = pits;
+      if (pits.length) title.prepare(pits.length === 2);
       traps = pits.map((p, i) => trap(stage, atlas, p, i));
       if (bank) holder(stage, bank);
     },
@@ -303,6 +306,7 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void): Draw {
       traps.forEach((update, i) => update(f.doors[i], f.emphasis, i === f.winning, i === f.hover));
       apply(f);
       shine(f.coins.length ? places[f.winning] : undefined, f.time);
+      title.render(places, f.call);
       r.render(scene, camera);
       canvas.dataset.ready = "true";
     },

@@ -1,6 +1,8 @@
+import { printCall } from "./edict";
 import type { Box, Draw } from "../../lib/placement";
 export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
   const ctx = canvas.getContext("2d")!;
+  const title = printCall(ctx);
   const texture = new Image(),
     coin = new Image();
   texture.onload = wake;
@@ -87,6 +89,7 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
         if (coin.naturalWidth) ctx.drawImage(coin, -c.w * 0.573, -c.w * 0.867, c.w * 1.146, c.w * 1.734);
         ctx.restore();
       }
+      title(pits, frame.call);
       canvas.dataset.ready = "true";
     },
     close() {

@@ -5,7 +5,11 @@ import { blocking } from "../../lib/interlude";
 
 import type { presentation } from "../../lib/stagecraft";
 
-export type Cue = ReturnType<typeof blocking> & { reading?: ReturnType<typeof presentation> };
+export type Cue = ReturnType<typeof blocking> & {
+  question?: string;
+  unroll?: number;
+  reading?: ReturnType<typeof presentation>;
+};
 export const shop = studio();
 const { strand, hoop, mesh, disk, ball, box } = shop;
 export const black = "~#22171d",

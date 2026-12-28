@@ -1,5 +1,7 @@
+import { writePage } from "./ink";
 import * as T from "three";
 import { group, clamp, geometry, turn } from "./form";
+import { scrollFrame } from "../../lib/stagecraft";
 import { fanPrint, landscape } from "./brocade";
 import { shop, bevel, cord, brass, black, gold, fire, lacquer, blue, ink, milk, type Cue } from "./regalia";
 
@@ -129,6 +131,71 @@ export function fan(root: T.Group) {
   };
 }
 
+// Re-ink the existing cloth only when the public question changes. The
+// underlying mountain print is still the cover while themes are on offer.
+function manuscript() {
+  const map = landscape();
+  const canvas = map.image as HTMLCanvasElement;
+  const c = canvas.getContext("2d")!;
+  const cover = document.createElement("canvas");
+  cover.width = canvas.width;
+  cover.height = canvas.height;
+  cover.getContext("2d")!.drawImage(canvas, 0, 0);
+  let last = "";
+  const write = (text = "") => {
+    if (text === last) return;
+    last = text;
+    c.drawImage(cover, 0, 0);
+    map.needsUpdate = true;
+    if (!text) return;
+    c.save();
+    const grain = c.createLinearGradient(36, 0, 604, 0);
+    grain.addColorStop(0, "#e5aa5e");
+    grain.addColorStop(0.13, "#fff0bc");
+    grain.addColorStop(0.87, "#fff4d0");
+    grain.addColorStop(1, "#df9a4a");
+    c.fillStyle = grain;
+    c.fillRect(37, 32, 566, 840);
+    c.globalAlpha = 0.19;
+    c.drawImage(cover, 42, 551, 556, 304, 42, 662, 556, 193);
+    c.globalAlpha = 1;
+    c.strokeStyle = "#aa561e";
+    c.lineWidth = 6;
+    c.strokeRect(51, 49, 538, 800);
+    c.strokeStyle = "#77451c";
+    c.lineWidth = 2;
+    c.strokeRect(63, 61, 514, 776);
+    c.fillStyle = "#b62812";
+    c.beginPath();
+    c.arc(320, 137, 54, 0, turn);
+    c.fill();
+    c.fillStyle = "#fff4c6";
+    for (let i = 0; i < 12; i++) {
+      const angle = (turn * i) / 12;
+      c.beginPath();
+      c.ellipse(320 + 25 * Math.cos(angle), 137 + 25 * Math.sin(angle), 17, 5.5, angle, 0, turn);
+      c.fill();
+    }
+    c.fillRect(312, 129, 16, 16);
+    c.fillStyle = "#a4501f";
+    for (const x of [98, 394]) c.fillRect(x, 135, 148, 4);
+    writePage(c, text);
+    c.translate(498, 758);
+    c.rotate(-0.143);
+    c.fillStyle = "#b52316";
+    c.fillRect(-42, -42, 84, 84);
+    c.strokeStyle = "#fff0c1";
+    c.lineWidth = 4;
+    c.strokeRect(-34, -34, 68, 68);
+    c.font = "bold 48px serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#fff0c1";
+    c.fillText("源", 0, 3, 56);
+    c.restore();
+  };
+  return { map, write };
+}
 export function kakemono(root: T.Group) {
   const top = group(root, 0.403, 0.798, -0.037);
   const ends = [group(top), group(top, 0, -1.489)];
@@ -193,10 +260,11 @@ export function kakemono(root: T.Group) {
     }
   }
   const geo = geometry(coords, indices, colors, uv);
+  const page = manuscript();
   const surface = mesh(
     top,
     geo,
-    new T.MeshBasicMaterial({ map: landscape(), side: T.DoubleSide, vertexColors: true }),
+    new T.MeshBasicMaterial({ map: page.map, side: T.DoubleSide, vertexColors: true }),
   );
   surface.userData.live = true;
   surface.frustumCulled = false;
@@ -205,14 +273,20 @@ export function kakemono(root: T.Group) {
   const tex = geo.getAttribute("uv") as T.BufferAttribute;
   for (const d of [vertices, paint, tex]) d.setUsage(T.DynamicDrawUsage);
   return (age: number, s: Cue) => {
-    const f = clamp((s.show - 0.59) * 1.295 + 0.52 * s.play);
-    const open = 0.109 + 0.891 * f * f * (3 - 2 * f);
-    const height = 1.485 * open,
-      breeze = Math.sin(s.elapsed * 5.762);
-    const tilt = 0.093 * Math.sin(s.elapsed * 5.762 - 0.62) * open;
-    const bottom = 0.114 * breeze * open;
+    page.write(s.question);
+    const {
+      open,
+      height,
+      bottom,
+      tilt,
+      top: level,
+      centre,
+      width,
+    } = scrollFrame(s.show, s.play, s.reading?.pulse ?? s.elapsed, s.unroll);
+    top.position.set(centre - 0.092, level, -0.037);
+    top.scale.x = width;
     ends[1].position.set(0, -height, bottom);
-    ends[1].rotation.set(-open * 13.9, 0, tilt, "ZXY");
+    ends[1].rotation.set(-open * 13.9, 0, tilt * width, "ZXY");
     for (let j = 0; j <= ny; j++) {
       const t = j / ny;
       const ripple = age * 6.468 - 5.73 * t;
@@ -221,8 +295,8 @@ export function kakemono(root: T.Group) {
         const u = i / nx,
           x = (u - 0.5) * 1.075,
           k = j * (nx + 1) + i;
-        const z = bottom * t + 0.048 + 0.173 * bow * (0.49 + 0.44 * Math.sin(ripple) - 0.65 * x * x);
-        vertices.setXYZ(k, x * (1 - 0.016 * bow), -t * height + x * tilt * t * t, z);
+        const z = bottom * t + 0.048 + 0.092 * bow * (0.49 + 0.44 * Math.sin(ripple) - 0.65 * x * x);
+        vertices.setXYZ(k, x * (1 - 0.016 * bow), -t * height + x * tilt * width * t * t, z);
         tex.setXY(k, u, 1 - t * open);
         const shade =
           (0.896 + 0.107 * Math.cos(ripple) * bow + 0.054 * Math.sin(t * 18 + age * 3) * x) *
@@ -232,9 +306,6 @@ export function kakemono(root: T.Group) {
       }
     }
     vertices.needsUpdate = paint.needsUpdate = tex.needsUpdate = true;
-    top.position.y = 0.054 + open * 0.728;
-    top.rotation.z = 0.056 * Math.sin(age * 4.85);
-    top.rotation.y = 0.089 * Math.sin(age * 3.38);
     fringe.rotation.z = 0.24 - 0.224 * Math.cos(age * 7.31);
     tie.rotation.x = -0.128 - 0.23 * Math.sin(age * 6.17);
   };

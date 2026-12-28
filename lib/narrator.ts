@@ -1,4 +1,4 @@
-import { lineKey, type Line, type Performance } from "./lines";
+import { lineKey, mise, type Line, type Performance } from "./lines";
 import { tempo } from "./tempo";
 export { welcome, mise, hurry, reading, type Line } from "./lines";
 
@@ -64,6 +64,15 @@ export class Narrator {
   private asidePending = false;
   get canQuip() {
     return !this.active || this.asidePending;
+  }
+  prepareMise(final: boolean) {
+    if (this.voice) return;
+    void score()
+      .then((sheet) => {
+        const entry = sheet[lineKey(mise(final)[0].text)];
+        if (entry) return pack(entry[0]);
+      })
+      .catch(() => {});
   }
   prepareBanter() {
     if (!this.voice && this.reactions) {

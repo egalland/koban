@@ -145,6 +145,9 @@
 .theatre.flat canvas {
   display: none;
 }
+.theatre.flat .cel.reading canvas.lettering {
+  display: block;
+}
 .lobbyHost {
   height: clamp(140px, 22vh, 232px);
   max-width: 780px;
@@ -351,10 +354,6 @@ button.actingToggle[aria-pressed="true"] {
   color: #a72413;
   line-height: 1.1;
   margin-bottom: 6px;
-}
-.repeat {
-  border-radius: 50%;
-  background: #c4471a11;
 }
 .gauge {
   position: absolute;
@@ -934,10 +933,6 @@ button.actingToggle[aria-pressed="true"] {
   .source span {
     gap: 4px;
   }
-  .repeat {
-    width: 22px;
-    height: 21px;
-  }
   .themePanel {
     padding: 18px 0;
   }
@@ -1381,10 +1376,6 @@ button.actingToggle[aria-pressed="true"] {
     gap: 3px;
     margin-bottom: 1px;
   }
-  .repeat {
-    width: 17px;
-    height: 17px;
-  }
   .speaker .gauge {
     display: flex;
     position: absolute;
@@ -1630,80 +1621,6 @@ button.actingToggle[aria-pressed="true"] {
   background: linear-gradient(90deg, #fff3e1a3, transparent 53%);
   pointer-events: none;
 }
-.genzoTrick {
-  display: none;
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  z-index: 2;
-  gap: 5px;
-  align-items: center;
-  font-size: 0.875rem;
-  font-weight: 700;
-  min-height: 38px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  border: 1px solid #ffc777;
-  background: #391d16f5;
-  color: #fff1cc;
-  box-shadow: 0 2px 6px #260b0c40;
-}
-@container (max-width: 397px) {
-  .genzoTrick {
-    justify-content: center;
-    flex-direction: column;
-    right: 6px;
-    bottom: 6px;
-    width: clamp(68px, 26%, 88px);
-    padding: 5px 3px;
-    gap: 2px;
-    font-size: 0.8125rem;
-    line-height: 1.06;
-    text-align: center;
-    text-wrap: balance;
-  }
-}
-.genzoTrick svg {
-  color: #ffd366;
-}
-.previewHost .genzoTrick:is(:hover, :focus-visible) {
-  background: #9e291c;
-  color: white;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .theatre:not(.flat):has(canvas[data-ready]) ~ .genzoTrick,
-  .theatre.flat:has(.cel[data-gestures]) ~ .genzoTrick {
-    display: flex;
-  }
-}
-.flipKoban {
-  display: none;
-  position: absolute;
-  height: 84%;
-  left: 50%;
-  translate: -50% 0;
-  top: 6%;
-  width: min(80%, 414px);
-  border-radius: 42%;
-  z-index: 1;
-}
-.painting.onAir .flipKoban {
-  width: 45%;
-  left: 73%;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .theatre:not(.flat):has(canvas[data-ready]) + .flipKoban,
-  .theatre.flat:has(.cel[data-gestures]) + .flipKoban {
-    display: block;
-  }
-  .hero > .wrap,
-  .hero .intro {
-    pointer-events: none;
-  }
-  .hero .intro > * {
-    pointer-events: auto;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .painting.onAir:not(.voiced):has(.theatre :is(canvas, .cel)[data-ready]) {
     background: url(/genzo.webp) 62% top / cover no-repeat;
@@ -1721,9 +1638,6 @@ button.actingToggle[aria-pressed="true"] {
     left: 48%;
     top: 0;
   }
-  .painting.onAir .flipKoban {
-    left: 77%;
-  }
 }
 @media (max-width: 760px) {
   .painting.onAir {
@@ -1734,12 +1648,6 @@ button.actingToggle[aria-pressed="true"] {
   }
   .painting.onAir .actorSpace::after {
     left: 51%;
-  }
-  .painting.onAir .flipKoban {
-    left: 50%;
-    width: 79%;
-    height: 68%;
-    top: 4%;
   }
   .painting.onAir:after {
     background: none;
@@ -1771,9 +1679,6 @@ button.actingToggle[aria-pressed="true"] {
 }
 .speakerName {
   font-weight: inherit;
-}
-.source .repeat {
-  flex-shrink: 0;
 }
 .source .quip {
   display: flex;
@@ -1834,90 +1739,6 @@ button.actingToggle[aria-pressed="true"] {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-.actorZoom {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  height: 34px;
-  width: 34px;
-  border: 1px solid #deb372;
-  color: #ffe19c;
-  background: #251915dc;
-  border-radius: 50%;
-  z-index: 1;
-  box-shadow: 0 2px 6px #38161242;
-}
-.actorProp {
-  position: absolute;
-  left: 51px;
-  bottom: 10px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 11px 0 4px;
-  height: 34px;
-  color: #ffe19c;
-  background: #251915eb;
-  border: 1px solid #deb372;
-  box-shadow: 0 2px 6px #38161242;
-  border-radius: 20px;
-  font-size: 0.78rem;
-  font-weight: 750;
-  z-index: 1;
-}
-.theatre.flat ~ .actorProp {
-  left: 10px;
-}
-.actorProp i {
-  width: 31px;
-  height: 23px;
-  background: url(/accessoires.webp?v=11) no-repeat 0 0 / 400% 300%;
-}
-.actorProp svg {
-  margin: 0 4px;
-}
-.actorProp:has(i) svg {
-  display: none;
-}
-.theatre:has([data-prop]:not([data-prop=""])) ~ .actorProp {
-  display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .actorProp {
-    display: none;
-  }
-}
-.actorProp:hover:not(:disabled),
-.actorZoom:hover:not(:disabled) {
-  background: var(--red);
-  color: white;
-}
-@media (max-width: 760px), (max-height: 488px) {
-  .speaker .actorZoom {
-    left: calc(var(--spot) - 30px);
-  }
-  .actorProp {
-    left: 5px;
-    bottom: 5px;
-    height: 29px;
-    width: 29px;
-    justify-content: center;
-    padding: 0;
-  }
-  .actorProp:has(i) svg {
-    display: block;
-  }
-  .actorProp i,
-  .actorProp span {
-    display: none;
-  }
-  .actorZoom {
-    left: 5px;
-    bottom: 5px;
-    height: 29px;
-    width: 29px;
   }
 }
 /* The samurai and his turntable share the right half of the title card. */

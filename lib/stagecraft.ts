@@ -143,6 +143,31 @@ export function finishStep(elapsed: number, dt: number, prop?: Prop) {
   }
   return Math.min(last, elapsed + dt * (1.884 + 1.53 * bridge(elapsed, 1.975, 2.77, 4.412, 5.344)));
 }
+// The cloth, the roller and the supporting palm share exactly the same
+// hinge, including the small rotation caused by pulling on the tassel.
+export function scrollFrame(lift: number, play: number, pulse: number, unroll = 1) {
+  const f = limit((lift - 0.59) * 1.295 + 0.52 * play) * (0.32 + 0.68 * unroll);
+  const open = 0.109 + 0.891 * f * f * (3 - 2 * f);
+  const height = 1.836 * open,
+    top = 0.064 + height * 0.495;
+  const tilt = 0.064 * Math.sin(pulse * 3.462 - 0.62) * open;
+  const bottom = 0.092 * Math.sin(pulse * 3.462) * open;
+  const centre = 0.694,
+    width = 1.386;
+  const end = 0.589 * width;
+  return {
+    open,
+    height,
+    top,
+    tilt,
+    bottom,
+    centre,
+    width,
+    gripX: centre + end * Math.cos(tilt),
+    gripY: top - height + end * Math.sin(tilt),
+    gripZ: bottom + 0.039,
+  };
+}
 // The previous station is the new starting point, even when a visitor
 // goes from a prop to a reaction, an idle pose, and another prop.
 export function carousel() {

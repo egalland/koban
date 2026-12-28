@@ -4,6 +4,7 @@ import { strict as assert } from "node:assert";
 import { gestures, spring, toss, sampledGesture } from "../lib/gesture.ts";
 import {
   programme,
+  wagerScene,
   props,
   asideFor,
   openingBets,
@@ -201,36 +202,64 @@ test("la pièce est calée avant de relâcher les doigts et tenue de nouveau ava
   assert.equal(advance(3, { sketchId: 1, tossId: 1 }).flight.height, 0);
   assert.ok(advance(duration - 3.92 + 0.76, { sketchId: 1, tossId: 1 }).flight.height > 0.96);
 });
-test("le programme est commun au salon et laisse des questions entières sans sketch, même avec les sauts", () => {
-  const ever = new Set();
+test("les choix du salon dépendent uniquement du sujet et du tirage commun, y compris avec les sauts", () => {
+  const ever = new Set(),
+    pauses = new Set();
+  const topics = [
+    "insecte",
+    "film",
+    "soleil",
+    "musique",
+    "samouraï",
+    "microscope",
+    "légende",
+    "bataille",
+    "ninja",
+    "thé",
+    "roman",
+    "rien",
+  ];
+  let emptyStage = 0;
   for (let game = 0; game < 384; game++) {
-    let count = 0,
-      last = -2;
     for (let n = 1; n <= 8; n++) {
       const data = {
         round: "carte" + game + "-" + n,
         show: "partie" + game,
         n,
-        theme: "Nature",
-        question: "Quel est cet insecte ?",
+        theme: "Insolite",
+        question: "Quel sujet ? " + topics[game % topics.length],
       };
-      const s = programme(data);
-      assert.deepEqual(s, programme({ ...data, correct: 1, options: ["x", "y"], piles: [10, 0] }));
-      if (!s) {
-        assert.deepEqual(asideFor(data), []);
-        continue;
+      const altered = { ...data, correct: 1, options: ["x", "y"], piles: [10, 0] };
+      const s = programme(data),
+        b = wagerScene(data);
+      assert.deepEqual(s, programme(altered));
+      assert.deepEqual(b, wagerScene(altered));
+      if (s) {
+        assert.equal(s.phase, "think");
+        assert.notEqual(s.prop, "tea");
+        ever.add(s.prop);
       }
-      ever.add(s.prop);
-      assert.ok(n - last > 1);
-      last = n;
-      count++;
+      if (b) {
+        assert.equal(b.phase, "bet");
+        assert.notEqual(b.prop, s?.prop);
+        assert.ok(b.delay >= 1.5 && b.delay < 9.25);
+        ever.add(b.prop);
+      }
+      if (!s && !b) emptyStage++;
+      if (n === 1) {
+        assert.equal(s.prop, "scroll");
+        assert.equal(b.prop, "tea");
+        pauses.add(b.delay);
+      }
+      if (n === 8) assert.equal(b, undefined);
       const aside = asideFor(data);
-      if (s.phase === "think" || n === 8) assert.deepEqual(aside, []);
-      else assert.ok(aside.length === 1 && aside[0].extra);
+      if (!b || n === 1 || n === 8) assert.deepEqual(aside, []);
+      if (aside.length) assert.ok(aside[0].extra && aside.length === 1);
     }
-    assert.ok(count === 3 || count === 4);
   }
-  assert.equal(ever.size, props.length);
+  assert.ok(emptyStage > 0);
+  assert.ok(pauses.size > 30);
+  assert.deepEqual([...ever].sort(), [...props].sort());
   const g = empty(),
     p = { id: "hana", name: "Hana", color: 0 };
   play(g, [p], p, { action: "start", round: g.round }, 0);
@@ -262,55 +291,49 @@ test("les objets répondent seulement au thème et aux mots prononcés dans la q
   ])
     assert.equal(subject(theme, q), mode);
   const move = simulateStage(),
-    episode = { show: "a", round: "numéro", n: 1, theme: "Nature", question: "Quel insecte ?" };
-  for (let i = 0; i < 128 && programme(episode)?.phase !== "think"; i++)
+    episode = { show: "a", round: "numéro", n: 2, theme: "Sciences", question: "Quelle planète ?" };
+  for (let i = 0; i < 256 && programme(episode)?.prop !== "lens"; i++)
     episode.round = episode.show = "scène" + i;
-  assert.equal(programme(episode)?.phase, "think");
+  assert.equal(programme(episode)?.prop, "lens");
   const stage = { phase: "think", episode };
   assert.equal(move(0.12, stage).prop, undefined);
-  assert.equal(move(2.35, stage).prop, programme(episode).prop);
+  assert.equal(move(2.35, stage).prop, "lens");
   const atThree = move(duration, stage);
   assert.equal(atThree.prop, "lens");
-  assert.ok(atThree.reading > 9);
+  assert.ok(atThree.reading > 8.5);
   assert.equal(move(1.5, stage).prop, "lens");
-  assert.equal(move(5.2, { ...stage, phase: "bet" }).prop, undefined);
+  assert.notEqual(move(4.5, { ...stage, phase: "bet" }).prop, "lens");
 });
 
-test("l'extrait déplie une estampe et une mise anticipée conserve l'intermède sans le rejouer", () => {
+test("une mise anticipée libère le parchemin pour le thé sans rejouer la scène", () => {
   const move = simulateStage();
   const question = { act: "question", progress: 0.21, energy: 0.6 };
   assert.equal(move(0.07, { rehearsal: true, talking: true, acting: question }).prop, "scroll");
   assert.equal(move(2.4, { talking: true }).prop, "scroll");
-  const board = { n: 1, theme: "Histoire", question: "Quel siècle ?", show: "genzo16", round: "act" };
-  for (let i = 0; i < 128 && programme(board)?.phase !== "think"; i++) board.round = "act" + i;
-  assert.equal(programme(board)?.phase, "think");
+  const episode = { n: 1, theme: "Histoire", question: "Quel siècle ?", show: "genzo16", round: "act" };
   const bet = simulateStage();
-  bet(0.087, { phase: "think", episode: board });
-  const state = { phase: "bet", episode: board };
-  assert.equal(bet(2.13, state).prop, programme(board).prop);
-  assert.equal(bet(10, state).prop, "scroll");
-  assert.equal(bet(4, state).prop, undefined);
+  assert.equal(bet(0.087, { phase: "think", episode }).prop, "scroll");
+  const state = { phase: "bet", episode };
+  assert.equal(bet(0.15, state).prop, "scroll");
+  assert.equal(bet(4, state).prop, "tea");
+  assert.equal(bet(5, state).prop, "tea");
+  assert.equal(bet(9, state).prop, undefined);
   assert.equal(bet(18, state).prop, undefined);
 });
-test("la gorgée attend la dernière option et l’aparté s’achève avant de boire", () => {
+test("l’annonce des mises est prioritaire et l’aparté éventuel se termine avant la gorgée", () => {
   const board = { n: 3, theme: "Cuisine", question: "Le thé vert ?", show: "genzo16", round: "act" };
-  for (let i = 0; i < 128 && programme(board)?.prop !== "tea"; i++) board.show = board.round = "soir" + i;
-  assert.equal(programme(board)?.phase, "bet");
-  assert.equal(programme(board)?.prop, "tea");
-  const stage = { phase: "bet", episode: board };
-  const move = simulateStage();
-  assert.equal(
-    move(3.21, { ...stage, talking: true, acting: { act: "choice", progress: 0.4, energy: 0.6 } }).prop,
-    undefined,
-  );
-  assert.equal(move(0.64, stage).prop, "tea");
+  for (let i = 0; i < 1000 && !(wagerScene(board)?.prop === "tea" && asideFor(board).length); i++)
+    board.show = board.round = "soir" + i;
+  assert.equal(wagerScene(board)?.prop, "tea");
   for (const speed of [0.8, 1, 1.3]) {
     const [opening, aside] = openingBets(board, speed, true);
+    assert.equal(opening.text, "À vous de miser !");
     assert.ok(aside.extra && aside.text.includes("gorgée"));
     const end = (1.332 + opening.gap / 1000) / speed + 1.224;
-    assert.ok(end < programme(board).delay + 4.282);
+    assert.ok(end < wagerScene(board).delay + 4.282);
     assert.equal(openingBets(board, speed, false).length, 1);
   }
+  assert.equal(openingBets({ ...board, n: 8 }, 1, true)[0].text, "Une seule réponse. Tout, ou rien !");
 });
 
 test("une surprise demandée peut faire parler Genzō une seule fois sans interrompre une lecture", () => {

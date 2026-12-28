@@ -23,7 +23,6 @@ export type Direction = {
   verdict?: number;
   tossId?: number;
   sketchId?: number;
-  repeatId?: number;
   rehearsal?: boolean;
   onSurprise?: (prop: Prop) => void;
   episode?: Episode;
@@ -316,6 +315,7 @@ export function theatre(
     const route = run(t, { ...data, pose, acting: data.direction?.(), tx: px, ty: py, quiet });
     const prop = route.prop ?? (route.waiting ? "pending" : "");
     if (canvas.dataset.prop !== prop) canvas.dataset.prop = prop;
+    if (canvas.dataset.action !== route.action) canvas.dataset.action = route.action;
     // The title and question never move. Track the stand within the
     // presenter's allocation, then return to the portrait for his line.
     const wide = framing;

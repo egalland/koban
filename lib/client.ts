@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Command, Listing, Point, Reply, Session, View } from "./types";
 import { Narrator, reading, welcome, hurry, frenchVoices } from "./narrator";
-import { openingBets, episodeOf, comment, type Prop } from "./interlude";
+import { openingBets, episodeOf } from "./interlude";
 import { banterLine } from "./banter";
-import { encores, quizPreview, type Line } from "./lines";
+import { quizPreview, type Line } from "./lines";
 
 const sessionKey = "koban.salons.1";
 const lastAside = "koban.rire.1";
@@ -324,7 +324,6 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       document.removeEventListener("keydown", n.unlock, true);
     };
   }, [n, enabled]);
-  const previewIndex = useRef(0);
   function perform(lines: Line[]) {
     if (!enabled) {
       on(true);
@@ -332,19 +331,12 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     }
     n.speak(lines);
   }
-  function replay() {
-    perform(v ? reading(v.game, v.solo) : welcome);
-  }
-  function encore() {
-    if (v || !animated || chosen) return;
-    perform(encores[previewIndex.current++ % encores.length]);
-  }
   function toggle() {
     if (enabled) {
       n.stop();
       on(false);
       save("voice", "0");
-    } else replay();
+    } else perform(v ? reading(v.game, v.solo) : welcome);
   }
   const cue = v ? v.id + v.game.round + v.game.phase : "";
   const reveal = v && (v.game.phase === "answer" || v.game.phase === "end") ? v.game.curtain : undefined;
@@ -404,6 +396,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     }
     if (!enabled || !v) return;
     if (v.game.phase === "think" || v.game.phase === "bet") n.prepareBanter();
+    if (v.game.phase === "theme" || v.game.phase === "think") n.prepareMise(v.game.n === 8);
     if (
       v.game.phase === "suspense" &&
       quip &&
@@ -427,7 +420,6 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
           n.speed,
           n.reactions && !n.voice && !matchMedia("(prefers-reduced-motion: reduce)").matches,
         ),
-        true,
       );
     else {
       const current = !showId || firstCurtain.current === showId;
@@ -475,9 +467,6 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     curtain: animated && showId && unfolding === showId ? reveal : undefined,
     taunt: animated && teaseId && caption === teaseId ? quip : undefined,
     rehearsal: !v && !!spoken && quizPreview.includes(spoken),
-    onSurprise: (prop: Prop) => {
-      if (!v && enabled && n.reactions && !n.voice) n.speak([comment(prop)], true);
-    },
     choice: spoken?.act === "choice" ? spoken.text : undefined,
     pose: n.pose,
     direction: n.direction,
@@ -498,9 +487,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     },
     tryLine: (text: Line) => perform([text]),
     endVisit: () => n.stop(),
-    replay,
-    preview: () => (v ? replay() : perform(quizPreview)),
-    encore,
+    preview: () => perform(quizPreview),
     speed,
     available,
     chosen,

@@ -6,7 +6,6 @@ import {
   Plus,
   Minus,
   MousePointer2,
-  Volume2,
   Crown,
   Hourglass,
   UsersRound,
@@ -29,9 +28,9 @@ import {
   BookOpen,
 } from "lucide-react";
 import { letters, amount, colors, CAP, ended, type View, type Board } from "@/lib/types";
+import { rally } from "@/lib/opening";
 import { episodeOf } from "@/lib/interlude";
 import { Presenter } from "./presenter";
-import { Visit } from "./showcase";
 import { useGold } from "./use-gold";
 import type { useRoom, useVoice } from "@/lib/client";
 import { Coin, Kabuto, Torii, Mon } from "./marks";
@@ -168,7 +167,6 @@ export default function Arena({
   share,
   scoreNotice,
   showInvite,
-  visit,
   quit,
   notify,
 }: {
@@ -177,7 +175,6 @@ export default function Arena({
   share: ReactNode;
   scoreNotice: ReactNode;
   showInvite: () => void;
-  visit?: () => void;
   quit: () => void;
   notify: (s: string) => void;
 }) {
@@ -194,16 +191,7 @@ export default function Arena({
   const theme = g.phase === "theme",
     last = g.n === 8,
     bonusIndex = g.n <= 4 ? 0 : 1;
-  const speech = (
-    <button
-      aria-label="Relire la réplique"
-      title="Relire la réplique"
-      className="repeat"
-      onClick={voice.replay}
-    >
-      {voice.talking ? <AudioLines className="talk" /> : <Volume2 />}
-    </button>
-  );
+  const speech = voice.talking && <AudioLines className="talk" aria-hidden="true" size={17} />;
   const players = (
     <div className="roster">
       <Team v={v} />
@@ -225,12 +213,7 @@ export default function Arena({
         <div className="waitroom wrap">
           {/* Keep the same WebGL stage when the host starts the timed vote. */}
           <div key="presenter" className="lobbyHost">
-            {visit && (
-              <>
-                <Presenter voice={voice} phase={g.phase} center />
-                <Visit open={visit} />
-              </>
-            )}
+            <Presenter voice={voice} phase={g.phase} center />
           </div>
           <div className="waitBanner">
             <h1>{v.title}</h1>
@@ -346,6 +329,9 @@ export default function Arena({
           ) : (
             <>
               <section className="felt" aria-label="Plateau de mise" data-zone="felt">
+                <span className="sr" role="status">
+                  {active ? rally(last) : ""}
+                </span>
                 <canvas className="tableView" ref={canvas} aria-hidden="true" />
                 <div className={"traps n" + g.options.length}>
                   {g.options.map((answer, i) => {
