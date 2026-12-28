@@ -23,7 +23,7 @@ type Score = Record<string, Entry>;
 const parts = new Map<string, Promise<ArrayBuffer>>();
 let index: Promise<Score> | undefined;
 async function asset(name: string) {
-  const r = await fetch("/voix/" + name + "?v=6", { signal: AbortSignal.timeout(6000) });
+  const r = await fetch("/voix/" + name + "?v=8", { signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw Error("Piste indisponible");
   return r;
 }
@@ -61,6 +61,13 @@ export class Narrator {
   sequence = 0;
   timer = 0;
   active = false;
+  private asidePending = false;
+  get canQuip() {
+    return !this.active || this.asidePending;
+  }
+  prepareBanter() {
+    if (!this.voice && this.reactions) void pack("chambrage").catch(() => {});
+  }
   reactions = true;
   speed = 1;
   voice = "";
@@ -128,6 +135,7 @@ export class Narrator {
   };
   stop() {
     ++this.sequence;
+    this.asidePending = false;
     window.clearTimeout(this.timer);
     this.suspended = undefined;
     this.mouth = undefined;
@@ -166,6 +174,7 @@ export class Narrator {
     };
     const run = (i: number): void => {
       if (!ok()) return;
+      this.asidePending = false;
       const l = lines[i];
       if (l?.extra && (!this.reactions || this.voice || !this.ctx)) return run(i + 1);
       if (!l) {
@@ -181,6 +190,9 @@ export class Narrator {
         this.spokenLine = undefined;
         this.started = 0;
         this.speaking(undefined);
+        // Une blague de mise peut prendre la place d'un aparté qui n'a
+        // pas encore commencé, jamais celle d'une phrase en cours.
+        this.asidePending = !!lines[i + 1]?.extra;
         this.timer = window.setTimeout(() => run(i + 1), l.gap / this.speed);
       };
       // Une voix de l'appareil se choisit pour toute la lecture. Une piste

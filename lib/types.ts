@@ -1,3 +1,4 @@
+import type { Taunt } from "./banter.ts";
 import type { Receipt } from "./score.ts";
 export type Phase = "lobby" | "theme" | "think" | "bet" | "suspense" | "answer" | "end";
 export type Person = { id: string; name: string; color: number };
@@ -43,6 +44,7 @@ export type Board = {
   won: number;
   skip: boolean;
   quip: string;
+  taunt?: Taunt;
 };
 export type View = {
   id: string;

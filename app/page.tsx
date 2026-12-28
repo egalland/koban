@@ -545,7 +545,7 @@ export default function Home() {
             >
               <Drama aria-hidden="true" />
               <span>
-                Rires et réactions<small>Rires, expressions japonaises et apartés de Genzō</small>
+                Rires et réactions<small>Rires, apartés et petites piques sur tes mises</small>
               </span>
               <span className={"switch " + (voice.animated ? "on" : "")} aria-hidden="true" />
             </button>

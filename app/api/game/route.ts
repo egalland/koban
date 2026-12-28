@@ -66,7 +66,7 @@ function view(r: Row, s: State, me: string, now: number, points: Ping[] = []): V
     title: s.title,
     locked: s.locked,
     solo: s.solo,
-    game: reveal(s.game),
+    game: reveal(s.game, now),
     cursors,
     now,
     version: r.version,

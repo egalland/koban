@@ -98,6 +98,7 @@ PRONONCIATIONS = {
     "!.": "!",
 }
 DITES = {
+    "Oh ! Un duo de ninjas !": "Oh ! Un duo de ninja !",
     "Naruhodo…": "Naruhodo !",
     "Yosh !": "Yoche !",
     "Yare yare…": "Yaré, yaré...",

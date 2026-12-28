@@ -1,10 +1,11 @@
+import { observeDeposit, observeReset, type Backstage } from "./observer.ts";
 import type { Board, Person, Command, Phase } from "./types.ts";
 import { amount, letters, sum, ended } from "./types.ts";
 import { bank, GRIP_MS, validZone, readyHand, pickCoins, pointOf, validSize, settle } from "./coins.ts";
 import { replique, type Occasion } from "./repliques.ts";
 import { questions } from "./questions.ts";
 
-export type Hidden = Board & { deck: number[]; used: number[]; said: string[]; fixed: boolean };
+export type Hidden = Board & Backstage & { deck: number[]; used: number[]; said: string[]; fixed: boolean };
 const pick = <T>(set: T[]) => set[Math.floor(Math.random() * set.length)];
 function shuffled<T>(a: T[]) {
   const copy = a.slice();
@@ -40,6 +41,9 @@ export function empty(): Hidden {
     won: 0,
     skip: false,
     quip: "",
+    taunt: undefined,
+    watch: undefined,
+    memory: undefined,
     deck: [],
     used: [],
     said: [],
@@ -73,6 +77,7 @@ function themes(g: Hidden, n: number, t: number, equipe: boolean) {
     total: g.won || g.total,
     used: g.used,
     said: g.said,
+    memory: g.memory,
   };
   Object.assign(g, empty(), carry, { n, themes: names, deck });
   g.pieces = bank(g.total);
@@ -143,8 +148,12 @@ export function advance(g: Hidden, people: Person[], now: number) {
   }
   return changed;
 }
-export function reveal(g: Hidden): Board {
-  const shown: Board & { deck?: number[]; used?: number[]; said?: string[] } = { ...g };
+export function reveal(g: Hidden, now?: number): Board {
+  const shown: Board & Backstage & { deck?: number[]; used?: number[]; said?: string[] } = { ...g };
+  if (shown.taunt && (ended(shown.phase) || (now !== undefined && now - shown.taunt.at > 4200)))
+    delete shown.taunt;
+  delete shown.watch;
+  delete shown.memory;
   delete shown.deck;
   delete shown.used;
   delete shown.said;
@@ -202,6 +211,7 @@ export function play(g: Hidden, people: Person[], p: Person, c: Command, t: numb
     return;
   }
   if (action === "clear") {
+    observeReset(g, g.pieces, t);
     g.piles.fill(0);
     g.pieces = bank(g.total);
     g.on = -1;
@@ -261,6 +271,7 @@ export function play(g: Hidden, people: Person[], p: Person, c: Command, t: numb
   if (g.n === 8 && ids.length !== g.total) return "La finale se joue en une seule mise.";
   const error = settle(g, ids, to, c.slot);
   if (error) return error;
+  observeDeposit(g, { who: p.id, ids, from: source, to, at: t });
   if (source !== to)
     log(
       g,

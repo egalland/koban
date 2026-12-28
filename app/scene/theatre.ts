@@ -1,3 +1,4 @@
+import type { Taunt } from "../../lib/banter.ts";
 import * as T from "three";
 import { group, renderer, batch, dispose, geometry, clamp, lights, studio, turn } from "./form";
 import { genzo } from "./genzo";
@@ -10,6 +11,7 @@ export type Direction = {
   mood: number;
   phase: string;
   piles?: readonly number[];
+  taunt?: Taunt;
   verdict?: number;
   tossId?: number;
   sketchId?: number;
@@ -222,6 +224,10 @@ export function theatre(
     y = 0;
   };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const refreshMotion = () => {
+    needs = true;
+  };
+  reduce.addEventListener("change", refreshMotion);
   const ro = new ResizeObserver(resize);
   ro.observe(anchor);
   ro.observe(canvas);
@@ -316,6 +322,7 @@ export function theatre(
     window.removeEventListener("pointermove", move);
     window.removeEventListener("blur", leave);
     canvas.removeEventListener("webglcontextlost", fail);
+    reduce.removeEventListener("change", refreshMotion);
     ro.disconnect();
     io.disconnect();
     dispose(scene);

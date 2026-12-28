@@ -650,6 +650,12 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
   const palm = group(fist, -0.155, -0.643, -0.172);
   const left = group(palm, 0.744, 1.244, 0.234);
   left.scale.setScalar(0.00478);
+  // Separate the two pads of the free hand. The beard can now pass
+  // between them while the other fingers stay curled against the palm.
+  const knuckle = group(left, -150, -79, -16),
+    forefinger = group(knuckle, 150, 79, 16);
+  const thenar = group(left, -106, -162, -52),
+    pinch = group(thenar, 106, 162, 52);
   fist.scale.x = -1;
   for (const node of [left, pose]) {
     anatomy(
@@ -726,7 +732,7 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
     } else {
       // The other index curls loosely over the palm, the thumb rests on its side.
       anatomy(
-        node,
+        forefinger,
         skin,
         [
           [899, 423, -19, 2, 2],
@@ -743,7 +749,7 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
         20,
       );
       anatomy(
-        node,
+        pinch,
         skin,
         [
           [941, 532, -54, 5, 4],
@@ -813,6 +819,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
     );
     outlineHand(node, skin);
   }
-  for (const part of [tip, pad]) outlineHand(part, skin);
-  return { wrist, pose, metal, thumb, finger, palm, left };
+  for (const part of [tip, pad, forefinger, pinch]) outlineHand(part, skin);
+  return { wrist, pose, metal, thumb, finger, palm, left, knuckle, thenar };
 }

@@ -99,7 +99,7 @@
   bottom: 0;
   left: 50%;
   z-index: 1;
-  background: url(/genzo-poses.webp?v=4) no-repeat 0 0 / 500% 400%;
+  background: url(/genzo-poses.webp?v=8) no-repeat 0 0 / 500% 400%;
   aspect-ratio: 420 / 340;
   height: 100%;
   transform: translateX(-50%);
@@ -114,8 +114,12 @@
   height: clamp(85cqh, 98cqw, 100cqh);
   mask-image: linear-gradient(to right, transparent, #000 5% 98%, transparent);
 }
+.theatre.flat .cel.alive {
+  background-image: url(/genzo-vivant.webp?v=8);
+  background-size: 1200% 1000%;
+}
 .theatre.flat .cel.gesture {
-  background-image: url(/genzo-gestes.webp?v=6);
+  background-image: url(/genzo-gestes.webp?v=8);
   background-size: 1200% 1200%;
 }
 .painting.onAir .theatre:not(.flat) .cel {
@@ -1742,4 +1746,76 @@ button.actingToggle[aria-pressed="true"] {
     inset 0 0 0 2px #291b19,
     inset 0 0 0 3px #ffd276,
     0 0 0 2px #efb858;
+}
+
+/* Same baseline and space as the theme label. No moving betting targets. */
+.speaker .source {
+  container-type: inline-size;
+}
+.speakerName {
+  font-weight: inherit;
+}
+.source .repeat {
+  flex-shrink: 0;
+}
+.source .quip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+  font-style: normal;
+  color: #983122;
+}
+.source .quip strong {
+  display: inline-block;
+  vertical-align: middle;
+  letter-spacing: -0.015em;
+  font-size: clamp(9px, 5.18cqi, 16px);
+  line-height: 1;
+  font-weight: 850;
+  background: linear-gradient(transparent 62%, #efbb4f61 62% 96%, transparent 96%);
+  transform-origin: left center;
+}
+@container (max-width: 452px) {
+  .source[data-tease] .speakerName {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 510px) and (min-width: 540px) {
+  .source .quip strong {
+    font-size: min(12px, 5.18cqi);
+  }
+}
+@container (max-width: 205px) {
+  .source .quip strong {
+    letter-spacing: -0.038em;
+    font-size: clamp(9px, 5.44cqi, 10.8px);
+  }
+}
+@container (min-width: 355px) {
+  .source .quip strong::before {
+    content: "« ";
+  }
+  .source .quip strong::after {
+    content: " »";
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .source .quip strong {
+    animation: dryWit 0.36s ease-out both;
+  }
+}
+@keyframes dryWit {
+  from {
+    opacity: 0;
+    transform: translateX(-6px) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(1px) scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

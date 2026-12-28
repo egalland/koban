@@ -2,9 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Command, Listing, Point, Reply, Session, View } from "./types";
 import { Narrator, reading, welcome, hurry, frenchVoices } from "./narrator";
 import { openingBets, episodeOf, comment, type Prop } from "./interlude";
+import { banterLine } from "./banter";
 import { encores, quizPreview, type Line } from "./lines";
 
 const sessionKey = "koban.salons.1";
+const lastAside = "koban.rire.1";
+// Retain only the last cue's opaque ID in this tab, never the player's actions.
+function rememberedAside(id?: string) {
+  try {
+    if (id) sessionStorage.setItem(lastAside, id);
+    return id || sessionStorage.getItem(lastAside) || "";
+  } catch {
+    return id || "";
+  }
+}
 export const read = (key: string, def = "") => {
   try {
     return localStorage.getItem("koban." + key) || def;
@@ -336,6 +347,31 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     } else replay();
   }
   const cue = v ? v.id + v.game.round + v.game.phase : "";
+  const quip = v?.game.taunt;
+  const onStage = v?.game.phase === "bet" || v?.game.phase === "suspense";
+  const teaseId = v && quip && onStage ? v.game.round + "-" + quip.at : "";
+  const [caption, setCaption] = useState("");
+  const firstSeen = useRef({ key: "", start: 0 });
+  const delivered = useRef("");
+  useEffect(() => {
+    delivered.current = rememberedAside();
+  }, []);
+  const phase = v?.game.phase;
+  const at = quip?.at;
+  const sampleTime = v?.now;
+  useEffect(() => {
+    if (!teaseId || at === undefined || sampleTime === undefined) return;
+    if (firstSeen.current.key !== teaseId)
+      firstSeen.current = { key: teaseId, start: performance.now() - Math.max(0, sampleTime - at) };
+  }, [teaseId, at, sampleTime]);
+  useEffect(() => {
+    if (!teaseId) return;
+    const left = 3250 - (performance.now() - firstSeen.current.start);
+    if (left <= 0) return;
+    setCaption(teaseId);
+    const timer = window.setTimeout(() => setCaption(""), left);
+    return () => window.clearTimeout(timer);
+  }, [teaseId]);
   const played = useRef("");
   const warned = useRef("");
   useEffect(() => {
@@ -347,6 +383,23 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       return;
     }
     if (!enabled || !v) return;
+    if (v.game.phase === "think" || v.game.phase === "bet") n.prepareBanter();
+    if (
+      v.game.phase === "suspense" &&
+      quip &&
+      n.reactions &&
+      !n.voice &&
+      ((delivered.current === teaseId && n.active && v.now - quip.at < 3900) ||
+        (v.now - quip.at < 2400 && v.game.until - v.now >= 2360))
+    ) {
+      // An immediate validation or the gong can overtake a deposit in
+      // transit. Give that line the suspense slot, exactly once.
+      if (delivered.current !== teaseId) {
+        delivered.current = rememberedAside(teaseId);
+        n.speak([banterLine(quip)]);
+      }
+      return;
+    }
     if (v.game.phase === "bet" && last.endsWith("think"))
       n.speak(
         openingBets(
@@ -357,7 +410,35 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
         true,
       );
     else n.speak(reading(v.game, v.solo));
-  }, [cue, v, enabled, n]);
+  }, [cue, v, enabled, n, quip, teaseId]);
+  const words = quip?.text;
+  const kind = quip?.kind;
+  useEffect(() => {
+    if (
+      !teaseId ||
+      !words ||
+      !kind ||
+      at === undefined ||
+      phase !== "bet" ||
+      !enabled ||
+      !animated ||
+      chosen ||
+      delivered.current === teaseId
+    )
+      return;
+    let timer: number;
+    const say = () => {
+      if (document.hidden || performance.now() - firstSeen.current.start > 1750) return;
+      if (!n.canQuip) {
+        timer = window.setTimeout(say, 80);
+        return;
+      }
+      delivered.current = rememberedAside(teaseId);
+      n.speak([banterLine({ kind, at, text: words })]);
+    };
+    timer = window.setTimeout(say, 105);
+    return () => window.clearTimeout(timer);
+  }, [teaseId, phase, words, kind, at, n, enabled, animated, chosen]);
   useEffect(() => {
     if (enabled && v?.game.phase === "bet" && seconds === 5 && warned.current !== cue) {
       warned.current = cue;
@@ -367,6 +448,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
   return {
     enabled,
     talking: !!spoken,
+    taunt: animated && teaseId && caption === teaseId ? quip : undefined,
     rehearsal: !v && !!spoken && quizPreview.includes(spoken),
     onSurprise: (prop: Prop) => {
       if (!v && enabled && n.reactions && !n.voice) n.speak([comment(prop)], true);

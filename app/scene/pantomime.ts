@@ -25,10 +25,15 @@ export function expression(prop: Prop | undefined, age: number) {
   const follow = prop === "butterfly" ? clamp((age - 4.02) * 1.25) * clamp((5.68 - age) * 1.68) : 0;
   const signal = prop === "butterfly" ? clamp((age - 1.11) * 2.56) * clamp((2.61 - age) * 2.44) : 0;
   const lift = show - play;
+  const draw = clamp((elapsed - 0.864) / 1.041);
+  const comb = draw * draw * (3 - 2 * draw);
+  const hold = stroke * clamp((elapsed - 0.66) / 0.38) * clamp((2.26 - elapsed) / 0.44);
   return {
     cue,
     cup,
     stroke,
+    comb,
+    hold,
     glass,
     drum,
     fan,
@@ -51,9 +56,9 @@ export function expression(prop: Prop | undefined, age: number) {
       focus * 0.436 +
       0.117 * lift +
       0.227 * picture +
-      0.097 * stroke -
+      (0.023 + 0.131 * comb) * stroke -
       0.042 * glass -
-      0.307 * cup -
+      (0.312 + 0.043 * Math.sin(9.27 * elapsed)) * cup -
       0.091 * fan -
       0.179 * signal -
       0.208 * follow +
@@ -71,7 +76,7 @@ export function expression(prop: Prop | undefined, age: number) {
     gazeX: -0.065 * focus - 0.049 * show + 0.054 * glass + 0.123 * follow - 0.032 * signal,
     gazeY: -0.068 * focus - 0.057 * picture + 0.059 * signal + 0.064 * follow + 0.029 * flap,
     raised: 0.033 * show + 0.067 * glass + 0.045 * flap + 0.117 * follow + 0.051 * snap,
-    shut: 0.968 * cup + 0.297 * fan + 0.186 * stroke + 0.869 * snap,
+    shut: 0.968 * cup + 0.297 * fan + (0.158 + 0.224 * hold) * stroke + 0.869 * snap,
     wind: fan * (0.67 + 0.78 * flutter),
     lean: -0.13 * lower - 0.138 * focus + 0.191 * glass + 0.041 * drum * pulse,
     lift: show + focus,
@@ -90,7 +95,7 @@ export function pantomime(
   thumb: T.Group,
   finger: T.Group,
 ) {
-  const props = accessories(actor, grip);
+  const props = accessories(actor, grip, finger);
   const offset = new T.Vector3(),
     target = new T.Vector3(),
     held = new T.Vector3(),
@@ -114,21 +119,22 @@ export function pantomime(
         case "tea":
           head.localToWorld(mark.copy(lip));
           actor.worldToLocal(mark);
-          mark.x -= 0.257;
-          mark.y -= 0.271;
+          mark.x -= 0.233;
+          mark.y -= 0.318 + 0.026 * Math.sin(9.27 * elapsed);
           mark.z = 1.99;
-          held.set(-1.305, -0.49, 1.83).lerp(mark, cup);
-          turn = -0.12 * play;
-          spread = 0.079;
+          held.set(-1.406, -0.431 + 0.032 * idle, 1.83).lerp(mark, cup);
+          turn = -0.105 * play;
+          depth = 0.101;
+          spread = 0.132;
           break;
         case "lens":
           head.localToWorld(mark.copy(eye));
           actor.worldToLocal(mark);
-          turn = -0.394 * play;
+          turn = (-0.394 + 0.087 * Math.sin(elapsed * 5.17)) * play;
           // The centre of the lens is .717 units above the grip.
           mark.x += 0.072 * Math.cos(turn) + 0.717 * Math.sin(turn);
           mark.y += 0.072 * Math.sin(turn) - 0.717 * Math.cos(turn);
-          mark.z += 0.196;
+          mark.z += 0.254;
           held.set(-1.421, -0.543, 1.671).lerp(mark, glass);
           break;
         case "butterfly":
@@ -146,12 +152,12 @@ export function pantomime(
           turn = 0.086 * idle;
           break;
         case "fan":
-          held.set(-1.43, -0.535 + 0.092 * shake, 1.76 + 0.127 * Math.sin(elapsed * 8.15));
-          turn = -0.085 + 0.123 * Math.sin(elapsed * 8.15);
+          held.set(-1.468, -0.561 + 0.092 * shake, 1.76 + 0.127 * Math.sin(elapsed * 8.15));
+          turn = -0.04 + 0.123 * Math.sin(elapsed * 8.15);
           break;
         case "clap":
-          held.set(-1.662, -0.127 + 0.025 * shake - 0.108 * action.snap, 1.688);
-          turn = -0.056 + 0.064 * idle;
+          held.set(-1.743, -0.127 + 0.025 * shake - 0.108 * action.snap, 1.688);
+          turn = -0.046 + 0.05 * idle;
           break;
         case "beard":
           held.set(-2.446, -3.884, 1);

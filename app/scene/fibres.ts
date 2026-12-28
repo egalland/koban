@@ -76,6 +76,24 @@ export function fibres() {
     { strand, ball } = studio(),
     R = series(39125);
   const silk = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true });
+  // Per-section coordinates survive geometry merging. All the vertices
+  // around a ring get exactly the same impulse, including the UV seam.
+  function comb(geo: T.BufferGeometry, points: XYZ[], n: number, rings: number, weight: number) {
+    const a = points[0],
+      b = points[points.length - 1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const phase = 2.84 * b[0] + 5.13 * b[1] + 1.53 * a[2] + 3.71 * a[0];
+    const softness = Math.min(1.48, len * 0.93) * weight;
+    const flow = new Float32Array((n + 1) * rings * 3);
+    for (let i = 0, k = 0; i <= n; i++) {
+      for (let j = 0; j < rings; j++) {
+        flow[k++] = i / n;
+        flow[k++] = phase;
+        flow[k++] = softness;
+      }
+    }
+    geo.setAttribute("comb", new T.BufferAttribute(flow, 3));
+  }
   function lock(p: T.Object3D, line: XYZ[], size: number[], depth = 0.74, tone = 1, detail = 1) {
     const path = new T.CatmullRomCurve3(line.map(vec));
     const max = Math.max(...size);
@@ -128,6 +146,7 @@ export function fibres() {
       }
     }
     const geo = geometry(vs, tri, colors, uv);
+    comb(geo, line, n, sides + 1, 0.43 + 0.62 / (1 + max * 8));
     const normal = geo.getAttribute("normal");
     const cursor = new T.Vector3(),
       edge = new T.Vector3();
@@ -168,7 +187,9 @@ export function fibres() {
       colours.push(ink.r, ink.g, ink.b, ink.r, ink.g, ink.b);
       if (i) tri.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
     }
-    p.add(new T.Mesh(geometry(points3d, tri, colours), silk));
+    const geo = geometry(points3d, tri, colours);
+    comb(geo, points, n, 2, 1.04);
+    p.add(new T.Mesh(geo, silk));
   }
   return { lock, wisp, strand, ball, R };
 }

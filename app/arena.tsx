@@ -284,9 +284,12 @@ export default function Arena({
             />
             <div className="actorGap" aria-hidden="true" />
             <section className="bubble">
-              <div className="source">
-                Maître Genzō {speech}
-                {g.theme && <span>{g.theme}</span>}
+              <div className="source" data-tease={voice.taunt?.kind}>
+                <b className="speakerName">Maître Genzō</b> {speech}
+                {g.theme && !voice.taunt && <span>{g.theme}</span>}
+                <em className="quip" role="status" aria-atomic="true">
+                  {voice.taunt && <strong key={voice.taunt.at}>{voice.taunt.text}</strong>}
+                </em>
               </div>
               <h1>{theme ? g.quip : g.question}</h1>
               {done && <p>{g.fact}</p>}

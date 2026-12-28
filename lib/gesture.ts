@@ -1,3 +1,4 @@
+import type { Taunt } from "./banter.ts";
 import {
   duration,
   props,
@@ -16,6 +17,7 @@ export type Stage = {
   mood: number;
   acting?: Performance;
   piles?: readonly number[];
+  taunt?: Taunt;
   verdict?: number;
   tossId?: number;
   sketchId?: number;
@@ -167,6 +169,7 @@ export function gestures(seed = Math.random()) {
         plan &&
         key !== played &&
         age > plan.delay &&
+        !state.taunt &&
         (phase === plan.phase || (phase === "bet" && plan.phase === "think")) &&
         (plan.prop !== "tea" || time - lastChoice > 0.53);
       const rehearsal = home && state.rehearsal && cue === "question" && fresh;
@@ -199,6 +202,7 @@ export function gestures(seed = Math.random()) {
       const invitation =
         cue === "coin" && fresh && phase !== "suspense" && (home || !episode || state.mood > 0);
       const wait =
+        !state.taunt &&
         time >= next &&
         time - lastSpoken > 1 &&
         time > watchUntil + 0.57 &&
@@ -217,6 +221,7 @@ export function gestures(seed = Math.random()) {
       }
       if (
         !prop &&
+        !state.taunt &&
         time > rollNext &&
         time - launch > 1.91 &&
         cue !== "cough" &&

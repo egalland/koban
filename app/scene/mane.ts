@@ -524,6 +524,46 @@ function beard(root: T.Object3D, p: T.Object3D, f: Fibres) {
     ],
     4,
   );
+  // Split tips catch the light a beat after the heavier main beard.
+  lock(
+    p,
+    a([
+      [0.19, -0.938, 0.894],
+      [0.18, -1.131, 1.021],
+      [-0.034, -1.37, 1.198],
+      [-0.276, -1.668, 1.32],
+      [-0.325, -1.921, 1.381],
+      [-0.439, -2.083, 1.361],
+    ]),
+    [0.011, 0.074, 0.065, 0.044, 0.024, 0],
+    0.72,
+    0.953,
+  );
+  lock(
+    p,
+    a([
+      [-0.087, -1.102, 1.047],
+      [-0.241, -1.393, 1.116],
+      [-0.479, -1.535, 1.214],
+      [-0.638, -1.641, 1.289],
+      [-0.833, -1.937, 1.317],
+      [-0.994, -2.038, 1.361],
+    ]),
+    [0.018, 0.062, 0.047, 0.029, 0.014, 0.001],
+    0.68,
+    1.03,
+  );
+  fly(
+    [
+      [0.221, -0.971, 0.985],
+      [0.284, -1.126, 1.102],
+      [0.138, -1.47, 1.182],
+      [-0.092, -1.673, 1.31],
+      [-0.191, -1.832, 1.38],
+      [-0.153, -1.963, 1.326],
+    ],
+    5,
+  );
   // Wisps on the jawline leave the cheek and the smile exposed.
   for (const s of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
@@ -554,8 +594,8 @@ export function mane(p: T.Object3D) {
   const whiskers = group(p, 0, -0.309, 0.939);
   const jaw = group(p, 0, -0.683, 0.851);
   const goatee = group(jaw);
-  const breeze = crown(p, ties, f);
+  const { breeze, nape, bun } = crown(p, ties, f);
   moustache(whiskers, f);
   beard(p, goatee, f);
-  return { brows, breeze, ties, jaw, goatee, whiskers };
+  return { brows, breeze, nape, bun, ties, jaw, goatee, whiskers };
 }

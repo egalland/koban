@@ -279,6 +279,7 @@ function knot(ties: T.Object3D, p: T.Object3D, f: Fibres) {
       "=#41190d",
     );
   }
+  return bun;
 }
 
 export function crown(p: T.Object3D, ties: T.Object3D, f: Fibres) {
@@ -639,7 +640,66 @@ export function crown(p: T.Object3D, ties: T.Object3D, f: Fibres) {
       i % 2 ? "=#47382e" : "=#fff1da",
     );
   }
-  // Only the tips on the far side catch the breeze. The pivot stays in the hairline.
+  // Two independent partings. The temple, brow and ear are rigid anchors.
+  const nape = group(p, 0.86, -0.27, 0.044);
+  const trail = group(nape, -0.86, 0.27, -0.044);
+  lock(
+    trail,
+    [
+      [0.867, -0.184, -0.056],
+      [0.945, -0.401, 0.037],
+      [1.041, -0.628, 0.049],
+      [1.207, -0.753, 0.086],
+      [1.476, -0.835, 0.037],
+      [1.651, -1.009, 0.12],
+    ],
+    [0.021, 0.087, 0.081, 0.047, 0.021, 0],
+    0.84,
+    0.951,
+  );
+  lock(
+    trail,
+    [
+      [0.826, -0.216, -0.094],
+      [0.957, -0.463, -0.161],
+      [1.044, -0.717, -0.08],
+      [1.219, -0.893, 0.01],
+      [1.431, -1.124, 0.043],
+      [1.419, -1.262, 0.093],
+    ],
+    [0.038, 0.12, 0.099, 0.063, 0.029, 0],
+    0.73,
+    0.906,
+  );
+  lock(
+    trail,
+    [
+      [0.828, -0.277, -0.04],
+      [0.846, -0.569, 0.086],
+      [0.919, -0.798, 0.179],
+      [1.135, -0.991, 0.106],
+      [1.389, -1.04, 0.111],
+    ],
+    [0.007, 0.053, 0.058, 0.021, 0],
+    0.76,
+    1.041,
+  );
+  for (let i = 0; i < 5; i++) {
+    const d = i * 0.019;
+    wisp(
+      trail,
+      [
+        [0.876, -0.41, 0.027],
+        [0.979 + d, -0.566, 0.124],
+        [1.121 + d * 2, -0.68, 0.125],
+        [1.384 + d * 3, -0.745, 0.089],
+        [1.575 + d, -0.818 - d, 0.093],
+        [1.665, -0.91 - 2 * d, 0.175],
+      ],
+      0.005 + i * 0.0008,
+      i % 3 ? "=#fff4da" : "=#5b4735",
+    );
+  }
   const breeze = group(p, -0.632, 0.514, 0.454);
   const fly = group(breeze, 0.632, -0.514, -0.454);
   lock(
@@ -657,7 +717,7 @@ export function crown(p: T.Object3D, ties: T.Object3D, f: Fibres) {
     1.056,
   );
   lock(
-    p,
+    fly,
     [
       [0.013, 0.661, 0.735],
       [-0.138, 0.719, 0.799],
@@ -763,7 +823,7 @@ export function crown(p: T.Object3D, ties: T.Object3D, f: Fibres) {
     for (let j = 0; j < 5; j++) {
       const a = R() * 0.156 - 0.078;
       wisp(
-        points[0][0] < -0.35 ? fly : p,
+        points[0][0] > 0 ? trail : fly,
         points.map(([x, y, z], i) => [
           x + 0.015 * R() + (a * i) / 3,
           y + a * (1 + 0.68 * Math.sin(i + 5 * a)) + 0.018 * R(),
@@ -774,6 +834,34 @@ export function crown(p: T.Object3D, ties: T.Object3D, f: Fibres) {
       );
     }
   }
-  knot(ties, p, f);
-  return breeze;
+  lock(
+    fly,
+    [
+      [-0.679, 0.585, 0.543],
+      [-0.968, 0.707, 0.496],
+      [-1.147, 0.849, 0.398],
+      [-1.46, 0.964, 0.313],
+      [-1.77, 0.935, 0.318],
+      [-1.915, 0.857, 0.379],
+    ],
+    [0.009, 0.052, 0.054, 0.03, 0.013, 0],
+    0.76,
+    1.06,
+  );
+  lock(
+    fly,
+    [
+      [-0.717, 0.472, 0.444],
+      [-0.892, 0.371, 0.42],
+      [-1.13, 0.321, 0.436],
+      [-1.482, 0.366, 0.461],
+      [-1.624, 0.282, 0.451],
+      [-1.777, 0.117, 0.434],
+    ],
+    [0.011, 0.068, 0.043, 0.027, 0.014, 0],
+    0.72,
+    0.978,
+  );
+  const bun = knot(ties, p, f);
+  return { breeze, nape, bun };
 }

@@ -2,10 +2,32 @@ import * as T from "three";
 import { clamp } from "./form";
 import { spring } from "../../lib/gesture";
 
-// Bake three smoothly varying weights at the vertices of each tuft or fold.
-// All meshes in the same joint (including the ink edges) use the same bend.
-// Only nine floats per joint are updated once the scene is running.
-function flexible(root: T.Object3D, weights: (x: number, y: number, z: number) => [number, number, number]) {
+// A shared bend carries the mass of each joint. A second, travelling
+// wave is phase-shifted along each lock and grows from zero at the root.
+// No buffer writes or mesh rebuilds during the performance.
+const waves = `
+attribute vec3 comb;
+uniform vec4 current;
+vec3 filament(){
+  float u=comb.x;
+  float t=current.x;
+  float phi=comb.y;
+  float lag=u*(2.09+.41*comb.z);
+  float sweep=sin(3.55*t-lag+phi*.28);
+  float ripple=sin(5.41*t+phi-lag*1.731);
+  float curl=sin(2.24*t+.41*phi-lag*.864);
+  float amount=comb.z*u*u*current.y;
+  return amount * vec3(
+    .038*sweep + .022*ripple + current.z*(.6*curl-.26),
+    .049*curl + .031*ripple + current.w*(sweep+.26),
+    .038*curl - .029*sweep + .011*ripple);
+}
+`;
+function flexible(
+  root: T.Object3D,
+  weights: (x: number, y: number, z: number) => [number, number, number],
+  current?: T.Vector4,
+) {
   const sway = new T.Matrix3().multiplyScalar(0);
   const variants = new Map<T.Material, T.Material>();
   for (const object of root.children) {
@@ -32,29 +54,31 @@ function flexible(root: T.Object3D, weights: (x: number, y: number, z: number) =
     const original = mesh.material;
     let mat = variants.get(original);
     if (!mat) {
+      const locks = current && geo.hasAttribute("comb");
+      const header = "uniform mat3 sway; attribute vec3 flex;\n" + (locks ? waves : "");
+      const move = locks ? "sway*flex*smoothstep(.0,.43,comb.x)+filament()" : "sway*flex";
+      const field = { sway: { value: sway }, ...(locks ? { current: { value: current } } : {}) };
       if (original instanceof T.ShaderMaterial) {
         // Share pigment with all the ink and fabric using this print.
         mat = new T.ShaderMaterial({
-          uniforms: { ...original.uniforms, sway: { value: sway } },
+          uniforms: { ...original.uniforms, ...field },
           side: original.side,
           vertexColors: original.vertexColors,
           fragmentShader: original.fragmentShader,
-          vertexShader:
-            "uniform mat3 sway; attribute vec3 flex;\n" +
-            original.vertexShader.replace(/\bposition\b/g, "(position+sway*flex)"),
+          vertexShader: header + original.vertexShader.replace(/\bposition\b/g, "(position+" + move + ")"),
         });
       } else {
         mat = original.clone();
         mat.onBeforeCompile = (program) => {
-          program.uniforms.sway = { value: sway };
+          Object.assign(program.uniforms, field);
           program.vertexShader =
-            "uniform mat3 sway; attribute vec3 flex;\n" +
+            header +
             program.vertexShader.replace(
               "#include <begin_vertex>",
-              "#include <begin_vertex>\ntransformed+=sway*flex;",
+              "#include <begin_vertex>\ntransformed+=" + move + ";",
             );
         };
-        mat.customProgramCacheKey = () => "genzo-wind";
+        mat.customProgramCacheKey = () => (locks ? "genzo-wind-filaments" : "genzo-wind");
       }
       variants.set(original, mat);
     }
@@ -64,24 +88,49 @@ function flexible(root: T.Object3D, weights: (x: number, y: number, z: number) =
 }
 export function drape(
   hair: T.Group,
+  nape: T.Group,
   beard: T.Group,
   whiskers: T.Group,
   ties: T.Group,
   arm: T.Group,
   fist: T.Group,
 ) {
-  const locks = flexible(hair, (x, y) => {
-    const u = clamp((-x - 0.065) / 1.39);
-    return [u * u, u * u * clamp(y + 0.59), u * u * (2 * u - 1)];
-  });
-  const ends = flexible(beard, (x, y) => {
-    const u = clamp((-y - 0.05) / 1.14);
-    return [u * u, u * u * clamp((x - u * 0.18) * 2.8, -1, 1), u * u * u];
-  });
-  const tips = flexible(whiskers, (x) => {
-    const t = clamp((Math.abs(x) - 0.098) / 0.78);
-    return [t * t, t * t * Math.sign(x), t * t * t];
-  });
+  const air = new T.Vector4(0, 0, 0, 0),
+    neckAir = air.clone(),
+    chinAir = air.clone(),
+    lipAir = air.clone();
+  const locks = flexible(
+    hair,
+    (x, y) => {
+      const u = clamp((-x - 0.065) / 1.39);
+      return [u * u, u * u * clamp(y + 0.59), u * u * (2 * u - 1)];
+    },
+    air,
+  );
+  const trail = flexible(
+    nape,
+    (x, y) => {
+      const u = clamp((x * 0.61 - y * 0.73) / 0.895);
+      return [u * u, u * u * clamp(y + 0.76), u * u * u];
+    },
+    neckAir,
+  );
+  const ends = flexible(
+    beard,
+    (x, y) => {
+      const u = clamp((-y - 0.05) / 1.14);
+      return [u * u, u * u * clamp((x - u * 0.18) * 2.8, -1, 1), u * u * u];
+    },
+    chinAir,
+  );
+  const tips = flexible(
+    whiskers,
+    (x) => {
+      const t = clamp((Math.abs(x) - 0.098) / 0.78);
+      return [t * t, t * t * Math.sign(x), t * t * t];
+    },
+    lipAir,
+  );
   const braids = flexible(ties, (x, y) => {
     const u = clamp((Math.hypot(x, y) - 0.31) / 1.16);
     return [u * u, u * u * clamp(2 * y + 1, -1, 1), u * u * u];
@@ -95,6 +144,9 @@ export function drape(
     chinLag = spring(1.25, 0.62),
     beardLag = spring(2.07, 0.54),
     laceLag = spring(1.04, 0.47);
+  const napeLag = spring(1.38, 0.49),
+    windLag = spring(1.17, 0.54),
+    heavy = spring(1.02, 0.66);
   const robe = spring(1.72, 0.59),
     sleeveLag = spring(1.5, 0.57);
   return (
@@ -115,17 +167,41 @@ export function drape(
     const lag = clamp(laceLag(z + 0.43 * x, dt, quiet) - z - 0.43 * x, -0.29, 0.29);
     const fold = clamp(robe(arm.position.y, dt, quiet) - arm.position.y, -0.35, 0.35);
     const hem = clamp(sleeveLag(gesture, dt, quiet) - gesture, -0.48, 0.48);
+    const lagged = napeLag(y - 0.48 * x - 0.44 * z, dt, quiet) - (y - 0.48 * x - 0.44 * z);
+    const airFlow = windLag(wind, dt, quiet);
+    const beardWind = heavy(wind, dt, quiet);
     if (quiet) {
-      for (const field of [locks, ends, tips, braids, ...hems]) field.multiplyScalar(0);
+      for (const field of [air, neckAir, chinAir, lipAir]) field.set(0, 0, 0, 0);
+      for (const field of [locks, trail, ends, tips, braids, ...hems]) field.multiplyScalar(0);
       return;
     }
     const ripple = Math.sin(time * 4.876 + 0.91) + 0.54 * Math.sin(time * 6.719);
+    air.set(time, 0.97 + 0.39 * Math.abs(wind), 0.06 * side, 0.051 * lift + 0.022 * wind);
+    neckAir.set(time + 0.13, 0.91 + 0.27 * Math.abs(airFlow), -0.1 * lagged, 0.049 * lift);
+    chinAir.set(
+      time - 0.09,
+      0.896 + 0.34 * Math.abs(beardWind),
+      0.041 + 0.15 * side,
+      0.08 * bend + 0.016 * voice,
+    );
+    lipAir.set(time, 0.43 + 0.17 * Math.abs(voice), 0.032 + 0.04 * side, 0.02 + 0.043 * voice);
     const breath = Math.sin(time * 2.35);
+    trail.set(
+      0.139 * airFlow - 0.33 * lagged,
+      -0.04 * ripple,
+      0.051 * breath,
+      0.125 * wind + 0.265 * lift,
+      0.046 * breath,
+      0.062 * ripple,
+      0.189 * lagged - 0.08 * airFlow,
+      0.052 * ripple,
+      0.031 * breath,
+    );
     locks.set(
-      -0.046 * wind,
+      -0.058 * wind,
       0.029 * ripple,
       0,
-      0.107 * wind + 0.39 * lift,
+      0.169 * airFlow + 0.56 * lift,
       0.063 * ripple,
       0.073 * breath,
       0.12 * side,
@@ -133,13 +209,13 @@ export function drape(
       0.042 * wind,
     );
     ends.set(
-      0.41 * side + 0.072 * wind,
+      0.545 * side + 0.128 * beardWind,
       0.024 * ripple,
-      0.043 * breath,
-      0.063 * bend,
-      0.035 * wind + 0.019 * ripple,
+      0.059 * breath,
+      0.109 * bend,
+      0.043 * beardWind + 0.03 * ripple,
       0.016 * breath,
-      -0.42 * bend,
+      -0.51 * bend,
       0.104 * side,
       0.052 * wind,
     );
@@ -147,9 +223,9 @@ export function drape(
       0.038 * side,
       0.022 * wind,
       0.014 * ripple,
-      0.074 * bend + 0.03 * voice,
-      0.03 * wind,
-      0.012 * ripple,
+      0.089 * bend + 0.04 * voice,
+      0.039 * wind,
+      0.019 * ripple,
       -0.11 * bend,
       0.025 * ripple,
       0.023 * wind,
