@@ -314,13 +314,13 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void, final = fal
     map.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
     return map;
   };
-  const atlas = load("/trappes.webp");
+  const atlas = load("./trappes.webp");
   const shine = flash(scene);
   const title = calligraphy(scene);
   let places: Box[] = [],
     tray: Box | undefined;
   const finish = varnish(),
-    mint = load("/koban-or.webp");
+    mint = load("./koban-or.webp");
   const apply = bullion(scene, mint, finish);
   let traps: ReturnType<typeof trap>[] = [];
   // The same layout, pointers and frame feed a first paper impression

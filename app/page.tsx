@@ -1,4 +1,5 @@
 "use client";
+import { inviteLink, onPages } from "@/lib/addresses";
 import { Palmares, useScores, ScoreNotice } from "./palmares";
 import { Presenter } from "./presenter";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -252,7 +253,7 @@ export default function Home() {
           {v.code} <Copy />
         </button>
       </div>
-      <button className="ink red" onClick={() => copy(location.origin + "/#salon=" + v.code)}>
+      <button className="ink red" onClick={() => copy(inviteLink(location.origin, v.code))}>
         <Copy /> Copier le lien d’invitation
       </button>
       <button
@@ -352,7 +353,7 @@ export default function Home() {
               <div className="intro">
                 <h1>
                   <picture>
-                    <img width={1150} height={383} src="/koban.webp" alt="Kōban" fetchPriority="high" />
+                    <img width={1150} height={383} src="./koban.webp" alt="Kōban" fetchPriority="high" />
                   </picture>
                 </h1>
                 <div className="subtitle">
@@ -474,6 +475,11 @@ export default function Home() {
                   )}
                 </button>
               </div>
+            )}
+            {onPages() && (
+              <a className="backArcade" href="../">
+                ← Tous les jeux
+              </a>
             )}
           </section>
         </main>

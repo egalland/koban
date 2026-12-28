@@ -8,8 +8,8 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
     coin = new Image();
   texture.onload = wake;
   coin.onload = wake;
-  texture.src = "/trappes.webp";
-  coin.src = "/koban-or.webp";
+  texture.src = "./trappes.webp";
+  coin.src = "./koban-or.webp";
   let logicalWidth = 1;
   let pits: Box[] = [],
     bank: Box | undefined;

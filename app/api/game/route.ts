@@ -1,4 +1,5 @@
 import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { preflight, serve } from "@/lib/pages-access";
 import { scoreSQL, settleScores, type ScoreMember } from "@/lib/scoring-server";
 import { pointOf, renew, readyHand } from "@/lib/coins";
 import { env } from "cloudflare:workers";
@@ -10,8 +11,7 @@ type State = { title: string; locked: boolean; solo: boolean; people: Member[]; 
 type Row = { id: string; code: string; state: string; version: number; updated: number };
 type Ping = { player: string; point: string | null; seen: number };
 const TTL = 60 * 60 * 1000;
-const json = (data: Reply, status = 200) =>
-  Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
+const json = (data: Reply, status = 200) => Response.json(data, { status });
 const gone = () => json({ expired: true, error: "Ce salon a expiré. Rejoins une nouvelle partie." }, 410);
 const clean = (v: unknown, n: number) =>
   typeof v === "string"
@@ -77,7 +77,15 @@ function pointJson(input?: Point | null) {
   return p ? JSON.stringify(p) : null;
 }
 
-export async function GET() {
+export function OPTIONS(request: Request) {
+  return preflight(request, "game");
+}
+
+export function GET(request: Request) {
+  return serve(request, "game", list);
+}
+
+async function list() {
   const db = env.DB!;
   const now = Date.now();
   const data = await db
@@ -91,10 +99,9 @@ export async function GET() {
     }),
   });
 }
-async function handle(input: Command) {
+async function handle(input: Command, owner?: string) {
   const db = env.DB!;
   const { action, room, key } = input;
-  const owner = (await getChatGPTUser())?.userId;
   const now = Date.now();
   if (action === "create" || action === "solo") {
     const p = member(input, [], now),
@@ -230,8 +237,12 @@ async function handle(input: Command) {
   }
   return json({ error: "Les mises se croisent. Réessaie." }, 409);
 }
-export async function POST(request: Request) {
-  if (!request.headers.get("content-type")?.startsWith("application/json"))
+export function POST(request: Request) {
+  return serve(request, "game", (owner) => command(request, owner), getChatGPTUser);
+}
+
+async function command(request: Request, owner?: string) {
+  if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json")
     return json({ error: "Format invalide." }, 400);
   const raw = await request.text();
   if (raw.length > 1500) return json({ error: "Requête trop longue." }, 400);
@@ -242,5 +253,5 @@ export async function POST(request: Request) {
     return json({ error: "Format invalide." }, 400);
   }
   if (!input || typeof input.action !== "string") return json({ error: "Commande invalide." }, 400);
-  return handle(input);
+  return handle(input, owner);
 }

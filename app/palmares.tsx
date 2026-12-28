@@ -4,6 +4,7 @@ import { Trophy, ChevronRight, LogIn, LogOut, LockKeyhole, Globe2, Medal, Refres
 import { read, save } from "@/lib/client";
 import type { View } from "@/lib/types";
 import { guestBook, addReceipts, numberLabel, winsLabel, type Scores } from "@/lib/score";
+import { gameApi, onPages, siteOrigin } from "@/lib/addresses";
 import { Coin } from "./marks";
 
 const slot = "palmares.invite";
@@ -56,10 +57,10 @@ export function useScores(view: View | null, visible: boolean) {
       setError("");
       setSaving(alias !== undefined);
       try {
-        const response = await fetch("/api/scores", {
+        const response = await fetch(gameApi("/api/scores"), {
           method: alias === undefined ? "GET" : "POST",
           cache: "no-store",
-          headers: { "Content-Type": "application/json" },
+          headers: alias === undefined ? undefined : { "Content-Type": "application/json" },
           signal: AbortSignal.timeout(8000),
           body: alias === undefined ? undefined : JSON.stringify({ alias }),
         });
@@ -274,16 +275,17 @@ export function Palmares({ stats, nick, home }: { stats: ScoreState; nick: strin
             </p>
           ) : (
             <p className="guestHint">
-              {localOnly ? "Stockage bloqué. Ces résultats dureront le temps de la page. " : ""}Connecte-toi
-              avant de jouer pour retrouver tes prochains gains sur tous tes appareils. Les scores invités
-              restent ici.
+              {localOnly ? "Stockage bloqué. Ces résultats dureront le temps de la page. " : ""}
+              {onPages()
+                ? "Tes résultats invités restent sur ce navigateur. Pour jouer avec ton compte et participer au classement, ouvre Kōban sur ChatGPT avant de commencer."
+                : "Connecte-toi avant de jouer pour retrouver tes prochains gains sur tous tes appareils. Les scores invités restent ici."}
             </p>
           )}
           {home ? (
             <a
               target="_top"
               className={scores.signedIn ? "logout" : "ink red signIn"}
-              href={scores.accountPath}
+              href={onPages() ? siteOrigin + "/#palmares" : scores.accountPath}
             >
               {scores.signedIn ? (
                 <>
@@ -293,7 +295,7 @@ export function Palmares({ stats, nick, home }: { stats: ScoreState; nick: strin
               ) : (
                 <>
                   <LogIn />
-                  Se connecter avec ChatGPT
+                  {onPages() ? "Jouer sur le site ChatGPT" : "Se connecter avec ChatGPT"}
                 </>
               )}
             </a>

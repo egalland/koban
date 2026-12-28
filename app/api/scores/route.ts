@@ -2,15 +2,10 @@ import { env } from "cloudflare:workers";
 import { getChatGPTUser, chatGPTSignInPath, chatGPTSignOutPath } from "@/app/chatgpt-auth";
 import { initialScore, type Scores, type Totals } from "@/lib/score";
 import { publicName, rankingSQL, visibilitySQL } from "@/lib/scoring-server";
+import { preflight, serve } from "@/lib/pages-access";
 
 export const dynamic = "force-dynamic";
-const reply = (body: Scores | { error: string }, status = 200) =>
-  Response.json(body, {
-    status,
-    headers: {
-      "Cache-Control": "private, no-store",
-    },
-  });
+const reply = (body: Scores | { error: string }, status = 200) => Response.json(body, { status });
 
 async function scores(owner?: string) {
   const db = env.DB!;
@@ -36,18 +31,22 @@ async function scores(owner?: string) {
   });
 }
 
-export async function GET() {
-  return scores((await getChatGPTUser())?.userId);
+export function OPTIONS(request: Request) {
+  return preflight(request, "scores");
+}
+
+export function GET(request: Request) {
+  return serve(request, "scores", scores, getChatGPTUser);
 }
 
 // Le navigateur peut uniquement régler la visibilité de son propre palmarès.
-export async function POST(request: Request) {
-  if (
-    !request.headers.get("content-type")?.startsWith("application/json") ||
-    request.headers.get("sec-fetch-site") === "cross-site"
-  )
+export function POST(request: Request) {
+  return serve(request, "scores", (owner) => update(request, owner), getChatGPTUser);
+}
+
+async function update(request: Request, owner?: string) {
+  if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json")
     return reply({ error: "Requête refusée." }, 403);
-  const owner = (await getChatGPTUser())?.userId;
   if (!owner) return reply({ error: "Connecte-toi pour gérer le classement." }, 401);
   const raw = await request.text();
   let body;

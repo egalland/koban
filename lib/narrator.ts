@@ -24,7 +24,7 @@ type Score = Record<string, Entry>;
 const parts = new Map<string, Promise<ArrayBuffer>>();
 let index: Promise<Score> | undefined;
 async function asset(name: string) {
-  const r = await fetch("/voix/" + name + (name === "partition.json" ? "?v=15" : "?v=9"), {
+  const r = await fetch("./voix/" + name + (name === "partition.json" ? "?v=15" : "?v=9"), {
     signal: AbortSignal.timeout(6000),
   });
   if (!r.ok) throw Error("Piste indisponible");

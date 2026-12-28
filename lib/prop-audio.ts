@@ -46,7 +46,7 @@ export class PropAudio {
     }
     if (this.cache || this.pending || performance.now() < this.nextTry) return;
     this.nextTry = performance.now() + 4500;
-    this.pending = fetch("/sons/objets.wav?v=15", { signal: AbortSignal.timeout(8500) })
+    this.pending = fetch("./sons/objets.wav?v=15", { signal: AbortSignal.timeout(8500) })
       .then((r) => {
         if (!r.ok) throw Error();
         return r.arrayBuffer();

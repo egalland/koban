@@ -252,7 +252,7 @@ export function theatre(
   const tex = portrait
     ? undefined
     : new T.TextureLoader().load(
-        "/vagues.webp",
+        "./vagues.webp",
         () => {
           needs = true;
         },

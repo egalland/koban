@@ -146,13 +146,13 @@ export function Presenter({
     life.onload = () => {
       el.dataset.life = "true";
     };
-    base.src = "/genzo-poses.webp?v=11";
+    base.src = "./genzo-poses.webp?v=11";
     const loadExtra = () => {
-      if (!reduced.matches && !finale.src) finale.src = "/genzo-verdict.webp?v=11";
-      if (!reduced.matches && !extra.src) extra.src = "/genzo-gestes.webp?v=11";
-      if (!reduced.matches && !approach.src) approach.src = "/genzo-approche.webp?v=11";
-      if (!reduced.matches && !leave.src) leave.src = "/genzo-retour.webp?v=11";
-      if (!reduced.matches && !life.src) life.src = "/genzo-vivant.webp?v=11";
+      if (!reduced.matches && !finale.src) finale.src = "./genzo-verdict.webp?v=11";
+      if (!reduced.matches && !extra.src) extra.src = "./genzo-gestes.webp?v=11";
+      if (!reduced.matches && !approach.src) approach.src = "./genzo-approche.webp?v=11";
+      if (!reduced.matches && !leave.src) leave.src = "./genzo-retour.webp?v=11";
+      if (!reduced.matches && !life.src) life.src = "./genzo-vivant.webp?v=11";
     };
     loadExtra();
     reduced.addEventListener("change", loadExtra);
@@ -192,7 +192,7 @@ export function Presenter({
       // visible until it has loaded, including on a slow connection.
       if (movement.reading !== undefined && movement.prop && detail.dataset.tool !== movement.prop) {
         detail.dataset.tool = movement.prop;
-        detail.src = "/lecture/" + movement.prop + ".webp?v=15";
+        detail.src = "./lecture/" + movement.prop + ".webp?v=15";
       }
       const close =
         detail.complete && detail.naturalWidth && movement.prop === detail.dataset.tool

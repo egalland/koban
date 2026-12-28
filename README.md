@@ -1,8 +1,14 @@
 # Kōban — Le quiz du shōgun
 
-[Jouer à Kōban](https://koban.emmanuel-galland117.chatgpt.site)
+[Jouer à Kōban sur GitHub Pages](https://egalland.github.io/games/koban/) · [Jouer sur le site ChatGPT](https://koban.emmanuel-galland117.chatgpt.site/) · [Tous les jeux](https://egalland.github.io/games/)
 
 Maître Genzō confie 250 000 kōbans à ton équipe. Tu peux aussi relever le défi en solo. La monnaie est fictive, sans achat ni gain réel.
+
+## Un dojo, deux adresses
+
+Les deux interfaces utilisent le même serveur ChatGPT Sites. Tu peux créer un salon depuis GitHub Pages et le rejoindre depuis le site d’origine avec son code. Le lien d’invitation garde l’adresse sur laquelle tu joues.
+
+Sur GitHub Pages, tu joues en invité et tu peux consulter le classement public. Le navigateur conserve les résultats invités et les préférences séparément pour chaque adresse. Pour enregistrer tes prochains gains sur ton compte et publier ton pseudo, [ouvre Kōban sur ChatGPT](https://koban.emmanuel-galland117.chatgpt.site/#palmares) avant de jouer.
 
 ## Entrer dans le dojo
 
@@ -90,6 +96,10 @@ Le sceau du shōgun suit la plus grosse mise des quatre premières questions. Po
 
 Le jeu s’inspire des [règles historiques du jeu télévisé](https://fr.wikipedia.org/wiki/Money_Drop#Principe_et_r%C3%A8gles) et de [la règle du saut de question](https://www.jeuxdujardin.fr/files/regles/money-drop-regles-du-jeu.pdf). L’univers, les textes et le présentateur sont originaux.
 
+## Export GitHub Pages
+
+Avec Node.js 24 et les dépendances installées par `npm ci`, lance `node tools/pages/build.mjs`. Publie uniquement le contenu de `out/games/koban/` dans le dossier `games/koban/` de [egalland.github.io](https://github.com/egalland/egalland.github.io). Les fichiers statiques contiennent le client et ses ressources. Les salons, les réponses, la validation des mises et les comptes restent gérés par le serveur de Kōban sur ChatGPT Sites. Aucun export de la base D1 n’est nécessaire.
+
 ## Développement
 
 Le projet utilise React, Vinext, Three.js, un Worker Cloudflare et D1. Avec Node.js 24 et npm, exécute ces commandes dans une copie neuve du dépôt.
@@ -147,7 +157,6 @@ Dans `app/scene/`, `complexion.ts` sculpte les traits et place les ombres et les
 `lib/interlude.ts` distingue la scène de lecture de celle des mises. La partie et la manche fournissent un tirage commun. Le thème et les mots de la question donnent plus de chances aux gestes pertinents. Le tirage ignore les propositions, les mises et la bonne réponse. Il privilégie les accessoires absents du tour précédent et espace les pauses thé, même après un saut de question. En finale, le geste accompagne la lecture. `accessories.ts` et `pantomime.ts` mettent en scène le papillon, le bol de thé, l’éventail, la loupe, le rouleau peint, le tambour, le clap et le moment où Genzō consulte sa barbe. `blades.ts` et `headgear.ts` ajoutent le sabre, le kunaï, le casque et le masque. Le relief de l’oni est une version allégée du modèle Oni Daemon V244, préparée pour le navigateur. Quand Genzō chausse son casque, les cheveux se replient sous la calotte. Avec la réduction des animations, une pose fixe montre l’objet de la lecture sans déplacement de caméra.
 
 Le socle et les nœuds sont dans `regalia.ts`. Les motifs de `brocade.ts` suivent les plis de l’éventail, la courbe du rouleau et la paroi du bol. La loupe agrandit la partie du visage située sous la lentille. Le papillon se pose sur l’articulation de l’index. Des cordes relient les perles du tambour à son bord.
-
 `lib/opening.ts` mesure la première rangée des trappes pour y placer l’annonce. `edict.ts` dessine les capitales, le trait de pinceau et les sceaux. `calligraphy.ts` extrude les lettres, taille leurs biseaux et anime un reflet doré. Le plateau illustré reprend les mêmes contours. Les deux rendus laissent les interactions et le chronomètre au moteur de jeu.
 
 ## Bruitages du dojo

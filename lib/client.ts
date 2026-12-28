@@ -1,3 +1,4 @@
+import { gameApi } from "./addresses";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Command, Listing, Point, Reply, Session, View } from "./types";
 import { Narrator, reading, welcome, hurry, frenchVoices } from "./narrator";
@@ -35,7 +36,7 @@ const keep = (s: Session | null) => {
   } catch {}
 };
 async function send(c: Command): Promise<Reply> {
-  const r = await fetch("/api/game", {
+  const r = await fetch(gameApi("/api/game"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(c),
@@ -94,7 +95,7 @@ export function useRoom(notify: (s: string) => void) {
   const list = useCallback(async () => {
     try {
       const data: Reply = await (
-        await fetch("/api/game", { cache: "no-store", signal: AbortSignal.timeout(6500) })
+        await fetch(gameApi("/api/game"), { cache: "no-store", signal: AbortSignal.timeout(6500) })
       ).json();
       if (data.rooms) {
         setRooms(data.rooms);
