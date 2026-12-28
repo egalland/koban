@@ -19,8 +19,16 @@ export type Acting =
   | "secret"
   | "announce"
   | "explain";
-export type Performance = { act: Acting; progress: number; energy: number };
-export type Line = { text: string; speed: number; pitch: number; gap: number; act: Acting; extra?: boolean };
+export type Performance = { act: Acting; progress: number; energy: number; target?: number };
+export type Line = {
+  text: string;
+  speed: number;
+  pitch: number;
+  gap: number;
+  act: Acting;
+  extra?: boolean;
+  target?: number;
+};
 export function line(text: string, speed = 1, pitch = 0.91, gap = 210, act: Acting = "explain"): Line {
   return { text, speed, pitch, gap, act };
 }
@@ -76,7 +84,32 @@ export const finale = "La finale !";
 export const intro = (n: number) => (n === 8 ? finale : "Question numéro " + n + ".");
 export const solution = (i: number) => "La réponse " + String.fromCharCode(65 + i) + " !";
 export const cash = (n: number) => amount(n) + " kōbans !";
-export const either = line("Ou bien…", 0.98, 0.86, 145, "aside");
+export const either = line("Ou bien…", 0.98, 0.86, 101, "aside");
+// Côté du plateau que regarde Genzō. Toutes les options sont traitées à égalité.
+function pointAt(phrase: Line, index: number, count: number): Line {
+  return { ...phrase, target: index / Math.max(1, count - 1) };
+}
+function choices(options: string[]): Line[] {
+  return options.flatMap((o, i) =>
+    i === options.length - 1
+      ? [either, pointAt(line(o, 1.012, 0.87, 150, "choice"), i, options.length)]
+      : [pointAt(line(o, 1.033, 0.97, 108, "choice"), i, options.length)],
+  );
+}
+// Aucune donnée de la partie en cours dans cet essai accessible depuis l’accueil.
+export const quizPreview: Line[] = [
+  line(intro(1), 1.01, 0.91, 220, "present"),
+  pointAt(line("Japon", 0.96, 0.98, 195, "choice"), 0, 2),
+  either,
+  pointAt(line("Nature", 0.95, 0.86, 365, "choice"), 1, 2),
+  line("Quelle est la capitale du Japon ?", 1.027, 0.94, 232, "question"),
+  ...choices(["Kyoto", "Nara", "Osaka", "Tokyo"]),
+  ...mise(false),
+  ...suspense,
+  pointAt(line(solution(3), 1.035, 0.96, 128, "announce"), 3, 4),
+  line("Tokyo", 0.976, 0.96, 306, "approve"),
+  reactions.yosh,
+];
 
 export function lineKey(text: string) {
   let id = 2166136261;
@@ -102,23 +135,16 @@ export function reading(g: Board, solo: boolean): Line[] {
   if (g.phase === "theme")
     return [
       line(intro(g.n), 1.01, 0.91, 220, g.n === 8 ? "rally" : "present"),
-      line(g.quip, 1.02, 0.96, 238, /pièce|or|coffre|trésor/i.test(g.quip) ? "coin" : "challenge"),
-      line(g.themes[0], 0.96, 0.98, 195, "choice"),
+      line(g.quip, 1.02, 0.96, 238, /pièce|\bor\b|coffre|trésor/i.test(g.quip) ? "coin" : "challenge"),
+      pointAt(line(g.themes[0], 0.96, 0.98, 195, "choice"), 0, 2),
       either,
-      line(g.themes[1], 0.95, 0.86, 182, "choice"),
+      pointAt(line(g.themes[1], 0.95, 0.86, 182, "choice"), 1, 2),
     ];
   if (g.phase === "suspense") return suspense;
   if (g.phase === "think" || g.phase === "bet")
-    return [
-      line(g.question, 1.027, 0.94, 315, "question"),
-      ...g.options.flatMap((o, i) =>
-        i === g.options.length - 1
-          ? [either, line(o, 1.012, 0.87, 206, "choice")]
-          : [line(o, 1.033, 0.97, 180, "choice")],
-      ),
-    ];
+    return [line(g.question, 1.027, 0.94, 232, "question"), ...choices(g.options)];
   return [
-    line(solution(g.correct), 1.035, 0.96, 128, "announce"),
+    pointAt(line(solution(g.correct), 1.035, 0.96, 128, "announce"), g.correct, g.options.length),
     line(g.options[g.correct], 0.976, 0.96, 306, "approve"),
     ...response(g),
     line(g.quip, 1.017, 0.94, 350, !g.won ? "sigh" : g.skip ? "challenge" : "present"),

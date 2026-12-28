@@ -109,6 +109,5 @@ export function print(map: T.Texture, fragmentShader: string, vertexShader = ver
     fragmentShader:
       "uniform sampler2D pigment; varying vec2 st; varying vec3 normalView;\n" + paper + fragmentShader,
   });
-  mat.addEventListener("dispose", () => map.dispose());
   return mat;
 }

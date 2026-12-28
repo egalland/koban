@@ -337,9 +337,9 @@ export default function Home() {
       {!v ? (
         <main>
           <section className="hero">
-            {voice.enabled && pop !== "settings" ? (
-              <div className="painting onAir">
-                <Presenter voice={voice} phase="welcome" mood={0.72} />
+            {pop !== "settings" ? (
+              <div className={"painting onAir" + (voice.enabled ? " voiced" : "")}>
+                <Presenter voice={voice} phase="welcome" mood={0.72} portrait />
               </div>
             ) : (
               <div className="painting" />
@@ -551,7 +551,7 @@ export default function Home() {
             </button>
           )}
           <div className="samples">
-            <button type="button" className="ink" onClick={voice.replay}>
+            <button type="button" className="ink" onClick={voice.preview}>
               <Volume2 aria-hidden="true" />
               {v ? "Relire la réplique" : "Écouter un extrait"}
             </button>

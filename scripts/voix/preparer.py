@@ -1,34 +1,38 @@
-"""Prépare le lecteur de Genzō à partir des répliques du jeu et d'une voix Piper locale.
+"""Assemble les prises déjà montées de Genzō. Ne synthétise que les répliques inédites.
 
-Utiliser Python 3.13, piper-tts[alignment]==1.9.2, scipy, numpy, num2words et lameenc.
-Les deux arguments sont le chemin du modèle ONNX Gilles medium et le répertoire
-de travail pour le cache de synthèse. Le fichier ONNX garde son .json à côté de lui.
+Pour un nouveau texte, fournir le modèle Piper fr_FR-gilles-medium.onnx et un
+répertoire de cache en arguments. Le modèle garde son .json à côté de lui.
+Les MP3 et la partition d’origine font partie des sources à conserver.
 """
 from pathlib import Path
 import json
 import re
 import sys
 import subprocess
-import numpy as np
-from scipy import signal
-from piper_tts import PiperVoice, SynthesisConfig
-from num2words import num2words
 from hashlib import sha256
-import lameenc
-from interpretation import direct
 
 ROOT = Path(__file__).resolve().parents[2]
-MODEL = Path(sys.argv[1])
-CACHE = Path(sys.argv[2])
-CACHE.mkdir(exist_ok=True,parents=True)
 DEST = ROOT / "public" / "voix"
-DEST.mkdir(parents=True,exist_ok=True)
+previous = json.loads((DEST / "partition.json").read_text(encoding="utf-8-sig"))
+originals = {}
 RATE = 22050
 FPS = 30
 lines = json.loads(subprocess.check_output(["node", str(ROOT / "scripts/voix/catalogue.mjs")],cwd=ROOT))
-if sha256(MODEL.read_bytes()).hexdigest() != 'a1708d16f17f16739921c50bec68178483f5e345d2b98109e3e7043843825cd5':
-    raise ValueError("Le modèle attendu est fr_FR-gilles-medium.")
-voice = PiperVoice.load(MODEL, include_alignments=True)
+if any(row["style"] != "actor" and row["key"] not in previous for row in lines):
+    if len(sys.argv) != 3:
+        sys.exit("Texte inédit. Indique le modèle ONNX et le dossier de cache pour le synthétiser.")
+    import numpy as np
+    from scipy import signal
+    from piper_tts import PiperVoice, SynthesisConfig
+    from num2words import num2words
+    import lameenc
+    from interpretation import direct
+    MODEL = Path(sys.argv[1])
+    CACHE = Path(sys.argv[2])
+    CACHE.mkdir(exist_ok=True, parents=True)
+    if sha256(MODEL.read_bytes()).hexdigest() != 'a1708d16f17f16739921c50bec68178483f5e345d2b98109e3e7043843825cd5':
+        raise ValueError("Le modèle attendu est fr_FR-gilles-medium.")
+    voice = PiperVoice.load(MODEL, include_alignments=True)
 lexicon = {
     "Genzō":"Guènzo", "kōbans":"kobanes","shōgun":"chogoune","shoguns":"chogounes",
     "Fuji":"Foudji","Haku":"Hakou","Yari":"Yari","haïku":"haïkou","bonzaï":"bonzaï","shinto":"chine-to",
@@ -162,13 +166,30 @@ for i,row in enumerate(lines):
     if row["style"]=="actor":
         start,size,visemes,envelope=master[row["key"]]
         raw=performance[start:start+size]
-        assert len(raw)==size and start==len(block)
+        if len(raw) != size or start != len(block):
+            raise ValueError("Vérifie l’ordre des prises de maitre.mp3.")
+    elif row["key"] in previous:
+        # Un déplacement de question peut changer de bloc sans changer de voix.
+        # Lire toutes les prises avant d'écrire le moindre MP3.
+        name,start,size,visemes,envelope=previous[row["key"]]
+        if not re.fullmatch(r"[a-z0-9-]+",name):
+            raise ValueError("Nom de piste invalide.")
+        if name not in originals:
+            originals[name]=(DEST / (name+".mp3")).read_bytes()
+        raw=originals[name][start:start+size]
+        if len(raw)!=size or raw[:1]!=b"\xff" or len(visemes)!=len(envelope):
+            raise ValueError("Prise incomplète dans "+name+" pour "+row["text"])
     else:
         raw,visemes,envelope=direct(row,*render(row))
     manifest[row['key']]=[row['part'],len(block),len(raw),visemes,envelope]
     block.extend(raw)
     if i%50==0:print(i,row['part'],row['text'],flush=True)
+if packs.get("maitre") != performance:
+    raise ValueError("Le montage de maitre.mp3 doit rester complet.")
 for path,data in packs.items():
-    (DEST/(path+".mp3")).write_bytes(data)
-(DEST/"partition.json").write_text(json.dumps(manifest, separators=(",",":")))
+    out=DEST/(path+".mp3")
+    if not out.exists() or out.read_bytes()!=data:
+        out.write_bytes(data)
+if previous != manifest:
+    (DEST/"partition.json").write_text(json.dumps(manifest, separators=(",",":")))
 print("Voix prête",len(packs),len(manifest),sum(map(len,packs.values())))

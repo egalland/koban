@@ -2,7 +2,8 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { lineKey, reading, reactions, welcome, encores } from "../lib/lines.ts";
+import { lineKey, reading, reactions, welcome, encores, quizPreview } from "../lib/lines.ts";
+import { questions } from "../lib/questions.ts";
 import { empty, play } from "../lib/game.ts";
 const base = new URL("../public/voix/", import.meta.url);
 const index = JSON.parse(readFileSync(new URL("partition.json", base)));
@@ -71,4 +72,26 @@ test("les gestes suivent les prises jouées et les bruits de jeu restent faculta
   assert.ok(welcome.find((l) => l.act === "laugh" && l.extra));
   assert.ok(welcome.find((l) => l.act === "cough" && l.extra));
   assert.ok(welcome.filter((l) => !l.extra).length >= 5);
+});
+
+test("chaque question avec ses quatre choix tient dans les 12 secondes de réflexion à débit normal", () => {
+  for (const q of questions) {
+    const lines = reading({ phase: "think", question: q.text, options: q.answers }, true);
+    const seconds = lines.reduce(
+      (t, line) => t + index[lineKey(line.text)][3].length / 30 + line.gap / 1000,
+      0,
+    );
+    assert.ok(seconds < 11.7, q.text + " — " + seconds.toFixed(2) + " s");
+  }
+});
+test("l’extrait vocal de l’accueil utilise les mêmes prises que le quiz", () => {
+  for (const { text } of quizPreview) assert.ok(index[lineKey(text)], text);
+  const reveal = quizPreview.findIndex((l) => l.act === "announce");
+  const question = quizPreview.findIndex((l) => l.act === "question");
+  const themes = quizPreview.slice(0, question).filter((l) => l.act === "choice");
+  assert.equal(themes.length, 2);
+  const options = quizPreview.slice(question, reveal).filter((l) => l.act === "choice");
+  assert.equal(options.length, 4);
+  const winner = Math.round(quizPreview[reveal].target * (options.length - 1));
+  assert.equal(options[winner].text, quizPreview[reveal + 1].text);
 });

@@ -94,21 +94,32 @@
 .theatre.center .actorSpace {
   left: 0;
 }
-.theatre:not(:has(canvas[data-ready])) .actorSpace,
-.theatre.flat .actorSpace {
-  background-image: url(/genzo-poses.webp?v=4);
-  background-repeat: no-repeat;
-  aspect-ratio: 420/340;
-  height: 100%;
-  width: auto;
-  left: calc(2% + var(--spot, 100%) / 2);
-  transform: translateX(-50%);
-  background-size: 500% 400%;
-  background-position: 0 0;
-}
-.theatre.center:not(:has(canvas[data-ready])) .actorSpace,
-.theatre.center.flat .actorSpace {
+.theatre:where(:not(:has(canvas[data-ready])), .flat) .cel {
+  position: absolute;
+  bottom: 0;
   left: 50%;
+  z-index: 1;
+  background: url(/genzo-poses.webp?v=4) no-repeat 0 0 / 500% 400%;
+  aspect-ratio: 420 / 340;
+  height: 100%;
+  transform: translateX(-50%);
+}
+.theatre.flat .actorSpace {
+  container-type: size;
+}
+.theatre.flat .cel {
+  height: min(100cqh, 113cqw);
+}
+.painting .theatre.flat .cel {
+  height: clamp(85cqh, 98cqw, 100cqh);
+  mask-image: linear-gradient(to right, transparent, #000 5% 98%, transparent);
+}
+.theatre.flat .cel.gesture {
+  background-image: url(/genzo-gestes.webp?v=5);
+  background-size: 500% 700%;
+}
+.painting.onAir .theatre:not(.flat) .cel {
+  display: none;
 }
 .theatre.flat canvas {
   display: none;
@@ -1134,17 +1145,14 @@ button.actingToggle[aria-pressed="true"] {
     white-space: nowrap;
   }
   .theme .theatre .actorSpace {
-    left: 0;
+    left: 1%;
   }
   .theme .speaker {
-    --spot: 35%;
-    min-height: clamp(166px, 24.5dvh, 208px);
+    --spot: 38%;
+    min-height: clamp(140px, min(24.5dvh, 45vw), 208px);
   }
   .theme .bubble h1 {
     font-size: clamp(1.07rem, 4.6vw, 1.38rem);
-  }
-  .theme .actorGap {
-    width: 36%;
   }
   .source {
     font-size: 0.711rem;
@@ -1552,39 +1560,139 @@ button.actingToggle[aria-pressed="true"] {
   }
 }
 .painting.onAir {
-  background: none;
   overflow: hidden;
   --spot: 51%;
 }
 .painting.onAir .theatre {
   z-index: 0;
-  mask-image: linear-gradient(to right, transparent 11%, #0002 33%, black 53%);
+  visibility: hidden;
+  background: none;
+}
+.painting.onAir:has(.theatre :is(canvas, .cel)[data-ready]) {
+  background: none;
+}
+.painting.onAir .theatre:has(:is(canvas, .cel)[data-ready]) {
+  visibility: visible;
 }
 .painting.onAir .actorSpace {
   left: 47%;
+  isolation: isolate;
+}
+.painting.onAir .actorSpace::before {
+  content: "";
+  position: absolute;
+  height: 126%;
+  width: 215%;
+  top: -4%;
+  right: -3%;
+  background: url(/brumes.webp) left center / auto 100% no-repeat;
+  transform: scaleX(-1);
+  mask-image: linear-gradient(to right, #000 0% 40%, transparent 65%);
+}
+.painting.onAir .actorSpace::after {
+  content: "";
+  position: absolute;
+  top: -5%;
+  left: 46%;
+  transform: translateX(-50%) rotate(-12deg);
+  height: 91%;
+  aspect-ratio: 1;
+  background: radial-gradient(ellipse at 60% 55%, #c83919 0, #cd3213 72%, #b5250f 97%);
+  border-radius: 49% 51% 49.5% 50%;
+  box-shadow:
+    inset -2px 3px 4px #ffcf9077,
+    0 2px 1px #bc3d1caa;
+  mix-blend-mode: multiply;
 }
 .painting.onAir:after {
-  background: linear-gradient(90deg, #fff3e1a3, transparent 58%);
+  background: linear-gradient(90deg, #fff3e1a3, transparent 53%);
+  pointer-events: none;
 }
-.painting.onAir .theatre.flat .actorSpace,
-.painting.onAir .theatre:not(:has(canvas[data-ready])) .actorSpace {
+.flipKoban {
+  display: none;
+  position: absolute;
+  height: 84%;
+  left: 50%;
+  translate: -50% 0;
+  top: 6%;
+  width: min(80%, 414px);
+  border-radius: 42%;
+  z-index: 1;
+}
+.painting.onAir .flipKoban {
+  width: 45%;
   left: 73%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .theatre:not(.flat):has(canvas[data-ready]) + .flipKoban,
+  .theatre.flat:has(.cel[data-gestures]) + .flipKoban {
+    display: block;
+  }
+  .hero > .wrap,
+  .hero .intro {
+    pointer-events: none;
+  }
+  .hero .intro > * {
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .painting.onAir:not(.voiced):has(.theatre :is(canvas, .cel)[data-ready]) {
+    background: url(/genzo.webp) 62% top / cover no-repeat;
+  }
+  .painting.onAir:not(.voiced) .theatre:has(:is(canvas, .cel)[data-ready]) {
+    visibility: hidden;
+  }
+}
+@media (min-width: 761px) and (max-width: 970px) {
+  .painting.onAir .actorSpace {
+    left: 51%;
+  }
+  .painting.onAir .actorSpace::after {
+    height: 84%;
+    left: 48%;
+    top: 0;
+  }
+  .painting.onAir .flipKoban {
+    left: 77%;
+  }
 }
 @media (max-width: 760px) {
   .painting.onAir {
     --spot: 100%;
   }
-  .painting.onAir .actorSpace {
+  .painting.onAir .theatre .actorSpace {
     left: 0;
   }
-  .painting.onAir .theatre {
-    mask-image: none;
+  .painting.onAir .actorSpace::after {
+    left: 51%;
   }
-  .painting.onAir .theatre.flat .actorSpace,
-  .painting.onAir .theatre:not(:has(canvas[data-ready])) .actorSpace {
+  .painting.onAir .flipKoban {
     left: 50%;
+    width: 79%;
+    height: 68%;
+    top: 4%;
   }
   .painting.onAir:after {
     background: none;
   }
+  .painting.onAir:not(.voiced):has(.theatre :is(canvas, .cel)[data-ready]) {
+    background-size: auto 100%;
+    background-position: 98% center;
+  }
+}
+/* Genzō lit le choix. Ce trait ne signale ni vote ni bonne réponse. */
+.twoThemes button[data-spoken] strong,
+.face[data-spoken] b {
+  text-decoration: underline;
+  text-decoration-skip-ink: none;
+  text-decoration-thickness: 0.16em;
+  text-decoration-color: #e9a83b;
+  text-underline-offset: 0.09em;
+}
+.face[data-spoken] .letter {
+  box-shadow:
+    inset 0 0 0 2px #291b19,
+    inset 0 0 0 3px #ffd276,
+    0 0 0 2px #efb858;
 }

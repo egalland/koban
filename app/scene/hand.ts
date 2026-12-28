@@ -640,19 +640,39 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
   const metal = coin(pose);
   metal.rotation.set(0.02, -0.1, -0.069);
   const skin = weatheredSkin();
+  // Keep the pad, ink contour and nail on the same joint. A pivot lives in
+  // the coordinates of the drawing, not at the centre of the coin.
+  const thumb = group(pose, -98, -163, -43);
+  const pad = group(thumb, 98, 163, 43);
+  const finger = group(pose, -138, -80, -14);
+  const tip = group(finger, 138, 80, 14);
   // Both hands share the same knuckles, creases and tendons.
-  const left = group(fist, 0.589, 0.601, 0.062);
+  const palm = group(fist, -0.155, -0.643, -0.172);
+  const left = group(palm, 0.744, 1.244, 0.234);
   left.scale.setScalar(0.00478);
+  const curled = group(left);
+  const pointer = group(left);
+  pointer.visible = false;
   fist.scale.x = -1;
   for (const node of [left, pose]) {
     anatomy(
       node,
       skin,
       [
-        [821, 803, -62, 41, 38],
-        [849, 722, -54, 49, 42],
-        [858, 683, -49, 48, 41],
-        [872, 648, -52, 49, 41],
+        // The turning wrist tapers to a rounded joint inside the cuff.
+        // Only the raised forearm is exposed below its sleeve.
+        ...(node === pose
+          ? ([
+              [821, 803, -62, 41, 38],
+              [849, 722, -54, 49, 42],
+              [858, 683, -49, 48, 41],
+              [872, 648, -52, 49, 41],
+            ] as Section[])
+          : ([
+              [881, 634, -50, 1, 1],
+              [886, 627, -49, 27, 24],
+              [890, 620, -48, 39, 35],
+            ] as Section[])),
         [894, 611, -47, 48, 41],
         [911, 583, -42, 46, 37],
         [925, 562, -40, 49, 41],
@@ -669,7 +689,7 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
     if (node === pose) {
       // Thumb passing behind the bottom edge.
       anatomy(
-        pose,
+        pad,
         skin,
         [
           [945, 523, -46, 8, 7],
@@ -688,7 +708,7 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
       );
       // Index crossing the gold; the other fingers lie against each other.
       anatomy(
-        pose,
+        tip,
         skin,
         [
           [894, 446, -23, 1, 2],
@@ -709,7 +729,7 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
     } else {
       // The other index curls loosely over the palm, the thumb rests on its side.
       anatomy(
-        node,
+        curled,
         skin,
         [
           [899, 423, -19, 2, 2],
@@ -724,6 +744,28 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
           [986, 433, -42, 1, 1],
         ],
         20,
+      );
+      // When his free arm comes back up to point, the first two phalanges
+      // are extended. The distal joint stays slightly flexed, above the thumb.
+      anatomy(
+        pointer,
+        skin,
+        [
+          [895, 435, -12, 2, 2],
+          [904, 416, -12, 22, 22],
+          [918, 397, -6, 23, 23],
+          [940, 380, 2, 21, 21],
+          [963, 367, 9, 19, 18],
+          [979, 359, 15, 17, 17],
+          [995, 354, 20, 17, 17],
+          [1013, 351, 22, 16, 16],
+          [1029, 351, 22, 15, 15],
+          [1044, 351, 21, 14, 14],
+          [1056, 351, 20, 12, 12],
+          [1063, 352, 19, 7, 9],
+          [1066, 353, 18, 1, 1],
+        ],
+        22,
       );
       anatomy(
         node,
@@ -796,5 +838,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
     );
     outlineHand(node, skin);
   }
-  return wrist;
+  for (const part of [tip, pad, curled, pointer]) outlineHand(part, skin);
+  return { wrist, pose, metal, thumb, finger, palm, left, curled, pointer };
 }

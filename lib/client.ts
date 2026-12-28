@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Command, Listing, Point, Reply, Session, View } from "./types";
 import { Narrator, reading, welcome, hurry, mise, frenchVoices } from "./narrator";
-import { encores, type Line } from "./lines";
+import { encores, quizPreview, type Line } from "./lines";
 
 const sessionKey = "koban.salons.1";
 export const read = (key: string, def = "") => {
@@ -276,7 +276,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
   const [n] = useState(() => new Narrator());
   const [enabled, on] = useState(false),
     [animated, animate] = useState(true),
-    [talking, speaking] = useState(false),
+    [spoken, speaking] = useState<Line>(),
     [speed, rate] = useState(1);
   const [available, setAvailable] = useState<string[]>([]),
     [chosen, pick] = useState("");
@@ -357,7 +357,8 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
   }, [seconds, v, enabled, cue, n]);
   return {
     enabled,
-    talking,
+    talking: !!spoken,
+    choice: spoken?.act === "choice" ? spoken.text : undefined,
     pose: n.pose,
     direction: n.direction,
     animated,
@@ -368,6 +369,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     },
     toggle,
     replay,
+    preview: () => (v ? replay() : perform(quizPreview)),
     encore,
     speed,
     available,

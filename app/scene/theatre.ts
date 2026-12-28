@@ -8,6 +8,9 @@ export type Direction = {
   talking: boolean;
   mood: number;
   phase: string;
+  piles?: readonly number[];
+  verdict?: number;
+  tossId?: number;
 };
 const { mesh, box, disk, hoop, ball, profile } = studio();
 const black = "~#211419",
@@ -143,8 +146,9 @@ export function theatre(
   anchor: HTMLElement,
   latest: () => Direction,
   fail: () => void,
+  portrait = false,
 ) {
-  const r = renderer(canvas, false);
+  const r = renderer(canvas, portrait);
   const scene = new T.Scene();
   lights(scene);
   const camera = new T.OrthographicCamera(-1, 1, 2.12, -2.12, 0.1, 80);
@@ -152,15 +156,17 @@ export function theatre(
   // Fewer subdivisions on the small bust, full meshes in the large portrait.
   const { actor, run } = genzo(scene, canvas.clientHeight * (devicePixelRatio || 1) < 470);
   const leaves = air(scene);
-  const tex = new T.TextureLoader().load(
-    "/vagues.webp",
-    () => {
-      needs = true;
-    },
-    undefined,
-    () => {},
-  );
-  tex.colorSpace = T.SRGBColorSpace;
+  const tex = portrait
+    ? undefined
+    : new T.TextureLoader().load(
+        "/vagues.webp",
+        () => {
+          needs = true;
+        },
+        undefined,
+        () => {},
+      );
+  if (tex) tex.colorSpace = T.SRGBColorSpace;
   const bg = group(scene);
   let set: ReturnType<typeof screen> | undefined;
   let width = 0,
@@ -182,8 +188,8 @@ export function theatre(
     width = bound.width * scale;
     actor.position.x = (a.x + a.width / 2 - bound.x) * scale - width / 2;
     // Keep the entire gesture in the stage, from the topknot down to the sleeves.
-    const s = clamp((a.width * scale) / 4.326, 0.762, 0.897);
-    actor.position.y = Math.min(0.195, 1.99 - 2.009 * s);
+    const s = clamp((a.width * scale) / 4.326, portrait ? 0.762 : 0.65, 0.897);
+    actor.position.y = Math.min(0.195, 1.99 - 2.009 * s, 3.04 * s - 2.12);
     actor.scale.setScalar(s);
     if (w !== bound.width || h !== bound.height) {
       w = bound.width;
@@ -197,7 +203,7 @@ export function theatre(
         dispose(bg, true);
         bg.clear();
       }
-      set = screen(bg, tex, width, width < 10);
+      if (tex) set = screen(bg, tex, width, width < 10);
     }
     needs = true;
   };
@@ -235,7 +241,7 @@ export function theatre(
   const animate = (now: number) => {
     if (!alive) return;
     id = requestAnimationFrame(animate);
-    if (!displayed || document.hidden || !set) return;
+    if (!displayed || document.hidden || !w || !h) return;
     const data = latest(),
       quiet = reduce.matches;
     const pose = data.pose(),
@@ -259,7 +265,7 @@ export function theatre(
     lastPose = pose;
     lastPhase = data.phase;
     lastTalk = talking;
-    if (!quiet) {
+    if (!quiet && set) {
       set.scenery.position.x = px * -0.188;
       set.scenery.position.y = py * 0.119;
       set.porch.position.x = px * -0.041;
@@ -271,12 +277,16 @@ export function theatre(
       const u = (t * (0.078 + (i % 4) * 0.009) + i * 0.384) % 1;
       m.visible = !quiet;
       m.position.set(
-        (((i * 0.394) % 1) - 0.5) * width + 0.635 * Math.sin(t * 0.774 + i) + u * 1.15 - px * 0.23,
+        portrait
+          ? actor.position.x + (((i * 0.359) % 1) - 0.5) * 7 + 0.293 * Math.sin(t * 0.611 + i) + u * 0.99
+          : (((i * 0.394) % 1) - 0.5) * width + 0.635 * Math.sin(t * 0.774 + i) + u * 1.15 - px * 0.23,
         2.48 - u * 5.11 + 0.187 * Math.cos(i + t * 2.07),
         i % 3 ? -0.976 : -0.53,
       );
       m.rotation.set(i + t * 1.11, t * 1.523 + i * 0.619, t * 1.041 + i * 0.284);
-      m.scale.setScalar(i % 3 ? 0.62 : 0.87);
+      // Keep drifting leaves out of the title and room controls on tablets.
+      const gate = portrait && w > 760 ? clamp((m.position.x - 0.12) * 2.6) : 1;
+      m.scale.setScalar((i % 3 ? 0.62 : 0.87) * gate);
     });
     r.render(scene, camera);
     previousFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -304,6 +314,7 @@ export function theatre(
     ro.disconnect();
     io.disconnect();
     dispose(scene);
+    if (tex && !set) tex.dispose();
     r.dispose();
   };
 }

@@ -171,6 +171,7 @@ export function armor(p: T.Object3D) {
     neck = throat();
   const { cord, bow } = silk();
   const bust = group(p);
+  const shoulders: T.Group[] = [];
   const small = !!p.userData.compact;
   const lineCount = small ? 47 : 95;
 
@@ -303,6 +304,7 @@ export function armor(p: T.Object3D) {
     );
     // Backing fills the shadow beneath the overlapping plates.
     const shoulder = group(bust, near ? 0.986 : -1.059, near ? -0.677 : -1.034, near ? 0.13 : -0.24);
+    shoulders.push(shoulder);
     shoulder.rotation.z = near ? 0.048 : -0.037;
     shoulder.scale.setScalar(near ? 1 : 0.891);
     ball(shoulder, coal, s * 0.803, -1.136, -0.458, 0.784, 1.032, 0.644, 21);
@@ -440,7 +442,7 @@ export function armor(p: T.Object3D) {
   const tassels = [...bow(bust, -1), ...bow(bust, 1)];
   const arm = group(p, -2.047, -1.47, 1.02);
   const fist = group(p, 0.742, -3.62, 1.673);
-  const wrist = hands(arm, fist);
+  const joints = hands(arm, fist);
   const otherSleeve: Surface = (u, v) => {
     const a = (u - 0.5) * turn;
     const r = 0.376 + 0.257 * v + 0.043 * Math.sin(7 * a + v * 1.6) + 0.018 * Math.cos(16 * a - 3 * v);
@@ -537,5 +539,5 @@ export function armor(p: T.Object3D) {
   }
   gild(bust);
   gild(arm);
-  return { arm, wrist, tassels, fist };
+  return { arm, ...joints, tassels, fist, shoulders };
 }

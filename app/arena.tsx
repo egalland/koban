@@ -273,7 +273,13 @@ export default function Arena({
             </div>
           </div>
           <div key="presenter" className="speaker" data-zone="question">
-            <Presenter voice={voice} phase={g.phase} mood={done ? (g.won ? 1 : -1) : 0} />
+            <Presenter
+              voice={voice}
+              phase={g.phase}
+              mood={done ? (g.won ? 1 : -1) : 0}
+              piles={g.phase === "bet" ? g.piles : undefined}
+              verdict={done ? g.correct / Math.max(1, g.options.length - 1) : undefined}
+            />
             <div className="actorGap" aria-hidden="true" />
             <section className="bubble">
               <div className="source">
@@ -296,6 +302,7 @@ export default function Arena({
                     <button
                       key={i}
                       data-zone={"theme" + i}
+                      data-spoken={voice.choice === name || undefined}
                       aria-pressed={g.votes[v.me] === i}
                       onClick={() => act({ action: "vote", to: i })}
                     >
@@ -334,6 +341,7 @@ export default function Arena({
                       >
                         <button
                           className="face"
+                          data-spoken={((think || active) && voice.choice === answer) || undefined}
                           aria-label={letters[i] + " · " + answer + (active ? " • Miser" : "")}
                           aria-disabled={!active}
                           onClick={() => move(-1, i)}

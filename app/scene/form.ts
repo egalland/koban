@@ -199,10 +199,13 @@ export function dispose(root: T.Object3D, preserveMaps = false) {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) mats.add(m);
     }
   });
+  const maps = new Set<T.Texture>();
   for (const m of mats) {
-    if (!preserveMaps && "map" in m && m.map instanceof T.Texture) m.map.dispose();
+    if ("map" in m && m.map instanceof T.Texture) maps.add(m.map);
+    if (m instanceof T.ShaderMaterial && m.uniforms.pigment) maps.add(m.uniforms.pigment.value);
     m.dispose();
   }
+  if (!preserveMaps) for (const map of maps) map.dispose();
   for (const g of geos) g.dispose();
 }
 export function renderer(canvas: HTMLCanvasElement, alpha = true) {

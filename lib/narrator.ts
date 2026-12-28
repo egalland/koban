@@ -1,4 +1,5 @@
 import { lineKey, type Line, type Performance } from "./lines";
+import { tempo } from "./tempo";
 export { welcome, mise, hurry, reading, type Line } from "./lines";
 
 export function frenchVoices() {
@@ -22,7 +23,7 @@ type Score = Record<string, Entry>;
 const parts = new Map<string, Promise<ArrayBuffer>>();
 let index: Promise<Score> | undefined;
 async function asset(name: string) {
-  const r = await fetch("/voix/" + name + "?v=4", { signal: AbortSignal.timeout(6000) });
+  const r = await fetch("/voix/" + name + "?v=5", { signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw Error("Piste indisponible");
   return r;
 }
@@ -53,7 +54,7 @@ export class Narrator {
     this.speed = speed;
     this.voice = voice;
   }
-  subscribe(speaking: (value: boolean) => void, error: () => void) {
+  subscribe(speaking: (value: Line | undefined) => void, error: () => void) {
     this.speaking = speaking;
     this.error = error;
   }
@@ -63,13 +64,14 @@ export class Narrator {
   reactions = true;
   speed = 1;
   voice = "";
-  speaking: (value: boolean) => void = () => {};
+  speaking: (value: Line | undefined) => void = () => {};
   error: () => void = () => {};
   private ctx?: AudioContext;
   private source?: AudioBufferSourceNode;
   private mouth?: { start: number; rate: number; frames: string; power: string; line: Line };
   private utterance?: SpeechSynthesisUtterance;
   private started = 0;
+  private spokenLine?: Line;
   private suspended?: () => void;
 
   setReactions(enabled: boolean) {
@@ -78,12 +80,21 @@ export class Narrator {
   }
   direction = (): Performance | undefined => {
     const m = this.mouth;
-    if (!m || !this.ctx) return;
+    if (!m || !this.ctx) {
+      // La voix choisie sur l’appareil n’a pas de partition. Le début et
+      // la fin du geste restent attachés aux événements réels de la lecture.
+      if (!this.utterance || !this.started || !this.spokenLine) return;
+      const line = this.spokenLine;
+      const elapsed = (performance.now() - this.started) / 1000;
+      const length = Math.max(0.56, line.text.length / 14) / Math.max(0.5, this.utterance.rate);
+      return { act: line.act, target: line.target, progress: Math.min(0.94, elapsed / length), energy: 0.45 };
+    }
     const frame = Math.max(0, (this.ctx.currentTime - m.start) * m.rate * 30);
     const k = Math.floor(frame);
     const power = (i: number) => Number.parseInt(m.power[i] || "0", 16) / 15;
     return {
       act: m.line.act,
+      target: m.line.target,
       progress: Math.min(1, frame / m.frames.length),
       energy: power(k) + (power(k + 1) - power(k)) * (frame - k),
     };
@@ -131,8 +142,9 @@ export class Narrator {
     }
     if (this.utterance && "speechSynthesis" in window) window.speechSynthesis.cancel();
     this.utterance = undefined;
+    this.spokenLine = undefined;
     this.active = false;
-    this.speaking(false);
+    this.speaking(undefined);
   }
   release() {
     this.stop();
@@ -158,7 +170,7 @@ export class Narrator {
       if (l?.extra && (!this.reactions || this.voice || !this.ctx)) return run(i + 1);
       if (!l) {
         this.active = false;
-        this.speaking(false);
+        this.speaking(undefined);
         return;
       }
       const next = () => {
@@ -166,11 +178,14 @@ export class Narrator {
         this.mouth = undefined;
         this.source = undefined;
         this.utterance = undefined;
+        this.spokenLine = undefined;
         this.started = 0;
-        this.speaking(false);
+        this.speaking(undefined);
         this.timer = window.setTimeout(() => run(i + 1), l.gap / this.speed);
       };
-      const fallback = () => {
+      // Une voix de l'appareil se choisit pour toute la lecture. Une piste
+      // manquante ne doit jamais changer de comédien au milieu d'une question.
+      const device = () => {
         if (!ok()) return;
         if (l.extra) {
           next();
@@ -192,8 +207,9 @@ export class Narrator {
         u.rate = l.speed * this.speed;
         u.onstart = () => {
           if (ok()) {
+            this.spokenLine = l;
             this.started = performance.now();
-            this.speaking(true);
+            this.speaking(l);
           }
         };
         u.onend = next;
@@ -208,12 +224,12 @@ export class Narrator {
         }
       };
       const ctx = this.ctx;
-      if (!ctx || this.voice) return fallback();
+      if (!ctx || this.voice) return device();
       const play = async () => {
         const sheet = await score();
         if (!ok()) return;
         const item = sheet[lineKey(l.text)];
-        if (!item) return fallback();
+        if (!item) return fail();
         const [name, start, len, frames, power] = item;
         const track = pack(name);
         if (i === 0)
@@ -228,16 +244,22 @@ export class Narrator {
         const launch = () => {
           if (!ok()) return;
           this.suspended = undefined;
-          const source = (this.source = ctx.createBufferSource());
-          source.buffer = buffer;
           if (l.extra && !this.reactions) {
             next();
             return;
           }
-          const chosen = l.speed * this.speed * (1 + (l.pitch - 0.93) * 0.18);
-          // La révélation arrive après 2,8 s, même au débit le plus lent.
+          // La prise contient déjà l'intonation et le rythme de Genzō. On conserve
+          // ce registre à tout débit, même pour l'annonce avant la révélation.
+          const chosen = l.extra ? 1 : this.speed;
           const rate = l.act === "secret" ? Math.max(chosen, buffer.duration / 2.54) : chosen;
-          source.playbackRate.value = rate;
+          const source = (this.source = ctx.createBufferSource());
+          if (Math.abs(rate - 1) < 0.0001) source.buffer = buffer;
+          else {
+            const samples = tempo(buffer.getChannelData(0), buffer.sampleRate, rate);
+            const paced = ctx.createBuffer(1, samples.length, buffer.sampleRate);
+            paced.getChannelData(0).set(samples);
+            source.buffer = paced;
+          }
           source.connect(ctx.destination);
           source.onended = () => {
             source.disconnect();
@@ -245,7 +267,7 @@ export class Narrator {
           };
           this.mouth = { start: ctx.currentTime, rate, frames, power, line: l };
           source.start();
-          this.speaking(true);
+          this.speaking(l);
         };
         if (ctx.state === "running") launch();
         else {
@@ -253,7 +275,13 @@ export class Narrator {
           this.unlock();
         }
       };
-      void play().catch(fallback);
+      void play().catch(() => {
+        if (!ok()) return;
+        if (l.extra) return next();
+        // Une coupure réseau brève peut toucher un seul bloc. Le cache
+        // a déjà écarté la requête échouée.
+        void play().catch(fail);
+      });
     };
     run(0);
   }

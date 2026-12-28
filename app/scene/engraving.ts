@@ -141,6 +141,19 @@ export function coin(p: T.Object3D) {
   ring(55, 84, -1, 1.95, outline);
   ring(48.5, 74, 5.1, 1.26, "=#743b13");
   ring(51.5, 79, 6.72, 1.11, lightGold);
+  // The reverse is briefly visible in flight. A single chrysanthemum
+  // and a beaded rim distinguish it from the two crests on the obverse.
+  ring(51, 78, -6.27, 1.12, lightGold);
+  ring(45.2, 69.8, -5.58, 1.28, "=#723b15");
+  const reverse = group(blank);
+  reverse.rotation.y = Math.PI;
+  kiku(reverse, 0, 0, 7.88, 33.6, 16);
+  for (const s of [-1, 1]) {
+    for (let i = -1; i <= 1; i++) {
+      ball(reverse, deepGold, i * 10.1, 50 * s, 5.4, 3.8, 5.5, 1.6, 10);
+      ball(reverse, lightGold, i * 10.1, 51 * s, 6.1, 2.77, 3.8, 1.5, 9);
+    }
+  }
   const R = series(31);
   for (let j = -10; j <= 10; j++) {
     const y = 6.9 * j;
