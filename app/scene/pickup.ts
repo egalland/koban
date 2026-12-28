@@ -373,7 +373,7 @@ export function business(
           second,
           assisted,
           1 - ramp(assisted, 0.48, 0.981),
-          m.tool === "tea" ? "saucer" : m.tool === "scroll" ? "roll" : m.tool,
+          m.tool === "tea" ? "saucer" : m.tool === "scroll" ? "roll" : m.tool === "clap" ? "scroll" : m.tool,
           Math.sin(assisted * Math.PI) * 0.792,
         );
       }

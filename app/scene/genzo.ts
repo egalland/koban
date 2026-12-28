@@ -237,11 +237,6 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     const route =
       state.transfer !== undefined ? marks("beard", state.transfer, true) : marks(prop, showAge, lobby);
     const act = expression(prop, route.age, movement.reading, movement.sip, movement.scan);
-    if (prop === "scroll" && state.phase === "theme" && act.cue.reading) {
-      // Hold the roll through a long vote, without freezing the wrists.
-      act.cue.reading.pulse += 0.34 * Math.sin(time * 1.39);
-      act.cue.reading.lift *= 0.75 + 0.167 * Math.sin(time * 2.08);
-    }
     const brush = styleBeard(prop === "beard" ? route.age : 0);
     const {
       quip: q,
@@ -790,9 +785,11 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
           ? "sip"
           : movement.scan !== undefined && movement.scan < 1
             ? "read"
-            : prop && route.t >= 2.8
-              ? "show"
-              : "",
+            : prop === "clap" && (act.cue.reading?.slate ?? 0) > 0.54
+              ? "lift-clap"
+              : prop && route.t >= 2.8
+                ? "show"
+                : "",
       verdictTime: time - age,
       hostEnding: isEnding(ending),
       present: play.active,

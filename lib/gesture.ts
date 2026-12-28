@@ -6,7 +6,7 @@ import {
   props,
   programme,
   wagerScene,
-  preparing,
+  continuing,
   asideDelay,
   type Interlude,
   type Episode,
@@ -149,25 +149,17 @@ export function gestures(seed = Math.random()) {
       rollAt = -50;
       handled = state.tossId || 0;
     }
-    const inPlay = current === "theme" || current === "think" || current === "bet";
+    const inPlay = current === "think" || current === "bet";
     const round = episode?.round ? episode.round + "/" + episode.n : "";
     const stageKey = round + "/" + current;
     const change = key !== stageKey;
     if (change) {
-      plan =
-        inPlay && episode
-          ? current === "bet"
-            ? wagerScene(episode)
-            : current === "theme" && !preparing(episode)
-              ? undefined
-              : programme(episode)
-          : undefined;
-      // The unrolled page remains in his hands across the cut from the
-      // choice of theme to the question. A very fast choice cuts straight
-      // to the reading shot, without waiting for the walk to the table.
-      const keep =
-        current === "think" && key === round + "/theme" && prop === "scroll" && plan?.prop === prop;
+      // Wait until the public vote is settled. A quick opening of bets
+      // can carry a gesture over, including on a newly connected screen.
+      const carry = current === "bet" && episode ? continuing(episode) : undefined;
+      plan = inPlay && episode ? (current === "bet" ? wagerScene(episode) : programme(episode)) : undefined;
       returning =
+        !carry &&
         !!prop &&
         !reset &&
         ((current === "suspense" && (phase === "bet" || phase === "think")) ||
@@ -181,9 +173,12 @@ export function gestures(seed = Math.random()) {
           : -1;
       key = stageKey;
       start = time - (inPlay ? (episode?.elapsed ?? 0) : 0);
-      if (keep && !quiet) {
-        began = start;
-        played = key;
+      if (carry && !quiet) {
+        prop = carry.prop;
+        reading = material(prop);
+        began = start - (episode?.readFor ?? 0) + carry.delay;
+        sip = 0;
+        sipAt = Infinity;
       } else if (!returning && !home) {
         prop = undefined;
         began = -50;
@@ -224,11 +219,13 @@ export function gestures(seed = Math.random()) {
         if (time > holdUntil) position = finishStep(position, Math.min(dt, time - holdUntil), prop);
       } else {
         const elapsed = Math.max(0, time - began);
-        if (phase === "theme") seconds = Math.min(3.84, elapsed);
-        else if (reading && prop === "scroll" && phase === "think")
-          seconds = 3.84 + elapsed * 0.82 + 0.59 * Math.max(0, elapsed - 9.08);
+        if (reading && prop === "scroll" && phase === "think")
+          seconds =
+            3.84 + elapsed * 0.82 + 0.59 * Math.max(0, elapsed - 9.08) - 1.105 * (1 - smooth(elapsed / 0.82));
         else if (reading && prop === "tea")
           seconds = elapsed + Math.min(3.61, Math.max(0, elapsed - 4.12) * 0.92);
+        else if (reading)
+          seconds = elapsed + 0.402 * Math.max(0, elapsed - 3.85) + 0.4 * Math.max(0, elapsed - 8.62);
         else seconds = elapsed;
         position = reading ? readingTime(seconds) : elapsed;
       }
@@ -285,7 +282,9 @@ export function gestures(seed = Math.random()) {
         // A live interruption such as a bet takes priority. Start the
         // reach naturally afterwards, except on late entry to the room.
         if (scheduled && phase === "bet" && !change && !reset && time - began > 0.28) began = time;
-        reading = inPlay && material(prop) && (phase !== "bet" || prop === "tea");
+        // The clapperboard uses the same two-handed performance when
+        // the draw places it during betting, including on the 2D board.
+        reading = inPlay && material(prop) && (phase !== "bet" || prop === "tea" || prop === "clap");
         sip = 0;
         sipAt = Infinity;
         animate();
@@ -398,7 +397,7 @@ export function gestures(seed = Math.random()) {
         : addressing
           ? lastWord + (1 - lastWord) * smooth(age / 0.273)
           : undefined,
-      unroll: phase === "theme" ? 0 : readingPage ? smooth(age / 0.46) : 1,
+      unroll: readingPage ? smooth((age - 0.36) / 0.54) : 1,
       addressing,
       sip: still ? 0 : smooth(sip),
       waiting: !!plan && !quiet && key !== played && inPlay,
@@ -430,6 +429,11 @@ export function sampledReading(
   const { age, prop } = movement;
   const reading = movement.addressing ? 9.34 : movement.reading;
   if (reading === undefined || !material(prop) || age < 4.1 || age > 6.89) return;
+  // While speaking, keep a hinge pose on either side of the impact.
+  // Lip-only frames at 7.51s and 9.34s would hide the second clap.
+  if (prop === "clap" && ((reading >= 4.69 && reading < 5.68) || (reading >= 7.74 && reading < 9.21))) {
+    return nearest(reading, readingPoses);
+  }
   if (talking && mouth > 1 && age > 4.57 && age < 6.5) {
     return readingPoses.length + 2 * nearest(reading, readingMouths) + (mouth === 2 || mouth === 3 ? 1 : 0);
   }

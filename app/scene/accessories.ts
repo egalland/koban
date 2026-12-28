@@ -49,6 +49,7 @@ export function accessories(actor: T.Group, kit: Fabrics) {
         }
       };
     } else pose = make[key](shape);
+    if (key === "clap") node.scale.setScalar(1.4);
     pose(0, idle);
     batch(node);
     return { key, node, pose };
@@ -69,7 +70,7 @@ export function accessories(actor: T.Group, kit: Fabrics) {
         z = tableZ + r * Math.cos(a);
       node.position.set(x, surface + upAt[key], z);
       node.rotation.set(0, key === "kabuto" ? rotation - 0.107 : a, 0);
-      if (key === "clap") node.translateX(-0.414);
+      if (key === "clap") node.translateX(-0.434 * node.scale.x);
       if (key === "katana") node.rotateX(0.092);
       if (tool === key) chosen = entry;
       else if (key === active || key === "tea" || key === "kabuto" || key === "oni")

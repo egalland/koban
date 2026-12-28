@@ -1,6 +1,6 @@
 import * as T from "three";
 import { clamp } from "./form";
-import { ramp, bridge, scrollFrame, type Steps, type Tool } from "../../lib/stagecraft";
+import { ramp, bridge, scrollFrame, slateFrame, type Steps, type Tool } from "../../lib/stagecraft";
 import type { Cue } from "./regalia";
 import { front } from "./complexion";
 
@@ -61,6 +61,7 @@ export function delivery(actor: T.Group, head: T.Group) {
     begin.copy(item.position);
     source.copy(item.quaternion);
     end.set(-1.587, -0.811, 1.796);
+    const lever = key === "clap" ? slateFrame(elapsed, reading?.slate) : undefined;
     let assisted = 0;
     let wristTwist = 0.472;
     switch (key) {
@@ -159,9 +160,10 @@ export function delivery(actor: T.Group, head: T.Group) {
         break;
       case "clap":
         end.set(
-          -1.559 + 0.617 * offer,
-          -1.68 +
-            0.419 * salute +
+          -2.022 + 0.25 * offer - 0.106 * (lever?.angle ?? 0),
+          -1.943 +
+            0.225 * salute -
+            0.372 * (lever?.angle ?? 0) +
             0.034 * shake -
             0.135 * (reading?.strike ?? clamp(1 - Math.abs(u - 1.11) * 4.84)),
           1.927 + 0.176 * offer,
@@ -226,9 +228,9 @@ export function delivery(actor: T.Group, head: T.Group) {
     } else if (key === "scroll") {
       const page = scrollFrame(m.lift, cue.play, u, cue.unroll);
       relative(support, item, page.gripX, page.gripY, page.gripZ);
-    } else if (key === "clap") {
+    } else if (lever) {
       relative(handle, item, -0.16, 0.116, 0.017);
-      relative(support, item, 1.022, 0.127, 0.017);
+      relative(support, item, lever.gripX, lever.gripY, lever.gripZ);
     }
     // Approach the stopped stand from the outside. Roll around the
     // real axis of each shaft instead of turning a hand in free space.
@@ -263,6 +265,10 @@ export function delivery(actor: T.Group, head: T.Group) {
       second.multiply(tmp.setFromEuler(euler.set(0, -1.045, -Math.PI / 2, "YXZ")));
     } else if (key === "scroll") {
       second.multiply(tmp.setFromEuler(euler.set(-0.04, -0.872, -0.382, "YXZ")));
+    } else if (lever) {
+      // Wrap the free fingers over the horizontal bar and lift from
+      // the elbow. Keep the knuckles parallel to its moving axis.
+      second.multiply(tmp.setFromEuler(euler.set(-0.04, -0.472, lever.angle + Math.PI / 2, "ZXY")));
     } else {
       second.multiply(
         tmp.setFromEuler(euler.set(0, key === "kabuto" ? -0.786 : key === "oni" ? -0.748 : -0.331, 0)),

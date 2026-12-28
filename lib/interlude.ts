@@ -22,19 +22,26 @@ export type Interlude = { prop: Prop; phase: "think" | "bet"; delay: number };
 // the distribution of coins or the fact that appears after the reveal.
 export function subject(theme: string, text: string): Prop {
   const cue = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  if (/\b(the|cafe|boisson|soupe|degust\w*|tasse|eau chaude)\b/.test(cue)) return "tea";
-  if (/samourai|shogun|escrime|sabre|lame|forgeron|levee du siege/.test(cue)) return "katana";
+  if (/\b(the|matcha|cafe|boisson|soupe|degust\w*|tasse|eau chaude)\b/.test(cue)) return "tea";
+  if (/samourai|shogun|duel|escrime|sabre|lame|forgeron|levee du siege/.test(cue)) return "katana";
   if (/casque|empereur|bataille|armure|guerrier|souverain|chateau japonais/.test(cue)) return "kabuto";
-  if (/folklore|legende|mytholog|demon|monstre|masque|theatre|moliere|l[’']avare|hamlet/.test(cue))
+  if (
+    /folklore|legende|mytholog|demon|monstre|masque|theatre|shakespeare|kabuki|moliere|l[’']avare|hamlet/.test(
+      cue,
+    )
+  )
     return "oni";
-  if (/ninja|lancer|vitesse|acrobate|fleche|projectile/.test(cue)) return "kunai";
+  if (/ninja|lancer|grande vitesse|acrobate|fleche|projectile/.test(cue)) return "kunai";
   if (/insecte|aile|papillon|fleur|abeille|pollen|chenille/.test(cue)) return "butterfly";
-  if (/\b(cine\w*|film\w*|tournage|acteur|actrice|oscar\w*)\b/.test(cue)) return "clap";
-  if (/\b(orchestre|percussion\w*|instrument\w*|rythme|chanson\w*|musique)\b/.test(cue)) return "drum";
+  if (/\b(cine\w*|film\w*|tournage|acteur\w*|actrice\w*|realisateur\w*|oscar\w*)\b/.test(cue)) return "clap";
+  if (
+    /\b(orchestre|percussion\w*|instrument\w*|rythme|chanson\w*|musique|shamisen|guitare|piano)\b/.test(cue)
+  )
+    return "drum";
   if (/\b(science\w*|atome\w*|microsco\w*|planete\w*|chimique|astronome|observ\w*)\b/.test(cue))
     return "lens";
   if (/\b(poeme|roman|auteur|livre|carte|texte|traite|ecri\w*|capitale|siecle)\b/.test(cue)) return "scroll";
-  if (/chaleur|chaud|danse|vent\b|soleil/.test(cue)) return "fan";
+  if (/chaleur|chaud|danse|\bvent\b|soleil/.test(cue)) return "fan";
   const directions: Record<string, Prop> = {
     Japon: "fan",
     Nature: "butterfly",
@@ -49,57 +56,140 @@ export function subject(theme: string, text: string): Prop {
   };
   return directions[theme] ?? "beard";
 }
-export type Episode = Pick<Board, "round" | "show" | "n" | "theme" | "question"> & {
+// Accessories that fit each subject. Weights express how often an object
+// belongs in the scene, without reserving any slot for the first question.
+type Weights = Partial<Record<Prop, number>>;
+const propsByTheme: Record<string, Weights> = {
+  Cinéma: { clap: 14, oni: 2, lens: 1 },
+  Musique: { drum: 12, fan: 2, scroll: 1 },
+  Sciences: { lens: 12, scroll: 2, butterfly: 1 },
+  Nature: { butterfly: 8, lens: 5, fan: 2 },
+  Histoire: { kabuto: 6, katana: 5, scroll: 6 },
+  Géographie: { scroll: 6, lens: 6, fan: 3 },
+  Japon: { katana: 5, kabuto: 4, kunai: 4, oni: 4, fan: 3, scroll: 1 },
+  Arts: { oni: 4, fan: 4, scroll: 3, lens: 2, butterfly: 1 },
+  Sports: { drum: 5, kunai: 4, kabuto: 3, katana: 2, fan: 2 },
+  Cuisine: { fan: 5, lens: 4, beard: 2 },
+};
+const principal: Record<string, Prop> = {
+  Cinéma: "clap",
+  Musique: "drum",
+  Sciences: "lens",
+  Nature: "butterfly",
+  Cuisine: "tea",
+};
+export type Episode = Pick<Board, "round" | "show" | "n" | "theme" | "question" | "readFor"> & {
   order?: number;
   elapsed?: number;
+  recent?: readonly Prop[];
+  hadTea?: boolean;
 };
 export function episodeOf(
-  { round, show, n, theme, question, history, phase, since }: Board,
+  { round, show, n, theme, question, history, phase, since, readFor }: Board,
   now?: number,
 ): Episode {
   const elapsed =
     now !== undefined && (phase === "theme" || phase === "think" || phase === "bet")
       ? Math.max(0, (now - since) / 1000)
       : undefined;
-  return { round, show, n, theme, question, order: history.length + 1, elapsed };
+  return {
+    round,
+    show,
+    n,
+    theme,
+    question,
+    readFor,
+    order: history.length + 1,
+    elapsed,
+    recent: history.at(-1)?.acts,
+    hadTea: history.slice(-2).some((r) => r.acts?.includes("tea")),
+  };
 }
-// The same draw for the whole room, including a player joining mid-line.
-// It only uses the public episode. A skipped round does not spend a gesture.
-const draw = (e: Episode, beat: string) =>
-  parseInt(lineKey([beat, e.show || e.round, e.order || e.n].join("/")), 36);
-export function preparing(e: Episode) {
-  return !!e.round && ((e.order || e.n) === 1 || e.n === 8 || draw(e, "papier") % 10 < 4);
-}
-export function programme(e: Episode): Interlude | undefined {
-  if (!e.round || e.n < 1 || e.n > 8) return;
-  if (preparing(e)) return { prop: "scroll", phase: "think", delay: 0 };
-  if (!e.theme || !e.question) return;
-  const prop = subject(e.theme, e.question);
-  if (prop === "scroll") return { prop, phase: "think", delay: 0 };
-  // Leave rests between the larger acts. A cup never competes with the question.
-  if (prop === "tea" || prop === "beard" || draw(e, "sujet") % 10 < 4) return;
-  return { prop, phase: "think", delay: 0.26 + (draw(e, "entrée") % 68) / 100 };
+// Fresh UUIDs are drawn by the game server for every show and round.
+// Give each decision its own stream, shared by every seat and reconnect.
+// The only question inputs are the theme and the public wording.
+function draw(e: Episode, beat: string) {
+  const seed = [e.show, e.round, e.order ?? e.n, e.theme, e.question, beat].join("/");
+  let x = parseInt(lineKey(seed), 36);
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
+function select(e: Episode, beat: string, weights: Weights, omit?: Prop): Prop | undefined {
+  const items = props.filter((p) => p !== omit && (weights[p] ?? 0) > 0);
+  const fresh = items.filter((p) => !e.recent?.includes(p));
+  const options = fresh.length ? fresh : items;
+  const total = options.reduce((sum, p) => sum + weights[p]!, 0);
+  let roll = draw(e, beat) * total;
+  for (const p of options) {
+    roll -= weights[p]!;
+    if (roll < 0) return p;
+  }
+}
+function cast(e: Episode) {
+  const cue = subject(e.theme, e.question);
+  const specific = subject("", e.question);
+  const weights: Weights = { ...(propsByTheme[e.theme] ?? { beard: 1, fan: 1 }) };
+  // Give an explicit reference (a duel, a movie, a play...) extra weight.
+  // Leave the tea for a silent moment during the bets.
+  if (specific !== "beard" && specific !== "tea") weights[specific] = (weights[specific] ?? 0) + 14;
+  const accent = principal[e.theme] ?? cue;
+  return { weights, accent };
+}
+function ready(e: Episode) {
+  return !!e.round && !!e.theme && !!e.question && e.n >= 1 && e.n <= 8;
+}
+export function programme(e: Episode): Interlude | undefined {
+  if (!ready(e)) return;
+  const { weights } = cast(e);
+  // On some questions he simply reads before picking up the prop during
+  // the bets. There is no reveal, or guess, during the vote itself.
+  if (e.n !== 8 && !principal[e.theme] && draw(e, "silence") < 0.105) return;
+  // The final has no interlude after the question. Give its only slot
+  // to the clapperboard if the players have picked cinema.
+  const prop = e.n === 8 && e.theme === "Cinéma" ? "clap" : select(e, "lecture", weights);
+  if (!prop) return;
+  const delay = prop === "scroll" ? 0 : 0.16 + Math.floor(draw(e, "départ") * 57) / 100;
+  return { prop, phase: "think", delay };
+}
+// If the host presses "Miser maintenant" mid-reach, keep the same physical
+// clock through the cut. In particular a clap must actually close before
+// he puts it back. The player's clock still begins immediately.
+export function continuing(e: Episode) {
+  if (e.readFor === undefined || e.readFor > 6.48) return;
+  const plan = programme(e);
+  if (plan && plan.prop !== "scroll" && e.readFor < plan.delay + 5.52) return plan;
+}
 export function wagerScene(e: Episode): Interlude | undefined {
-  if (!e.round || !e.theme || !e.question || e.n < 1 || e.n >= 8) return;
-  const turn = e.order || e.n;
-  const subjectProp = subject(e.theme, e.question);
-  const recent = programme(e)?.prop;
-  const ticket = draw(e, "pause");
-  // A first bowl, then a different pause in each group of three rounds.
-  // Leave the opening call and the last seconds entirely to the players.
-  const interval = Math.floor(turn / 3);
-  const visit = turn >= 3 && turn % 3 === draw({ ...e, order: 3 * interval }, "infusion") % 3;
-  const tea = turn === 1 || visit || (subjectProp === "tea" && turn > 2 && ticket % 2 === 0);
-  let prop: Prop;
-  if (tea) prop = "tea";
-  else if (subjectProp !== recent && subjectProp !== "tea" && ticket % 10 < 6) prop = subjectProp;
-  else if (ticket % 10 === 9) prop = (["beard", "fan", "butterfly", "lens"] as const)[(ticket >>> 6) % 4];
-  else return;
-  if (prop === recent) return;
-  const wait = turn === 1 ? 2.62 + ((ticket >>> 8) % 107) / 100 : 2.65 + ((ticket >>> 8) % 659) / 100;
-  return { prop, phase: "bet", delay: wait };
+  if (!ready(e) || e.n === 8) return;
+  const { weights, accent } = cast(e);
+  const lead = programme(e)?.prop;
+  const fresh = accent !== lead && !e.recent?.includes(accent);
+  const extra = draw(e, "pause");
+  let prop: Prop | undefined;
+  // A cinema round always gets a slate, but it can be at the start of
+  // filming or after the question. Other motifs leave room for rests.
+  if (e.theme === "Cinéma" && lead !== "clap") prop = "clap";
+  else if (accent === "tea" && !e.hadTea && lead !== "scroll" && extra < 0.79) prop = "tea";
+  else if (fresh && accent !== "tea" && accent !== "scroll" && extra < 0.65) prop = accent;
+  else if (!lead || extra < 0.39) {
+    const choices: Weights = { ...weights, beard: 3, fan: Math.max(2, weights.fan ?? 0) };
+    // A scroll is reserved for the spoken question. No automatic
+    // scroll-to-tea pairing, and no cup on two successive questions.
+    delete choices.scroll;
+    if (!e.hadTea && lead !== "scroll") choices.tea = 5;
+    prop = select(e, "contrepoint", choices, lead);
+  }
+  if (!prop || prop === lead) return;
+  const carry = continuing(e);
+  const delay = 2.76 + Math.floor(draw(e, "attente") * 546) / 100;
+  const room = carry ? Math.max(0, 12.12 + carry.delay - (e.readFor ?? 0)) : 0;
+  return { prop, phase: "bet", delay: Math.max(delay, room) };
+}
+export function roundActs(board: Board): Prop[] {
+  const e = episodeOf(board);
+  return [programme(e)?.prop, wagerScene(e)?.prop].filter((p): p is Prop => p !== undefined);
 }
 const smooth = (v: number) => {
   const x = Math.max(0, Math.min(1, v));
@@ -148,7 +238,7 @@ export const asides: Record<Prop, string> = {
 export function asideFor(episode: Episode): Line[] {
   if (episode.n === 8) return [];
   const sketch = wagerScene(episode);
-  if (!sketch || draw(episode, "mot") % 4 !== 0 || (episode.order || episode.n) === 1) return [];
+  if (!sketch || draw(episode, "mot") >= 0.24) return [];
   return [comment(sketch.prop)];
 }
 export const asideDelay = (prop: Prop) =>

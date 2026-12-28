@@ -114,7 +114,7 @@ export function presentation(seconds: number, age: number, sip: number) {
   const inspect = bridge(seconds, 4.17, 5.27, 6.39, 7.26) + bridge(seconds, 8.07, 8.97, 10.41, 11.67);
   const hit = (at: number) => {
     const t = seconds - at;
-    return bridge(t, -1.226, -0.662, -0.146, 0) + 0.174 * bridge(t, 0, 0.084, 0.108, 0.261);
+    return bridge(t, -1.381, -0.839, -0.165, 0) + 0.174 * bridge(t, 0, 0.084, 0.108, 0.261);
   };
   return {
     active,
@@ -142,6 +142,24 @@ export function finishStep(elapsed: number, dt: number, prop?: Prop) {
     return Math.min(last, elapsed + dt * (2.08 + 2.118 * bridge(elapsed, 3.6, 4.721, 6.52, 7.603)));
   }
   return Math.min(last, elapsed + dt * (1.884 + 1.53 * bridge(elapsed, 1.975, 2.77, 4.412, 5.344)));
+}
+// The pivot is fixed to the painted board. Locate the fingers *on* the
+// moving bar, including its little rebound immediately after contact.
+export const slateHinge = { x: -0.509, y: 0.284, halfHeight: 0.086 };
+export function slateFrame(elapsed: number, opening?: number) {
+  const angle =
+    opening !== undefined
+      ? 0.666 * opening
+      : 0.666 * ramp(elapsed, 0.672, 0.883) * (1 - ramp(elapsed, 1.008, 1.11)) +
+        0.14 * bridge(elapsed, 1.11, 1.188, 1.19, 1.431);
+  const reach = 0.91;
+  const { x, y, halfHeight } = slateHinge;
+  return {
+    angle,
+    gripX: 0.434 + x + reach * Math.cos(angle) - halfHeight * Math.sin(angle),
+    gripY: 0.278 + y + reach * Math.sin(angle) + halfHeight * Math.cos(angle),
+    gripZ: 0.009,
+  };
 }
 // The cloth, the roller and the supporting palm share exactly the same
 // hinge, including the small rotation caused by pulling on the tassel.

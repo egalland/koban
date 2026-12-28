@@ -1,4 +1,5 @@
 import * as T from "three";
+import { slateHinge, slateFrame } from "../../lib/stagecraft";
 import { group, turn, clamp, type XYZ } from "./form";
 import {
   shop,
@@ -176,10 +177,10 @@ export function slate(root: T.Group) {
   ball(board, lacquer, 0.027, -0.182, 0.087, 0.164, 0.164, 0.023, 26);
   hoop(board, gold, 0.027, -0.182, 0.105, 0.156, 0.009, 32);
   crest(board, 0.027, -0.182, 0.111, 0.124, milk);
-  const upper = group(board, -0.509, 0.284, 0);
+  const upper = group(board, slateHinge.x, slateHinge.y, 0);
   for (const [p, x, y] of [
     [board, 0, 0.207],
-    [upper, 0.509, 0.086],
+    [upper, -slateHinge.x, slateHinge.halfHeight],
   ] as const) {
     bevel(p, ink, x, y, 0, 1.244, 0.163, 0.161, 0.021);
     for (let i = -2; i <= 2; i++)
@@ -197,10 +198,6 @@ export function slate(root: T.Group) {
   box(board, ink, -0.51, 0.281, 0.176, 0.052, 0.01, 0.006).rotation.z = 0.51;
   for (const a of [-1, 1]) ball(board, gold, -0.512 + 0.052 * a, 0.185, 0.125, 0.014, 0.014, 0.009, 8);
   return (_: number, s: Cue) => {
-    const t = s.elapsed;
-    upper.rotation.z = s.reading
-      ? 0.666 * s.reading.slate
-      : 0.666 * clamp((t + 0.279) / 0.49) * (1 - clamp((t - 0.942) / 0.104)) +
-        0.14 * clamp((t - 1.046) / 0.08) * clamp((1.37 - t) / 0.244);
+    upper.rotation.z = slateFrame(s.elapsed, s.reading?.slate).angle;
   };
 }

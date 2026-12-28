@@ -159,7 +159,7 @@ export const upAt: Record<Tool, number> = {
   fan: 0.497,
   drum: 0.617,
   lens: 0.617,
-  clap: 0.605,
+  clap: 0.514,
   katana: 0.823,
   kunai: 0.765,
 };

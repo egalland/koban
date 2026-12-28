@@ -219,7 +219,7 @@ test("les choix du salon dépendent uniquement du sujet et du tirage commun, y c
     "roman",
     "rien",
   ];
-  let emptyStage = 0;
+  let restingDuringBets = 0;
   for (let game = 0; game < 384; game++) {
     for (let n = 1; n <= 8; n++) {
       const data = {
@@ -245,19 +245,17 @@ test("les choix du salon dépendent uniquement du sujet et du tirage commun, y c
         assert.ok(b.delay >= 1.5 && b.delay < 9.25);
         ever.add(b.prop);
       }
-      if (!s && !b) emptyStage++;
-      if (n === 1) {
-        assert.equal(s.prop, "scroll");
-        assert.equal(b.prop, "tea");
-        pauses.add(b.delay);
-      }
+      assert.ok(s || b);
+      if (s && !b && n !== 8) restingDuringBets++;
+      if (n === 1 && b) pauses.add(b.delay);
+      if (s?.prop === "scroll") assert.notEqual(b?.prop, "tea");
       if (n === 8) assert.equal(b, undefined);
       const aside = asideFor(data);
-      if (!b || n === 1 || n === 8) assert.deepEqual(aside, []);
+      if (!b || n === 8) assert.deepEqual(aside, []);
       if (aside.length) assert.ok(aside[0].extra && aside.length === 1);
     }
   }
-  assert.ok(emptyStage > 0);
+  assert.ok(restingDuringBets > 0);
   assert.ok(pauses.size > 30);
   assert.deepEqual([...ever].sort(), [...props].sort());
   const g = empty(),
@@ -305,18 +303,24 @@ test("les objets répondent seulement au thème et aux mots prononcés dans la q
   assert.notEqual(move(4.5, { ...stage, phase: "bet" }).prop, "lens");
 });
 
-test("une mise anticipée libère le parchemin pour le thé sans rejouer la scène", () => {
+test("le parchemin de répétition ne force aucune scène, une mise anticipée laisse finir le clap", () => {
   const move = simulateStage();
   const question = { act: "question", progress: 0.21, energy: 0.6 };
   assert.equal(move(0.07, { rehearsal: true, talking: true, acting: question }).prop, "scroll");
   assert.equal(move(2.4, { talking: true }).prop, "scroll");
-  const episode = { n: 1, theme: "Histoire", question: "Quel siècle ?", show: "genzo16", round: "act" };
+  const episode = { n: 1, theme: "Cinéma", question: "Quel film ?", show: "genzo16", round: "act" };
+  for (let i = 0; i < 200 && (programme(episode)?.prop !== "clap" || wagerScene(episode)); i++)
+    episode.round = "studio" + i;
+  assert.equal(programme(episode).prop, "clap");
+  assert.equal(wagerScene(episode), undefined);
   const bet = simulateStage();
-  assert.equal(bet(0.087, { phase: "think", episode }).prop, "scroll");
-  const state = { phase: "bet", episode };
-  assert.equal(bet(0.15, state).prop, "scroll");
-  assert.equal(bet(4, state).prop, "tea");
-  assert.equal(bet(5, state).prop, "tea");
+  assert.equal(bet(0.83, { phase: "think", episode }).prop, "clap");
+  const state = { phase: "bet", episode: { ...episode, readFor: 0.83 } };
+  assert.equal(bet(0.15, state).prop, "clap");
+  const middle = bet(4, state);
+  assert.equal(middle.prop, "clap");
+  assert.ok(middle.reading > 4);
+  assert.equal(bet(4, state).prop, "clap");
   assert.equal(bet(9, state).prop, undefined);
   assert.equal(bet(18, state).prop, undefined);
 });

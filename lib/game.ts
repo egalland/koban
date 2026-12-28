@@ -1,3 +1,4 @@
+import { roundActs } from "./interlude.ts";
 import { stageResult, type Hands } from "./curtain.ts";
 import { observeDeposit, observeReset, type Backstage } from "./observer.ts";
 import type { Board, Person, Command, Phase } from "./types.ts";
@@ -23,6 +24,7 @@ export function empty(): Hidden {
     round: crypto.randomUUID(),
     n: 0,
     since: 0,
+    readFor: undefined,
     until: 0,
     total: 50,
     seal: true,
@@ -116,6 +118,7 @@ function choose(g: Hidden, people: Person[], t: number) {
   stage(g, "think", t, 12);
 }
 function bet(g: Hidden, t: number) {
+  g.readFor = Math.max(0, Math.min(12, (t - g.since) / 1000));
   stage(g, "bet", t, g.n <= 4 ? 45 : g.n < 8 ? 30 : 0);
 }
 function result(g: Hidden, t: number, people: Person[]) {
@@ -145,7 +148,14 @@ function result(g: Hidden, t: number, people: Person[]) {
   }
   const encore = g.quip ? cue.kind : undefined;
   delete g.placements;
-  g.history.push({ n: g.n, theme: g.theme, saved: g.won, skip: g.skip, ...(encore ? { encore } : {}) });
+  g.history.push({
+    acts: roundActs(g),
+    n: g.n,
+    theme: g.theme,
+    saved: g.won,
+    skip: g.skip,
+    ...(encore ? { encore } : {}),
+  });
   stage(g, saved === 0 || g.n === 8 ? "end" : "answer", t);
 }
 

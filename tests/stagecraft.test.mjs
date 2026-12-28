@@ -5,6 +5,10 @@ import { gestures } from "../lib/gesture.ts";
 import { visits } from "../lib/visits.ts";
 import {
   trip,
+  slateFrame,
+  slateHinge,
+  presentation,
+  readingTime,
   elapsedAt,
   scoreTime,
   material,
@@ -214,4 +218,24 @@ test("la vitesse est continue quand les doigts quittent le rebord", () => {
 test("les images de secours utilisent le même temps que les gestes en 3D", () => {
   for (const prop of props)
     for (let f = 0; f <= 217; f++) near(scoreTime(elapsedAt(f / 30, prop), prop), f / 30);
+});
+
+test("le poignet accompagne la baguette du clap pendant ses deux frappes et leur rebond", () => {
+  const snap = (sec) => slateFrame(0, presentation(sec, scoreTime(readingTime(sec), "clap"), 0).slate);
+  for (const time of [5.43, 8.92]) {
+    assert.ok(snap(time - 0.5).angle > 0.63);
+    near(snap(time).angle, 0);
+    assert.ok(snap(time + 0.09).angle > 0.1);
+    near(snap(time + 0.32).angle, 0);
+  }
+  for (let i = 0; i < 1200; i++) {
+    for (const pose of [snap(i * 0.01), slateFrame(i * 0.01 - 0.5)]) {
+      const x = pose.gripX - (0.434 + slateHinge.x),
+        y = pose.gripY - (0.278 + slateHinge.y);
+      // Transform back to the local frame of the lever. No sliding fingers.
+      near(x * Math.cos(pose.angle) + y * Math.sin(pose.angle), 0.91);
+      near(y * Math.cos(pose.angle) - x * Math.sin(pose.angle), slateHinge.halfHeight);
+      near(pose.gripZ, 0.009);
+    }
+  }
 });

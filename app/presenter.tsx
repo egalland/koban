@@ -183,7 +183,7 @@ export function Presenter({
       // visible until it has loaded, including on a slow connection.
       if (movement.reading !== undefined && movement.prop && detail.dataset.tool !== movement.prop) {
         detail.dataset.tool = movement.prop;
-        detail.src = "/lecture/" + movement.prop + ".webp?v=13";
+        detail.src = "/lecture/" + movement.prop + ".webp?v=14";
       }
       const close =
         detail.complete && detail.naturalWidth && movement.prop === detail.dataset.tool
