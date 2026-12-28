@@ -1,6 +1,9 @@
+import { paper } from "./paper";
+import { varnish, mirroredCoins, type Varnish } from "./patina";
+import { studs, rimUnit } from "./studs";
 import { calligraphy } from "./calligraphy";
 import * as T from "three";
-import { group, renderer, batch, dispose, geometry, lights, studio, turn } from "./form";
+import { group, renderer, batch, joinery, dispose, geometry, lights, studio, turn } from "./form";
 import type { Box, Draw, Frame } from "../../lib/placement";
 const { mesh, ball, box, disk, hoop } = studio();
 const gold = "+#e7a74a",
@@ -87,9 +90,9 @@ function flash(p: T.Object3D) {
     mesh.instanceMatrix.needsUpdate = true;
   };
 }
-function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number) {
+function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number, finish: Varnish) {
   const { w, h } = rect;
-  const r = Math.max(2.2, Math.min(w / 52, h / 19, 6));
+  const r = rimUnit(rect);
   const p = group(stage, rect.x + w / 2, -rect.y - h / 2, 0);
   const frame = group(p);
   const W = w - r * 3.86,
@@ -120,8 +123,6 @@ function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number) {
       box(k, bronze, -s * r * 0.885, 0, 0, r * 3.59, r * 1.761, r * 0.36);
       box(k, bronze, 0, -u * r * 0.885, 0.01, r * 1.761, r * 3.59, r * 0.36);
       ball(k, iron, 0, 0, r * 0.156, r * 0.841, r * 0.841, r * 0.334, 12);
-      ball(k, brass, 0, 0, r * 0.342, r * 0.539, r * 0.539, r * 0.312, 13);
-      box(k, wood, 0, 0, r * 0.623, r * 0.607, r * 0.122, r * 0.117).rotation.z = s * u * 0.84;
       const pivot = group(frame, s * (W / 2 + 0.102 * r), u * H * 0.237, r * 1.553);
       const size = Math.min(H * 0.341, r * 7.28);
       disk(pivot, iron, 0, 0, 0, r * 0.817, r * 0.817, size, 16);
@@ -131,7 +132,7 @@ function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number) {
       }
     }
   }
-  batch(frame);
+  joinery(frame);
   const sides = [-1, 1].map((s) => {
     // Local Y is the hinge axis. Each leaf has a separate UV half and a
     // thick iron edge. With the frame seen from above, the lips mask its pivot.
@@ -145,7 +146,7 @@ function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number) {
       const v = (i > 1 ? 0 : 0.5) + uv.getY(j) * 0.5;
       uv.setXY(j, u, v);
     }
-    const mat = new T.MeshPhongMaterial({ map: atlas, shininess: 12, specular: 0x171018 });
+    const mat = finish.make(atlas, "door");
     mesh(panel, plate, mat);
     box(panel, iron, 0, 0, -r * 0.777, length, H, r * 1.46);
     box(panel, gold, -s * (length / 2 - 0.552), 0, 0, 0.989, H, 0.469);
@@ -162,18 +163,21 @@ function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number) {
     batch(panel);
     return { leaf, s, mat };
   });
-  return (a: number, emphasis: number, winning: boolean, hover: boolean) => {
+  return (a: number, emphasis: number, winning: boolean, hover: boolean, covered: boolean) => {
     for (const { leaf, s, mat } of sides) {
       leaf.rotation.y = -s * a * 1.476;
-      mat.color.setScalar(1 - 0.46 * a);
-      mat.emissive.set(hover ? 0xc88937 : winning ? 0x9b6923 : 0x7d390e);
-      mat.emissiveIntensity = a > 0 ? 0 : hover ? 0.173 : winning ? 0.287 * emphasis : emphasis * 0.137;
+      mat.uniforms.action.value.set(
+        a,
+        hover ? 1 : !winning ? emphasis * 0.49 : 0,
+        winning ? emphasis : 0,
+        covered ? 1 : 0,
+      );
     }
     glint.opacity = hover ? 1 : winning ? 0.856 : 0.22 + emphasis * 0.341;
     glint.color.set(hover ? 0xffe398 : winning ? 0x9cffc4 : 0xffbf4d);
   };
 }
-function holder(stage: T.Object3D, b: Box) {
+function holder(stage: T.Object3D, b: Box, finish: Varnish) {
   const { x, y, w, h } = b;
   const p = group(stage, x + w / 2, -y - h / 2, 5);
   const d = Math.min(5, w / 120, h * 0.061);
@@ -182,9 +186,9 @@ function holder(stage: T.Object3D, b: Box) {
   box(p, "~#391d1c", 0, 0, 0, w - d * 3, h - d * 3, 3);
   outline(p, w, h, d * 0.67, 2, d * 0.57, bronze);
   outline(p, w, h, d * 1.218, 2, d * 0.22, gold);
+  mesh(p, new T.PlaneGeometry(w - 3.1 * d, h - d * 3.1), finish.make(finish.grain, "tray"), 0, 0, 1.662);
   for (let i = 0; i < 10; i++) {
     const x = ((i - 4.5) * w) / 10;
-    box(p, "*#291820", x, 0, 1.52, w * 0.1 - d * 2.52, h - d * 4.29, 0.469);
     hoop(p, "*#825339", x, 0, 2, Math.min(w / 43, h / 3.5), d * 0.106).scale.y = 1.33;
     if (i < 9) box(p, bronze, x + w / 20, 0, 2, d * 0.25, h - 3 * d, d * 0.13);
     for (const s of [-1, 1]) ball(p, brass, x, s * (h / 2 - d), 2.17, d * 0.474, d * 0.474, d * 0.437, 9);
@@ -206,7 +210,7 @@ function coinGeometry() {
   }
   return geometry(verts, faces, undefined, uv);
 }
-function bullion(scene: T.Scene, texture: T.Texture) {
+function bullion(scene: T.Scene, texture: T.Texture, finish: Varnish) {
   const face = coinGeometry();
   const side = new T.CylinderGeometry(0.49, 0.487, 0.124, 32, 1).rotateX(Math.PI / 2).scale(1, 1.66, 1);
   const rim = new T.TorusGeometry(0.481, 0.016, 5, 32).scale(1, 1.672, 1).translate(0, 0, 0.063);
@@ -217,18 +221,8 @@ function bullion(scene: T.Scene, texture: T.Texture) {
     scene.add(m);
     return m;
   };
-  const coins = instances(
-    face,
-    new T.MeshPhongMaterial({
-      map: texture,
-      emissive: 0x492404,
-      side: T.DoubleSide,
-      specular: 0x927134,
-      bumpMap: texture,
-      bumpScale: 0.146,
-      shininess: 36,
-    }),
-  );
+  const coins = instances(face, finish.make(texture, "coin"));
+  const mirrored = mirroredCoins(scene, texture, face, finish.grain);
   const metal = instances(
     side,
     new T.MeshPhongMaterial({ color: 0xc78115, specular: 0xffe59b, shininess: 44 }),
@@ -238,16 +232,41 @@ function bullion(scene: T.Scene, texture: T.Texture) {
     new T.MeshPhongMaterial({ color: 0xffc239, specular: 0xffebb2, shininess: 40 }),
   );
   const shadow = instances(
-    new T.CircleGeometry(0.537, 20).scale(1, 1.6, 1),
-    new T.MeshBasicMaterial({ color: 0x130713, transparent: true, opacity: 0.507, depthWrite: false }),
+    new T.PlaneGeometry(1.472, 2.291),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 offset;
+        void main(){
+          offset=uv-.5;
+          gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `
+        varying vec2 offset;
+        void main(){
+          float occlusion=1.-smoothstep(.227,.477,length(offset));
+          gl_FragColor=vec4(.046,.016,.063,occlusion*.51);
+        }`,
+    }),
   );
+  // Match the instanced shader variants already during compileAsync.
+  for (const instance of [coins, metal, bright]) {
+    instance.setColorAt(0, new T.Color());
+    instance.instanceColor!.setUsage(T.DynamicDrawUsage);
+  }
   const all = [coins, metal, bright, shadow];
   const dummy = new T.Object3D(),
     tint = new T.Color();
-  return (frame: Frame) => {
+  return (frame: Frame, doors: Box[], tray?: Box) => {
+    mirrored(frame, doors, tray);
     frame.coins.forEach((f, i) => {
       const depth = 34 + f.layer * 5.61 + f.float * 133;
-      dummy.position.set(f.x + 1.6 + f.float * 2, -f.y - f.w * (0.14 + f.float * 0.227), depth - f.w * 0.422);
+      dummy.position.set(
+        f.x + 1.6 + f.float * 2,
+        -f.y - f.w * (0.082 + f.float * 0.186),
+        depth - f.w * 0.422,
+      );
       dummy.scale.setScalar(f.w);
       dummy.rotation.set(0, 0, f.angle);
       dummy.updateMatrix();
@@ -268,15 +287,29 @@ function bullion(scene: T.Scene, texture: T.Texture) {
     }
   };
 }
-export function lacquer(canvas: HTMLCanvasElement, wake: () => void): Draw {
+export function lacquer(canvas: HTMLCanvasElement, wake: () => void, final = false): Draw {
   const r = renderer(canvas, true);
   const scene = new T.Scene();
   lights(scene);
-  const stage = group(scene);
+  const stage = group(scene),
+    shelf = group(scene);
+  let width = 0,
+    height = 0,
+    scale = 0,
+    needsBuffer = true;
+  const matches = (a: Box | undefined, b: Box | undefined) =>
+    a === b || !!(a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h);
   const camera = new T.OrthographicCamera(0, 1, 0, -1, 1, 5100);
   camera.position.z = 2200;
+  let ready = false,
+    closed = false,
+    missing = 2;
+  const arrived = () => {
+    missing--;
+    if (!closed) wake();
+  };
   const load = (path: string) => {
-    const map = new T.TextureLoader().load(path, wake);
+    const map = new T.TextureLoader().load(path, arrived, undefined, arrived);
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
     return map;
@@ -284,35 +317,124 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void): Draw {
   const atlas = load("/trappes.webp");
   const shine = flash(scene);
   const title = calligraphy(scene);
-  let places: Box[] = [];
-  const apply = bullion(scene, load("/koban-or.webp"));
+  let places: Box[] = [],
+    tray: Box | undefined;
+  const finish = varnish(),
+    mint = load("/koban-or.webp");
+  const apply = bullion(scene, mint, finish);
   let traps: ReturnType<typeof trap>[] = [];
+  // The same layout, pointers and frame feed a first paper impression
+  // while the GPU compiles the shaders. No additional clock or input layer.
+  const sheet = document.createElement("canvas");
+  sheet.className = "firstBoard";
+  sheet.ariaHidden = "true";
+  let impression: Draw | undefined = paper(sheet, wake);
+  canvas.parentElement!.insertBefore(sheet, canvas);
+  const palette = group(scene);
+  palette.visible = false;
+  const release = () => {
+    if (!impression) return;
+    impression.close();
+    impression = undefined;
+    sheet.remove();
+    sheet.width = sheet.height = 1;
+  };
   canvas.dataset.render = "3d";
+  // During the vote there is no layout to measure yet. Let the renderer
+  // link the coin, lacquer and engraved metal programs on small swatches.
+  // Three reuses these programs when it sees the same finish on a shutter.
+  title.prepare(final);
+  for (const kind of ["door", "tray"] as const) {
+    mesh(palette, new T.PlaneGeometry(1, 1), finish.make(kind === "tray" ? finish.grain : atlas, kind));
+  }
+  const sample = studio();
+  sample.box(palette, "=#0e1321", 0, 0, 0, 1, 1, 1);
+  sample.box(palette, "+#e4a449", 0, 0, 0, 1, 1, 1);
+  const gl = r.getContext() as WebGL2RenderingContext;
+  let queued = false,
+    fence: WebGLSync | null = null;
+  void r
+    .compileAsync(scene, camera)
+    .then(() => {
+      if (closed) return;
+      ready = true;
+      wake();
+    })
+    .catch(() => {
+      if (!closed) canvas.dataset.render = "2d";
+    });
   return {
     resize(w, h, pits, bank, ratio) {
-      r.setPixelRatio(ratio);
-      r.setSize(w, h, false);
-      camera.right = w;
-      camera.bottom = -h;
-      camera.updateProjectionMatrix();
-      dispose(stage, true);
-      stage.clear();
-      places = pits;
-      if (pits.length) title.prepare(pits.length === 2);
-      traps = pits.map((p, i) => trap(stage, atlas, p, i));
-      if (bank) holder(stage, bank);
+      // Measure every zone for accurate shared cursors. A changed label or
+      // an empty reserve may resize the canvas without moving the hinges.
+      if (width !== w || height !== h || scale !== ratio) {
+        needsBuffer = true;
+        width = w;
+        height = h;
+        scale = ratio;
+        camera.right = w;
+        camera.bottom = -h;
+        camera.updateProjectionMatrix();
+        finish.resize(w, h);
+      }
+      if (pits.length !== places.length || pits.some((b, i) => !matches(b, places[i]))) {
+        dispose(stage, true);
+        stage.clear();
+        places = pits;
+        if (pits.length) title.prepare(pits.length === 2);
+        traps = pits.map((p, i) => trap(stage, atlas, p, i, finish));
+        studs(stage, pits);
+      }
+      if (!matches(tray, bank)) {
+        dispose(shelf, true);
+        shelf.clear();
+        tray = bank;
+        if (bank) holder(shelf, bank, finish);
+      }
+      impression?.resize(w, h, pits, bank, ratio);
     },
     render(f) {
-      traps.forEach((update, i) => update(f.doors[i], f.emphasis, i === f.winning, i === f.hover));
-      apply(f);
+      if (impression) {
+        // Do not block the first answer frame on the previous theatre cut.
+        // Leave the active paper board in place until the queue drains.
+        if (!queued && ready && !missing) {
+          fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          gl.flush();
+          queued = true;
+        }
+        if (!queued || (fence && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED)) {
+          impression.render(f);
+          if (queued) wake();
+          return;
+        }
+        if (fence) gl.deleteSync(fence);
+        fence = null;
+      }
+      if (needsBuffer) {
+        // Resizing an active drawing buffer is synchronous. Do it once,
+        // after program compilation, while the paper frame is still up.
+        r.setDrawingBufferSize(width, height, scale);
+        needsBuffer = false;
+      }
+      traps.forEach((update, i) =>
+        update(f.doors[i], f.emphasis, i === f.winning, i === f.hover, f.occupied?.[i] ?? false),
+      );
+      finish.light(f.focus ?? 0.46, f.time);
+      apply(f, places, tray);
       shine(f.coins.length ? places[f.winning] : undefined, f.time);
       title.render(places, f.call);
       r.render(scene, camera);
+      release();
       canvas.dataset.ready = "true";
     },
     close() {
+      closed = true;
+      if (fence) gl.deleteSync(fence);
+      release();
       dispose(scene);
       atlas.dispose();
+      mint.dispose();
+      finish.close();
       r.dispose();
     },
   };

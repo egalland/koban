@@ -18,7 +18,9 @@ export type Field = { view: View; local: Pick | null; hover: number; carrying?: 
 export type Slot = Location & { w: number; angle: number; layer: number };
 export type CoinPose = Slot & { id: number; float: number; tilt: number; face: number; shade: number };
 export type Frame = {
+  occupied?: boolean[];
   call?: Call;
+  focus?: number;
   doors: number[];
   winning: number;
   coins: CoinPose[];

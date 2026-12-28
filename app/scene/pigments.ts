@@ -22,7 +22,7 @@ function finish(b: Brush, metal = 0) {
     c+=vec3(.68,.77,.93)*${metal.toFixed(2)}*smoothstep(.927,.958,glint)*.089;
     c+=vec3(.7,.57,.45)*${metal.toFixed(2)}*smoothstep(.975,.983,sky)*.073;
     c=mix(vec3(.081,.052,.045),c,smoothstep(.02,.23,n.z));
-    gl_FragColor=vec4(clamp(c+grain()*.077,.0,1.),1.);
+    gl_FragColor=vec4(clamp(sidelight(c,n)+grain()*.077,.0,1.),1.);
   }`,
   );
   mat.side = T.DoubleSide;

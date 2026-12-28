@@ -289,6 +289,7 @@ export function Presenter({
       aria-label="Maître Genzō sur la scène du dojo"
     >
       <div ref={anchor} className="actorSpace">
+        {portrait && <span className="gilt" aria-hidden="true" />}
         <span aria-hidden="true" ref={cel} className="cel" />
       </div>
       <canvas ref={ref} aria-hidden="true" />

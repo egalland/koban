@@ -1,3 +1,5 @@
+import { footlights, byobu, silk, autumn, type Footlights } from "./lamplight";
+import { projector } from "./projector";
 import type { Stage } from "../../lib/gesture";
 import { bridge } from "../../lib/stagecraft";
 import type { Curtain } from "../../lib/curtain";
@@ -33,8 +35,9 @@ const { mesh, box, disk, hoop, ball, profile } = studio();
 const black = "~#211419",
   red = "~#9f2616",
   gold = "+#e2a840";
-function lantern(root: T.Object3D, x: number) {
-  const lamp = group(root, x, 2.18, 1.58);
+function lantern(side: number, glow: Footlights) {
+  const lamp = new T.Group();
+  lamp.position.set(0, 2.18, 1.58);
   const line = (y: number, r: number, h: number, c: string) => disk(lamp, c, 0, y, 0, r, r, h);
   line(-0.19, 0.038, 0.49, black);
   line(-0.363, 0.144, 0.082, gold);
@@ -46,13 +49,13 @@ function lantern(root: T.Object3D, x: number) {
     coat.push([-1.623 + t * 1.164, r, r]);
     if (i % 2 === 0) hoop(lamp, "*#921810", 0, -1.623 + t * 1.164, 0, r, 0.014).rotation.x = Math.PI / 2;
   }
-  profile(lamp, "=#e94a29", coat);
+  profile(lamp, silk(glow, side), coat);
   line(-1.655, 0.265, 0.119, black);
   line(-1.734, 0.153, 0.041, gold);
   line(-1.843, 0.045, 0.243, red);
   disk(lamp, red, 0, -2.047, 0, 0.043, 0.125, 0.436);
   ball(lamp, gold, 0, -1.91, 0, 0.081);
-  ball(lamp, "=#ffb951", 0, -1.048, 0.43, 0.236, 0.253, 0.039);
+  ball(lamp, "=#ffdf79", 0, -1.048, 0.43, 0.236, 0.253, 0.039);
   hoop(lamp, "=#3c1910", 0, -1.048, 0.466, 0.223, 0.017);
   for (let i = 0; i < 8; i++) {
     const a = (turn * i) / 8;
@@ -68,9 +71,28 @@ function lantern(root: T.Object3D, x: number) {
       10,
     ).rotation.z = -a;
   }
+  line(-1.763, 0.089, 0.018, gold);
+  line(-1.863, 0.091, 0.022, gold);
+  line(-0.424, 0.269, 0.012, gold);
+  line(-1.687, 0.27, 0.013, gold);
+  for (let i = 0; i < 9; i++) {
+    const a = (turn * i) / 9;
+    const strand = disk(
+      lamp,
+      i % 3 ? "~#b6220c" : "+#d07322",
+      0.076 * Math.cos(a),
+      -2.116,
+      0.076 * Math.sin(a),
+      0.018,
+      0.012,
+      0.383 + 0.031 * Math.cos(4 * a),
+      6,
+    );
+    strand.rotation.set(-0.252 * Math.sin(a), 0, 0.252 * Math.cos(a));
+  }
   return lamp;
 }
-function screen(p: T.Object3D, map: T.Texture, w: number, small: boolean) {
+function screen(p: T.Object3D, ink: T.ShaderMaterial, w: number, small: boolean, lamps: T.Group[]) {
   const scenery = group(p);
   // One continuous print across the alternating planes of a byōbu.
   const points: number[] = [],
@@ -104,7 +126,7 @@ function screen(p: T.Object3D, map: T.Texture, w: number, small: boolean) {
     box(scenery, "=#7a4926", start, 0, z + 0.003, 0.017, 4.7, 0.018);
     for (const y of [-1.53, 1.72]) box(scenery, gold, start, y, z + 0.016, 0.041, 0.241, 0.026);
   }
-  mesh(scenery, geometry(points, tri, colors, uv), new T.MeshBasicMaterial({ map, vertexColors: true }));
+  mesh(scenery, geometry(points, tri, colors, uv), ink);
   const porch = group(p, 0, 0, -1.56);
   // Joinery, crossbars and gilt caps.
   box(porch, black, 0, -1.996, 0, w + 1, 0.47, 0.251);
@@ -132,31 +154,14 @@ function screen(p: T.Object3D, map: T.Texture, w: number, small: boolean) {
   }
   box(porch, black, 0, 2.077, 0, w + 1, 0.23, 0.52);
   box(porch, gold, 0, 1.968, 0.285, w + 1, 0.027, 0.039);
-  const lamps = small ? [] : [lantern(porch, -w / 2 + 0.752), lantern(porch, w / 2 - 0.752)];
+  const scale = small ? clamp(w / 11.9, 0.45, 0.87) : 1;
+  lamps.forEach((lamp, i) => {
+    lamp.position.x = (i ? 1 : -1) * (w / 2 - 0.138 - 0.614 * scale);
+    lamp.scale.setScalar(scale);
+    porch.add(lamp);
+  });
   batch(p);
   return { porch, scenery, lamps };
-}
-function air(root: T.Object3D) {
-  const pts: number[] = [],
-    tri: number[] = [];
-  const count = 14;
-  for (let i = 0; i < count; i++) {
-    const t = turn * (i / 14 - 0.25),
-      r = i % 2 === 0 ? 0.077 : 0.189;
-    pts.push(r * Math.cos(t), r * Math.sin(t), i % 2 ? 0.012 : 0.051);
-    tri.push(14, i, (i + 1) % count);
-  }
-  pts.push(0, 0, 0);
-  const geo = geometry(pts, tri);
-  const leaves = Array.from({ length: 11 }, (_, i) => {
-    const leaf = new T.Mesh(
-      geo,
-      new T.MeshLambertMaterial({ side: T.DoubleSide, color: [0xd23a12, 0xff861a, 0xffb52c][i % 3] }),
-    );
-    root.add(leaf);
-    return leaf;
-  });
-  return leaves;
 }
 export function theatre(
   canvas: HTMLCanvasElement,
@@ -169,7 +174,7 @@ export function theatre(
   const r = renderer(canvas, true);
   if (!portrait) r.setClearColor(0x26130f, 1);
   const scene = new T.Scene();
-  lights(scene);
+  const sources = lights(scene);
   const camera = new T.OrthographicCamera(-1, 1, 2.12, -2.12, 0.1, 80);
   camera.position.z = 12;
   // Fewer subdivisions on the small bust, full meshes in the large portrait.
@@ -186,7 +191,14 @@ export function theatre(
   let closeScale = 1,
     closeLevel = 0,
     framing = latest().full ? 1 : 0;
-  const leaves = air(scene);
+  const light = footlights(portrait);
+  actor.traverse((part) => {
+    if (!(part instanceof T.Mesh)) return;
+    const m = part.material;
+    if (m instanceof T.ShaderMaterial && m.uniforms.bounce) m.uniforms.bounce.value = light.bounce;
+  });
+  const leaves = autumn(scene, light, portrait);
+  const film = projector(r, light.cue, portrait);
   const tex = portrait
     ? undefined
     : new T.TextureLoader().load(
@@ -198,6 +210,10 @@ export function theatre(
         () => {},
       );
   if (tex) tex.colorSpace = T.SRGBColorSpace;
+  // The folding panels change width when a question replaces the vote.
+  // Keep the compiled lighting programs and both lamps through the cut.
+  const ink = tex ? byobu(tex, light) : undefined;
+  const lanterns = ink ? [lantern(-1, light), lantern(1, light)] : [];
   const bg = group(scene);
   let set: ReturnType<typeof screen> | undefined;
   let width = 0,
@@ -227,16 +243,19 @@ export function theatre(
     if (w !== bound.width || h !== bound.height) {
       w = bound.width;
       h = bound.height;
-      r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8, Math.sqrt(1000000 / (w * h))));
-      r.setSize(w, h, false);
+      r.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio || 1, 1.8, Math.sqrt(1000000 / (w * h))));
+      film.resize();
       camera.left = -width / 2;
       camera.right = width / 2;
       camera.updateProjectionMatrix();
       if (set) {
-        dispose(bg, true);
+        for (const lamp of lanterns) lamp.removeFromParent();
+        bg.traverse((part) => {
+          if (part instanceof T.Mesh) part.geometry.dispose();
+        });
         bg.clear();
       }
-      if (tex) set = screen(bg, tex, width, width < 10);
+      if (ink) set = screen(bg, ink, width, width < 10, lanterns);
     }
     needs = true;
   };
@@ -363,30 +382,26 @@ export function theatre(
     lastPose = pose;
     lastPhase = data.phase;
     lastTalk = talking;
-    if (!quiet && set) {
-      set.scenery.position.x = px * -0.188;
-      set.scenery.position.y = py * 0.119;
-      set.porch.position.x = px * -0.041;
+    light.tick(data.phase, data.mood, t, d, quiet, width, actor.position.x, px);
+    if (set) {
+      set.scenery.position.x = light.wind.w * -0.188;
+      set.scenery.position.y = quiet ? 0 : py * 0.119;
+      set.porch.position.x = light.wind.w * -0.041;
       set.lamps.forEach((l, i) => {
-        l.rotation.z = 0.112 * Math.sin(t * 1.611 + i * 2.7) + px * 0.027;
+        l.rotation.z = quiet ? 0 : 0.112 * Math.sin(t * 1.611 + i * 2.7) + px * 0.027;
+        const x = l.position.x + set!.porch.position.x + 1.04 * l.scale.x * Math.sin(l.rotation.z);
+        const y = l.position.y - 1.04 * l.scale.y * Math.cos(l.rotation.z);
+        light.lamps.setComponent(i * 2, x).setComponent(i * 2 + 1, y);
       });
     }
-    leaves.forEach((m, i) => {
-      const u = (t * (0.078 + (i % 4) * 0.009) + i * 0.384) % 1;
-      m.visible = !quiet;
-      m.position.set(
-        portrait
-          ? actor.position.x + (((i * 0.359) % 1) - 0.5) * 7 + 0.293 * Math.sin(t * 0.611 + i) + u * 0.99
-          : (((i * 0.394) % 1) - 0.5) * width + 0.635 * Math.sin(t * 0.774 + i) + u * 1.15 - px * 0.23,
-        2.48 - u * 5.11 + 0.187 * Math.cos(i + t * 2.07),
-        i % 3 ? -0.976 : -0.53,
-      );
-      m.rotation.set(i + t * 1.11, t * 1.523 + i * 0.619, t * 1.041 + i * 0.284);
-      // Keep drifting leaves out of the title and room controls on tablets.
-      const gate = portrait && w > 760 ? clamp((m.position.x - 0.12) * 2.6) : 1;
-      m.scale.setScalar((i % 3 ? 0.62 : 0.87) * gate);
-    });
+    sources.rim.intensity = 2.61 + light.cue.y * 2.39;
+    sources.rim.position.x = -3.28 + light.wind.w * 0.686;
+    sources.key.intensity = 2.25 - light.cue.x * 0.47;
+    sources.fill.intensity = 1 + light.cue.x * 0.196;
+    sources.hemi.intensity = 1.45 - light.cue.x * 0.543;
+    leaves(quiet, w > 760);
     r.render(scene, camera);
+    film.expose();
     previousFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     const cost = performance.now() - before;
     cooldown = cost > 45 ? performance.now() + Math.min(talking ? 56 : 135, cost) : 0;
@@ -412,8 +427,13 @@ export function theatre(
     reduce.removeEventListener("change", refreshMotion);
     ro.disconnect();
     io.disconnect();
+    film.close();
     dispose(scene);
-    if (tex && !set) tex.dispose();
+    if (!set) {
+      tex?.dispose();
+      ink?.dispose();
+      for (const lamp of lanterns) dispose(lamp);
+    }
     r.dispose();
   };
 }

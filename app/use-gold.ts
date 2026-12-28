@@ -39,9 +39,9 @@ export function useGold(room: ReturnType<typeof useRoom>, notify: (s: string) =>
   const carrying = useCallback(() => field.current.carrying, []);
   const holding = !!g.hands?.length || drag > 0;
   const prevent = useRef(0);
-  const visible = g.options.length > 0;
+  const inGame = g.phase !== "lobby";
   useEffect(() => {
-    if (!visible) return;
+    if (!inGame) return;
     let closed = false;
     let cleanup: (() => void) | undefined;
     void import("./scene/table")
@@ -55,7 +55,7 @@ export function useGold(room: ReturnType<typeof useRoom>, notify: (s: string) =>
       closed = true;
       cleanup?.();
     };
-  }, [visible, notify]);
+  }, [inGame, notify]);
   const clear = useCallback(
     (h: Pick) => {
       if (field.current.local !== h) return;

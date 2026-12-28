@@ -69,3 +69,13 @@ Les planches de secours du plateau sont rendues à partir du même modèle pour 
 - Les [192 poses de verdict](public/genzo-verdict.webp) déclinent les [gestes de Genzō](lib/acting.ts) et [ses mimiques et mouvements de mains](app/scene/accents.ts) en douze vues par situation. Leur départ est calé sur la trappe qui s’ouvre. Les saluts et la défaite suivent la [mise en scène des fins de partie](lib/hosting.ts). La réduction des animations maintient les mouvements de bouche pendant les lectures.
 
 Le [regard](app/scene/pantomime.ts) anticipe la prise. Le [mouvement des poignets](app/scene/pickup.ts) place le kōban dans les griffes de son support avant que [les doigts](app/scene/prehension.ts) se referment sur un autre objet. La [trajectoire de chaque accessoire](app/scene/delivery.ts) guide les deux bras. Les [accessoires](app/scene/accessories.ts) sont en volume. Un papillon se pose sur le doigt, une loupe grossit l’œil, une estampe se déroule et un bol de thé fume. Le casque à croissant doré et le masque oni suivent la main jusqu’au visage. Le sabre et le kunaï ont une lame en relief, une poignée tressée et un cordon mobile. Un clap, un tambour, un éventail et un geste dans la barbe complètent le répertoire.
+
+## Éclairage et matières
+
+Les [nuages dorés](public/kasumi.svg) du portrait et le [motif de vagues seigaiha](public/seigaiha.svg) du plateau sont dessinés en SVG. Les effets suivants sont calculés dans le navigateur à partir des modèles et des gravures de Kōban.
+
+- Les [rosaces](app/scene/studs.ts), les feuilles d’érable, les poussières, les pièces et leurs reflets utilisent des instances d’une même géométrie. Les ferrures fixes sont regroupées séparément des charnières.
+- La [patine](app/scene/patina.ts) tire les normales des gravures, ajoute des microrayures et distingue la laque de l’or par leur rugosité et leur métallicité. Le calcul du reflet des pièces utilise leur position, leur inclinaison et une projection oblique limitée à la surface qui les porte. Le bois reflète aussi les ouvertures de la salle.
+- Les [lanternes de papier](app/scene/lamplight.ts) éclairent le paravent. Les faisceaux traversent plusieurs couches de brume échantillonnées entre les poutres et les plis de l’estampe.
+- Le [traitement de l’image](app/scene/projector.ts) isole les hautes lumières chaudes, les diffuse par un flou en deux passes puis étalonne l’image du théâtre. Les deux petites images de travail sont limitées à 60 000 pixels chacune. Le portrait conserve sa transparence.
+- Les [ambiances](lib/lighting.ts) dépendent de la phase publique du jeu. Seul le verdict révélé tient compte de l’or sauvé. Les [tests de lumière](tests/lighting.test.mjs) vérifient notamment ce découpage et la disparition des reflets au moment de la chute.

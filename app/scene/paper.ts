@@ -1,3 +1,4 @@
+import { reflection, sweep } from "../../lib/lighting";
 import { printCall } from "./edict";
 import type { Box, Draw } from "../../lib/placement";
 export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
@@ -9,6 +10,7 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
   coin.onload = wake;
   texture.src = "/trappes.webp";
   coin.src = "/koban-or.webp";
+  let logicalWidth = 1;
   let pits: Box[] = [],
     bank: Box | undefined;
   canvas.dataset.render = "2d";
@@ -16,8 +18,27 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
     ctx.fillStyle = c;
     ctx.fillRect(b.x + i, b.y + i, b.w - 2 * i, b.h - 2 * i);
   };
+  const gloss = (b: Box, focus: number, bank = false) => {
+    const x = b.x + (focus - 0.43) * b.w * 0.23;
+    const gradient = ctx.createLinearGradient(x, b.y, x + b.w * 0.95, b.y - 0.17 * b.h);
+    const low = bank ? "#e190650c" : "#a2c6ff07",
+      high = bank ? "#faaa5d1d" : "#a2ccff2a";
+    for (const [u, c] of [
+      [0, low],
+      [0.16, high],
+      [0.19, low],
+      [0.2, high],
+      [0.28, low],
+      [0.8, low],
+      [0.85, high],
+      [0.92, low],
+    ] as const)
+      gradient.addColorStop(u, c);
+    return gradient;
+  };
   return {
     resize(w, h, rects, reserve, ratio) {
+      logicalWidth = w;
       pits = rects;
       bank = reserve;
       canvas.width = Math.round(w * ratio);
@@ -38,6 +59,7 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
         const w = b.w / 2 - edge * 1.72,
           h = b.h - edge * 3;
         const t = Math.cos(frame.doors[i] * 1.47);
+        const lacquer = gloss(b, frame.focus ?? 0.43);
         const tw = texture.naturalWidth / 4,
           th = texture.naturalHeight / 2;
         for (const j of [0, 1]) {
@@ -54,6 +76,12 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
               w * t,
               h,
             );
+          if (frame.occupied?.[i]) {
+            ctx.fillStyle = "#130c1f48";
+            ctx.fillRect(x, b.y + 1.5 * edge, w * t, h);
+          }
+          ctx.fillStyle = lacquer;
+          ctx.fillRect(x, b.y + 1.5 * edge, w * t, h);
           ctx.strokeStyle = "#af762f";
           ctx.strokeRect(x, b.y + 1.5 * edge, w * t, h);
           for (const y of [0.274, 0.726]) {
@@ -69,9 +97,31 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
         rect(bank, "#371818");
         rect(bank, "#bc874a", 2);
         rect(bank, "#331e21", 4);
+        ctx.fillStyle = gloss(bank, frame.focus ?? 0.43, true);
+        ctx.fillRect(bank.x + 4, bank.y + 4, bank.w - 8, bank.h - 8);
         ctx.fillStyle = "#9f632f";
         for (let i = 1; i < 10; i++) ctx.fillRect(bank.x + (bank.w * i) / 10, bank.y + 7, 1, bank.h - 14);
       }
+      if (coin.naturalWidth) {
+        for (const c of frame.coins) {
+          const image = reflection(c, pits, frame.doors, bank);
+          if (!image) continue;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(image.left, image.top, image.right - image.left, image.bottom - image.top);
+          ctx.clip();
+          ctx.translate(image.x, image.y);
+          ctx.rotate(c.angle);
+          ctx.scale(1, -0.54);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, c.w * 0.485, c.w * 0.804, 0, 0, 2 * Math.PI);
+          ctx.clip();
+          ctx.globalAlpha = image.opacity * 0.71;
+          ctx.drawImage(coin, -c.w * 0.573, -c.w * 0.867, c.w * 1.146, c.w * 1.734);
+          ctx.restore();
+        }
+      }
+      const glint = sweep(frame.time);
       for (const c of frame.coins.slice().sort((a, b) => a.layer - b.layer)) {
         ctx.save();
         ctx.globalAlpha = c.shade;
@@ -87,6 +137,11 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
         ctx.fill();
         ctx.clip();
         if (coin.naturalWidth) ctx.drawImage(coin, -c.w * 0.573, -c.w * 0.867, c.w * 1.146, c.w * 1.734);
+        const dx = c.x / logicalWidth - glint;
+        if (Math.abs(dx) < 0.082) {
+          ctx.fillStyle = "rgba(255,235,136," + 0.353 * (1 - Math.abs(dx) / 0.082) + ")";
+          ctx.fillRect(-c.w, -c.w, c.w * 2, c.w * 2);
+        }
         ctx.restore();
       }
       title(pits, frame.call);

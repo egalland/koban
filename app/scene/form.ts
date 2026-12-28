@@ -189,6 +189,24 @@ export function batch(root: T.Object3D) {
     for (const g of parts) g.dispose();
   }
 }
+// Static subassemblies may span several nested transforms. Bake those
+// transforms first, so all of their rivets share the same draw per material.
+// Use only for fixed joinery, never a hinge or a bone.
+export function joinery(root: T.Object3D) {
+  root.updateWorldMatrix(true, true);
+  const fixed: T.Mesh[] = [];
+  root.traverse((o) => {
+    if (o instanceof T.Mesh && o.parent !== root && !(o instanceof T.InstancedMesh) && !o.userData.live)
+      fixed.push(o);
+  });
+  const local = root.matrixWorld.clone().invert();
+  for (const child of fixed) {
+    const relative = new T.Matrix4().multiplyMatrices(local, child.matrixWorld);
+    relative.decompose(child.position, child.quaternion, child.scale);
+    root.add(child);
+  }
+  batch(root);
+}
 export function dispose(root: T.Object3D, preserveMaps = false) {
   const mats = new Set<T.Material>(),
     geos = new Set<T.BufferGeometry>();
@@ -229,4 +247,5 @@ export function lights(root: T.Object3D) {
   const rim = new T.DirectionalLight(0xffc565, 3.8);
   rim.position.set(1, 3, -4);
   root.add(hemi, key, fill, rim);
+  return { hemi, key, fill, rim };
 }

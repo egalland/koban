@@ -1,0 +1,356 @@
+/* The sun, hanging mist and flecks of gold belong to the title print.
+   They sit behind the animated portrait, outside the interaction layer. */
+.painting.onAir .actorSpace:after {
+  background: radial-gradient(ellipse at 32% 53%, #eb5921, #ce3412 44%, #a70f0c 83%, #6b0c11), #b22813;
+  box-shadow:
+    inset -2px 3px 4px #ffcf9077,
+    inset 20px -17px 38px #74070a52,
+    0 2px 1px #bc3d1caa,
+    0 0 0 6px #ffdd8f26,
+    0 0 0 7px #ce902aa8,
+    0 0 0 13px #ffe2a233,
+    0 0 0 14px #c784244c,
+    0 0 55px #ffad3473;
+}
+.painting.onAir .theatre:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 42% 51% at 75% 55%, #ffc36787, #ffdb9829 74%, transparent);
+}
+.painting.onAir .actorSpace .gilt {
+  position: absolute;
+  width: 118%;
+  height: 93%;
+  top: 0;
+  left: -15%;
+  background: url(/kasumi.svg) center/100% 100% no-repeat;
+  z-index: 1;
+  opacity: 0.88;
+  mask-image: linear-gradient(to right, transparent, #000 22% 93%, transparent);
+}
+@media (max-width: 760px) {
+  .painting.onAir .actorSpace .gilt {
+    width: 118%;
+    left: -9%;
+  }
+  .painting.onAir .theatre:before {
+    background: radial-gradient(ellipse 50% 45% at 50% 50%, #ffc36770, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .painting .theatre:before,
+  .painting .theatre .gilt {
+    display: none;
+  }
+}
+
+.firstBoard {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+/* Evening at the theatre. Preserve the paper and the existing hit areas
+   for the question, answers, controls, team colours and results. */
+.playing:has(.playfield:not(.lobby)) .top {
+  color: #fff1d7;
+  background: linear-gradient(180deg, #141b2d, #101725);
+  border-bottom-color: #b78a4eab;
+  box-shadow: 0 2px 13px #05081161;
+}
+.playing:has(.playfield:not(.lobby)) .top :is(.round, .switch:not(.on)) {
+  background: #35425a;
+  border-color: #bc9a6d9c;
+}
+.playing:has(.playfield:not(.lobby)) .top .switch:not(.on) {
+  box-shadow: inset 0 0 0 1px #ddd1b557;
+}
+.playing:has(.playfield:not(.lobby)) .top nav i {
+  background: #ebd1a459;
+}
+.playing:has(.playfield:not(.lobby)) .top :is(.invite, button:hover, button:focus-visible) {
+  color: #ffd17e;
+}
+.playing .top button:focus-visible,
+.board .twoThemes button:focus-visible {
+  outline-color: #ed8e25;
+}
+
+.playfield:not(.lobby) {
+  background: radial-gradient(ellipse 79% 100% at 50% 35%, #263852 0%, #131e34 68%, #090f1c);
+}
+.playfield:not(.lobby):before {
+  background:
+    linear-gradient(#0b1528 0%, #1d334c80 15%, #2d4d70 60%, #1d3550 89%, #102139 100%),
+    url(/brumes.webp) center bottom / max(105%, 1080px) auto no-repeat;
+  background-blend-mode: multiply;
+  opacity: 0.78;
+  mask-image: linear-gradient(transparent, black 27%, #000 86%, transparent);
+  mask-position: center bottom;
+  mask-repeat: no-repeat;
+  mask-size: 100% max(35vw, 360px);
+  transition: opacity 0.59s;
+}
+.playfield:not(.lobby):after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 31% 29% at 5% 13%, #ec7e2a38, transparent),
+    radial-gradient(ellipse 31% 29% at 95% 13%, #ec7e2a38, transparent),
+    url(/seigaiha.svg) center top / 90px 45px repeat;
+  mask-image: linear-gradient(to bottom, #000 0%, #0009 27%, transparent 86%);
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 0.65s;
+}
+.playfield.suspense:after {
+  opacity: 0.25;
+}
+.playfield.suspense:before {
+  opacity: 0.42;
+}
+.playfield:not(.lobby) .hud,
+.board .themePanel h2,
+.board .recap {
+  color: #fff0d3;
+  text-shadow: 0 1px 5px #0007;
+}
+.board .course i:not(.current, .lost, .cleared, .skipped) {
+  color: #f1d8ae;
+  background: #1a2539;
+  border-color: #bf975e97;
+}
+.board .course .current {
+  background: #bd2e15;
+  border-color: #eb683c;
+  box-shadow: 0 0 13px #f2652980;
+  outline-color: #ffbd66;
+}
+.board .course .cleared {
+  border-color: #70c7a6;
+}
+.board .course .skipped {
+  text-shadow: none;
+}
+.board .course div:before {
+  background: #d7ac6e8f;
+}
+.board .treasure small,
+.board .hud .gauge b {
+  color: #f5d6a8;
+}
+.board .treasure b {
+  color: #ffdc89;
+}
+.board .treasure .medal {
+  color: #ffd480;
+}
+.board .treasure .coin,
+.board .treasure .medal {
+  filter: drop-shadow(0 0 8px #f482314c);
+}
+.board .gauge strong {
+  text-shadow: none;
+}
+.board .speaker {
+  border-color: #643d20;
+  outline-color: #ffe69ad9;
+  box-shadow:
+    0 0 0 1px #c98d4f,
+    0 4px 0 #100c14,
+    0 8px 18px #0006;
+}
+.board .speaker .bubble {
+  background:
+    linear-gradient(110deg, #ffefcecf, #fffaebed 50%, #fff0cfc4),
+    url(/brumes.webp) 50% 30% / 340% auto;
+  box-shadow:
+    inset 0 2px 0 #fff5dc,
+    inset 0 -3px 0 #c9894642,
+    0 5px 16px #2b140da8,
+    0 0 0 4px #ffdb85b3;
+}
+.board .speaker .bubble:before {
+  background: #fff0d1;
+}
+.board .speaker .theatre.flat {
+  background:
+    radial-gradient(circle at 5% 21%, #ffb644a6, transparent 16%),
+    radial-gradient(circle at 95% 21%, #ffb644a6, transparent 16%),
+    linear-gradient(0deg, #060d2a6e, #814c1a21),
+    url(/vagues.webp) center / 100% 100% no-repeat;
+}
+.board .explain {
+  text-wrap: balance;
+  color: #f6e1bf;
+  text-shadow: 0 1px 5px #0009;
+}
+.board .twoThemes button {
+  background:
+    linear-gradient(125deg, #fff1d496, #fff9eede 45% 64%, #eac58b7a),
+    url(/brumes.webp) 50% 38% / 250% auto;
+  box-shadow:
+    inset 0 0 0 3px #fbe0ad,
+    0 3px 0 #7a411e,
+    0 6px 12px #08080d94;
+  border-color: #eaba67;
+}
+.board .twoThemes button:before {
+  border-color: #b1742b99;
+}
+.board .twoThemes button:after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 5px;
+  --line: linear-gradient(#a75d1f, #a75d1f);
+  background:
+    var(--line) left top,
+    var(--line) left top,
+    var(--line) right top,
+    var(--line) right top,
+    var(--line) left bottom,
+    var(--line) left bottom,
+    var(--line) right bottom,
+    var(--line) right bottom;
+  background-repeat: no-repeat;
+  background-size:
+    18px 3px,
+    3px 18px;
+}
+.board .twoThemes button:is(:hover, [aria-pressed="true"]) {
+  background: linear-gradient(145deg, #fff1ce, #ffe4b2);
+  box-shadow:
+    inset 0 0 0 3px #ffcd7a,
+    0 0 0 2px #de7322,
+    0 4px 21px #ffb02d8f;
+}
+.board .trap:not(.correct) {
+  box-shadow:
+    0 0 0 1px #94622e,
+    0 3px 0 #160e1b,
+    0 4px 0 #c7893e,
+    0 7px 12px #0007;
+}
+.board .trap.filled:not(.correct, .drop) {
+  outline: 2px solid #ffbf50;
+}
+.bet .board .trap:hover {
+  outline: 2px solid #ffdf97;
+}
+.board .trap:not(.drop, .correct) .face {
+  background:
+    linear-gradient(172deg, #fff5e0ac 0%, #fffaedf5 53%, #e8ba6e72),
+    url(/brumes.webp) center 40% / 278% auto;
+}
+.board .trap .letter {
+  color: #fff1ca;
+}
+.board .trap:not(.correct) .letter {
+  background: linear-gradient(145deg, #28314b, #111421 71%);
+  box-shadow:
+    inset 0 0 0 2px #24161c,
+    inset 0 0 0 3px #eeba68,
+    0 2px 3px #683d1f47;
+}
+.board .trap .face[data-spoken] .letter {
+  outline: 2px solid #efb858;
+}
+.board .trap.filled:not(.drop, .correct) .letter {
+  background: linear-gradient(145deg, #ca341a, #972013);
+}
+.board .adjust,
+.board .trap:not(.correct) .outcome {
+  background: linear-gradient(0deg, #181722, #312229);
+  box-shadow: inset 0 3px 3px #12091680;
+}
+.board .filled .pileValue:not(.noGold) {
+  color: #ffdf8a;
+  text-shadow: 0 0 12px #ff802e69;
+}
+.board .correct.trap {
+  box-shadow:
+    0 0 0 2px #9bffcc,
+    0 0 22px #55f3a965,
+    0 4px 0 #124638;
+}
+.board .drop.trap {
+  box-shadow:
+    0 0 0 1px #885d38,
+    0 6px 12px #07091488;
+}
+.board .drop .face {
+  color: #60554c;
+}
+.board .wager,
+.board .verdict {
+  border-color: #e9b05e;
+  box-shadow:
+    0 4px 0 #0f0d17,
+    0 10px 24px #04040a78;
+}
+.board .verdict,
+.board .wagerBar {
+  background: linear-gradient(169deg, #fff4da, #fffaed 64%, #f6dfb6);
+}
+.board .cashBox {
+  background: linear-gradient(100deg, #331922, #221621 50%, #471d1e);
+}
+.board .reserve strong {
+  /* Keep the tray fixed when the amount goes from six digits to zero. */
+  min-inline-size: 6.42ch;
+  font-variant-numeric: tabular-nums;
+  color: #ffdb78;
+  text-shadow: 0 0 14px #ff7d2244;
+}
+.board .stakes button[aria-pressed="true"] {
+  background: #1b1b2b;
+  color: #ffdd97;
+  box-shadow: inset 0 0 0 1px #a36931;
+}
+.board .activity,
+.board .recordLink {
+  background: #fff1db;
+  border: 1px solid #c6934d;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .playfield:not(.lobby):before,
+  .playfield:not(.lobby):after {
+    transition: none;
+  }
+}
+@media (max-width: 760px) {
+  .board .activity {
+    padding: 6px 8px;
+  }
+  .board .treasure .coin {
+    filter: none;
+  }
+  .playfield:not(.lobby):after {
+    background-size:
+      auto,
+      auto,
+      64px 32px;
+  }
+}
+
+/* Keep the trap shadow static. An outline and a local radial wash on the
+   seal avoid rebuilding blurred layers at the instant a stack lands. */
+.board .trap,
+.board .adjust button {
+  transition: none;
+}
+.board .adjust .seal.selected {
+  filter: none;
+  background: radial-gradient(closest-side, #ff822080, #f7872659 58%, transparent);
+}
+.board .wager button {
+  transition: color 0.12s;
+}

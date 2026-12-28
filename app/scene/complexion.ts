@@ -74,7 +74,7 @@ const parchment = `
    base+=vec3(.065,.05,.035)*smoothstep(.876,.959,key)*wash.r;
    float stroke=smoothstep(.014,.137,N.z);
    base=mix(vec3(.147,.083,.061),base,stroke);
-   gl_FragColor=vec4(clamp(base+grain()*.069,.0,1.),1.);
+   gl_FragColor=vec4(clamp(sidelight(base,N)+grain()*.069,.0,1.),1.);
  }`;
 
 function pigment() {

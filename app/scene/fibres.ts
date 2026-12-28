@@ -57,7 +57,7 @@ function streaks() {
        colour+=vec3(.05,.022,.006)*pigmentWeight.y;
        float outline=1.-smoothstep(.064,pigmentWeight.z,n.z);
        colour=mix(colour,vec3(.102,.074,.061),max(outline,dark*.81));
-       gl_FragColor=vec4(clamp(colour+grain()*.059,0.,1.),1.);
+       gl_FragColor=vec4(clamp(sidelight(colour,n)+grain()*.059,0.,1.),1.);
     }`,
     `
     attribute vec3 color;

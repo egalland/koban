@@ -101,13 +101,32 @@ export const paper = `
    return fract((p.x+p.y)*p.z)-.5;
  }
 `;
+const grazing = `
+ // Grazing light over the printed skin, hair and silk. The angle follows
+ // the host's moving position relative to the paper lantern. Independent
+ // previews that do not bind the stage light use the neutral zero vector.
+ uniform vec4 bounce;
+ vec3 sidelight(vec3 c,vec3 n){
+    float facing=clamp(abs(n.z),0.,1.);
+    float edge=smoothstep(.03,.24,facing)*(1.-smoothstep(.41,.886,facing));
+    float warm=smoothstep(.18,.93,dot(n,vec3(-.973,bounce.w,.037)));
+    float cool=smoothstep(.16,1.,dot(n,vec3(.923,.364,-.076)));
+    float paper=max(.0,dot(c,vec3(.297,.571,.132)));
+    vec3 fill=vec3(1.,.51,.128)*warm*bounce.x+vec3(.239,.558,1.)*cool*bounce.y;
+    vec3 lit=c*(1.-bounce.z*(1.-.77*warm)*vec3(.904,.631,.303));
+    return lit+fill*edge*(.23+1.23*paper)*(1.-.57*c);
+ }
+`;
 // Pigments are already mixed in perceptual colour space, as on a printed page.
 export function print(map: T.Texture, fragmentShader: string, vertexShader = vertex) {
   const mat = new T.ShaderMaterial({
-    uniforms: { pigment: { value: map } },
+    uniforms: { pigment: { value: map }, bounce: { value: new T.Vector4(0, 0, 0, 0) } },
     vertexShader,
     fragmentShader:
-      "uniform sampler2D pigment; varying vec2 st; varying vec3 normalView;\n" + paper + fragmentShader,
+      "uniform sampler2D pigment; varying vec2 st; varying vec3 normalView;\n" +
+      paper +
+      grazing +
+      fragmentShader,
   });
   return mat;
 }

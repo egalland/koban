@@ -37,6 +37,16 @@ Les piques s’affichent à la place du thème pendant quelques secondes. La que
 
 Dans les réglages de l’accueil, **Écouter un extrait** enchaîne deux thèmes, une question, les quatre propositions et le verdict. La lecture vocale est désactivée à la première visite.
 
+## Lumières du dojo
+
+Au coucher du soleil, Genzō entre sur un plateau indigo. Les lanternes font ressortir les reliefs de son armure, des cheveux et de la barbe. Les trappes misées portent un médaillon rouge et un filet d’or. Sur la laque, la lumière suit la main et le reflet des pièces s’arrête au bord de chaque battant.
+
+La lumière baisse pendant le suspense. Au verdict, elle revient selon la part du trésor sauvée. Elle ne donne aucun indice sur la bonne réponse avant l’ouverture des trappes. Les questions, le chronomètre et les montants restent hors du traitement de l’image.
+
+Dès le vote, le navigateur prépare les matériaux en arrière-plan. Si tu mises immédiatement, le plateau dessiné prend tes pièces et la 3D reprend leur position, même en cours de glissement.
+
+La préférence de réduction des animations de l’appareil fige les feuilles, les poussières et le balayage lumineux. Le mode de secours en 2D conserve les repères de mise et une version simplifiée des reflets.
+
 ## Ton palmarès
 
 Le trophée de l’accueil ouvre **Mes scores**. Tu y retrouves tes victoires, tes kōbans cumulés, ton meilleur gain et le nombre de parties terminées. Tu peux aussi ouvrir le palmarès depuis le résultat d’une partie.
@@ -145,7 +155,6 @@ Les 23 bruitages originaux ont été créés avec Sound, montés et mixés en mo
 [Le lecteur](lib/prop-audio.ts) partage le contexte Web Audio de la voix. Il charge la piste après une interaction, module légèrement la hauteur entre les prises et atténue les bruitages sous la parole. Les effets peuvent rester actifs avec la voix coupée. Si la piste manque ou que le navigateur bloque le son, la partie continue. [Les tests](tests/foley.test.mjs) vérifient les échantillons, le rythme des impacts, les mises anticipées et la reprise sur des écrans de 15 à 144 images par seconde.
 
 ## Voix de Genzō
-
 Les dialogues sont écrits à l’avance. Les 101 petites phrases de `lib/repliques.ts` varient selon le mode de jeu, l’épreuve, la mise et le résultat. Les 36 apartés se répartissent entre `public/voix/apartes.mp3` et `public/voix/accessoires.mp3`. Pour chacune des douze scènes, Genzō dispose de trois répliques brèves. Il en glisse au plus une par question, uniquement si le geste se joue et qu’une pause le permet. Il garde le silence sur ses accessoires en finale. Les 54 commentaires des trappes sont dans `public/voix/trappes.mp3`. Les 28 piques de `lib/banter.ts` ont chacune leur prise dans `public/voix/chambrage.mp3`. Si le gong ou la validation arrive juste après le dépôt, la pique peut occuper le créneau du suspense. La réponse garde son horaire. Tous les joueurs d’un salon entendent les mêmes textes selon leurs préférences de lecture. Le jeu récupère seulement les pistes utiles à la manche. Il ne demande ni microphone ni clé de service vocal.
 Les 1 264 extraits ont été produits hors ligne avec [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2). La voix de ce personnage fictif a été créée à partir d’une description écrite. Le même timbre sert aux dix noms de thèmes, aux 160 questions et à leurs explications, aux 602 propositions distinctes, aux 75 montants, aux annonces et aux réactions. Le son est livré en MP3 mono, à 32 kHz et 80 kbit/s. Aucune synthèse en ligne n’est requise pendant une partie.
 Les fichiers de `public/voix/` regroupent les prises par usage. La partition `partition.json` associe à chaque texte ses positions en octets, ses poses de bouche et ses niveaux d’intensité à 30 images par seconde. Le minutage des 33 prises de `maitre.mp3`, dont les 12 réactions facultatives, figure aussi dans `scripts/voix/maitre.json`. Les mouvements suivent l’horloge de Web Audio. Au débit normal, chaque question avec ses quatre propositions et les pauses tient dans les 12 secondes de réflexion. Si la lecture prend du retard ou si un joueur ouvre les mises plus tôt, l’annonce des mises est prioritaire.

@@ -13,9 +13,20 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let wake = true,
     dead = false;
+  let finger = 0.43;
+  const track = (e: PointerEvent) => {
+    if (reduced.matches || e.pointerType === "touch") return;
+    const rect = surface.getBoundingClientRect();
+    if (e.clientY < rect.top || e.clientY > rect.bottom || rect.width <= 0) return;
+    const u = clip((e.clientX - rect.left) / rect.width);
+    if (Math.abs(finger - u) < 0.008) return;
+    finger = u;
+    finish = Math.max(finish, performance.now() + 165);
+  };
   const invalidate = () => {
     wake = true;
   };
+  reduced.addEventListener("change", invalidate);
   let draw: Draw,
     surface = canvas;
   const flat = () => {
@@ -29,7 +40,7 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
     draw = paper(surface, invalidate);
   };
   try {
-    draw = lacquer(canvas, invalidate);
+    draw = lacquer(canvas, invalidate, latest().view.game.n === 8);
   } catch {
     flat();
   }
@@ -71,7 +82,11 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
   };
   const ro = new ResizeObserver(changed);
   ro.observe(root);
-  root.querySelectorAll<HTMLElement>(".pit,.treasury").forEach((node) => ro.observe(node));
+  const observePits = () => {
+    ro.disconnect();
+    ro.observe(root);
+    root.querySelectorAll<HTMLElement>(".pit,.treasury").forEach((node) => ro.observe(node));
+  };
   const io = new IntersectionObserver((events) => {
     visible = events[0].isIntersecting;
     wake = true;
@@ -94,13 +109,14 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
     finish = 0,
     drag = "",
     hover = -2;
+  root.addEventListener("pointermove", track, { passive: true });
   const moved = new Map<number, { start: number; initial: CoinPose }>();
   const last = new Map<number, CoinPose>();
   const types = new Map<number, string>();
   function animate(now: number) {
     if (dead) return;
     id = requestAnimationFrame(animate);
-    if (!visible || document.hidden) return;
+    if (!visible || document.hidden || root.hidden) return;
     const field = latest(),
       { view: v, local } = field,
       g = v.game;
@@ -111,6 +127,7 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
       // early validation. A reconnect late in the round stays unobtrusive.
       callStart = g.phase === "bet" && elapsed < 1450 ? now - (phase === "think" ? 0 : elapsed) : -Infinity;
       usedAt = Infinity;
+      if (round !== g.round || ended(g.phase) !== ended(phase)) observePits();
       phase = g.phase;
       moved.clear();
       changedAt = now;
@@ -133,21 +150,23 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
       drag = local?.grip || "";
       finish = Math.max(finish, now + 415);
     }
-    if (
+    const t = (now - changedAt) * 0.001;
+    const idle =
       !wake &&
       !hands.length &&
       !local &&
       !moved.size &&
       now > finish &&
       previous > finish &&
-      phase !== "suspense"
-    )
-      return;
+      phase !== "suspense";
+    if (idle) {
+      if (quiet || !(phase === "think" || phase === "bet") || now - previous < 49) return;
+      if (t % 8.64 > 2.22 && ((previous - changedAt) * 0.001) % 8.64 > 2.22) return;
+    }
     if (!wake && now - previous < (local ? 10 : hands.length ? 16 : 21)) return;
     const step = 1 - Math.exp(-Math.min((now - previous) * 0.018, 2));
     previous = now;
     wake = false;
-    const t = (now - changedAt) * 0.001;
     const done = ended(phase);
     const items = new Map<number, { i: number; own: boolean; x: number; y: number; n: number }>();
     const inAir = (field.carrying ??= []);
@@ -180,10 +199,13 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
     const line = frame.call ? rally(frame.call.final) : "";
     if (surface.dataset.call !== line) surface.dataset.call = line;
     frame.winning = done ? g.correct : -1;
+    frame.occupied = g.piles.map((n) => n > 0);
     frame.time = quiet ? 0 : t;
     frame.emphasis =
       phase === "suspense" ? (quiet ? 0.24 : 0.56 + 0.44 * Math.sin(t * 8)) : done ? curve(t * 1.6) : 0;
     frame.hover = hover;
+    const light = inAir.length ? inAir.reduce((sum, h) => sum + h.x, 0) / inAir.length : finger;
+    frame.focus = quiet ? 0.43 : mix(frame.focus ?? 0.43, light, step);
     frame.doors = boxes.map((_, i) =>
       done && g.correct !== i ? (quiet ? 1 : curve((t - i * 0.138 - 0.074) / 0.662)) : 0,
     );
@@ -258,6 +280,8 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
     dead = true;
     cancelAnimationFrame(id);
     ro.disconnect();
+    reduced.removeEventListener("change", invalidate);
+    root.removeEventListener("pointermove", track);
     io.disconnect();
     draw.close();
     if (surface !== canvas) surface.remove();

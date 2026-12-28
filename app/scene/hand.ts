@@ -37,7 +37,7 @@ const shader = `
    c+=vec3(.113,.079,.051)*smoothstep(.85,.949,key)*pigmentColor.r;
    c+=vec3(.212,.146,.069)*smoothstep(.78,.89,rim)*(1.-smoothstep(.18,.7,N.z));
    c=mix(vec3(.154,.071,.047),c,smoothstep(.091,.309,N.z));
-   gl_FragColor=vec4(clamp(c+grain()*.083,.0,1.),1.);
+   gl_FragColor=vec4(clamp(sidelight(c,N)+grain()*.083,.0,1.),1.);
  }`;
 function weatheredSkin() {
   const ink = "#441f18",
