@@ -8,7 +8,6 @@ import { radius } from "./brush";
 
 const { strand, ball, profile, mesh } = smith;
 const ink = "=#141117",
-  lacquered = "=#211e22",
   coal = "=#110e11";
 const linen = "*#fbd99d";
 type Surface = (u: number, v: number) => XYZ;

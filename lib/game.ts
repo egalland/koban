@@ -65,6 +65,8 @@ function themes(g: Hidden, n: number, t: number, equipe: boolean) {
     return pick(fresh.length ? fresh : same).id;
   });
   const carry = {
+    // Shared seed for Genzō's interludes. Unlike round, this lasts a whole game.
+    show: n === 1 ? g.round : g.show || g.round,
     seal: g.seal,
     bonus: g.bonus,
     history: g.history,

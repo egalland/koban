@@ -1,8 +1,16 @@
-piper-tts[alignment]==1.9.2
-onnxruntime==1.32.0
+# Montage des WAV, calcul des mouvements et encodage
 numpy==2.5.5
 scipy==1.18.1
-num2words==0.5.14
-lameenc==1.9.0
-praat-parselmouth==0.4.7
 soundfile==0.14.0
+lameenc==1.9.0
+num2words==0.5.14
+
+# Doublage local facultatif. Installer PyTorch et VoxCPM séparément (README).
+transformers==4.57.3
+einops==0.8.2
+pydantic==2.14.4
+librosa==1.1.0
+addict==2.4.0
+simplejson==4.3.0
+sortedcontainers==2.4.0
+protobuf==7.37.1

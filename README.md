@@ -10,11 +10,11 @@ Maître Genzō confie 250 000 kōbans à ton équipe. Tu peux aussi relever le d
 - Lance une partie en solo ou crée un salon pour deux à six joueurs. Les salons ouverts et verrouillés apparaissent à l’accueil. Les parties solo restent hors de l’annuaire.
 - Partage le code à six caractères ou le lien d’invitation. L’accès à un salon verrouillé exige ce code. L’hôte peut changer le verrouillage en cours de partie.
 - Chaque partenaire dispose de sa propre main. Son curseur coloré indique son nom et le montant qu’il transporte. La position reste relative à la trappe ou à la réserve, y compris si l’un joue sur ordinateur et l’autre sur téléphone.
-- Active la voix depuis la barre supérieure. Dans les réglages, choisis « Genzō · vieux maître du dojo » pour l’entendre rire, toussoter et ponctuer ses phrases en japonais. Tu peux couper « Rires et réactions » tout en gardant la lecture des questions, régler le débit ou choisir une voix française de ton appareil. Le haut-parleur de la bulle relit la réplique. Le jeu reste intégralement lisible en silence.
+- Active la voix depuis la barre supérieure. Dans les réglages, choisis « Genzō · voix originale du dojo » pour l’entendre rire, toussoter et ponctuer ses phrases en japonais. Tu peux couper « Rires et réactions » tout en gardant la lecture des questions, régler le débit ou choisir une voix française de ton appareil. Le haut-parleur de la bulle relit la réplique. Le jeu reste intégralement lisible en silence.
 
-Touche Genzō à l’accueil ou dans la salle d’attente pour le voir lancer sa pièce et la rattraper. Pendant le quiz, sa main suit les thèmes et les réponses dans l’ordre de lecture. Un trait doré souligne le choix qu’il prononce. Il réagit aussi au dépôt des pièces sur les trappes.
+À l’accueil ou en attendant le reste du salon, touche Genzō pour lui faire lancer son kōban. Touche-le une seconde fois pour lui demander une surprise. Quand il a posé la pièce sur son socle, il termine son numéro avant de la reprendre. Pendant le quiz, Genzō suit du regard les choix puis les piles qui reçoivent une mise. Le trait doré sous un choix indique qu’il le lit.
 
-Dans les réglages de l’accueil, **Écouter un extrait** enchaîne deux thèmes, une question, les quatre propositions et le verdict. **Une mimique** permet de parcourir ses réactions, du grand rire à la petite toux suivie d’excuses. La lecture vocale est désactivée à la première visite.
+Dans les réglages de l’accueil, **Écouter un extrait** enchaîne deux thèmes, une question, les quatre propositions et le verdict. **Une mimique** permet de parcourir ses réactions, du grand rire à la petite toux suivie d’excuses. **Une surprise** déclenche une courte scène, même quand tu joues en silence. Avec la voix originale et les réactions activées, Genzō commente la surprise si aucune lecture n’est en cours. La lecture vocale est désactivée à la première visite.
 
 ## Ton palmarès
 
@@ -87,39 +87,52 @@ Les deux dernières commandes utilisent le serveur local en marche. Adapte le po
 - `app/api/scores/route.ts` sert les totaux personnels et le classement volontaire. L’identifiant de compte reste côté serveur. La seule modification disponible dans cette route est la visibilité sous un pseudonyme choisi.
 - `lib/client.ts` actualise les curseurs et la partie. Les préférences sont locales. Le jeton d’un joueur reste propre à sa session dans l’onglet. Le code d’invitation est distinct de ce jeton.
 - `lib/coins.ts` réserve les identifiants des pièces en main et contrôle les dépôts. Une prise se libère au dépôt, à l’annulation, à la reconnexion, au départ, au gong ou après 7,2 secondes sans renouvellement.
-- `app/scene/` construit le présentateur, les mains articulées, l’armure, le kōban gravé, le paravent, les lanternes, les trappes et les pièces en géométrie 3D. Sur les appareils sans WebGL 2, le plateau utilise Canvas 2D et Genzō utilise 55 poses rendues à partir de son modèle. Les préférences de réduction des animations sont respectées.
+- `app/scene/` construit le présentateur, les mains articulées, l’armure, le kōban gravé, le paravent, les lanternes, les trappes et les pièces en géométrie 3D. Sur les appareils sans WebGL 2, le plateau utilise Canvas 2D et Genzō utilise 164 poses rendues à partir de son modèle. Les préférences de réduction des animations sont respectées.
 - `lib/narrator.ts` joue les répliques par Web Audio. `lib/tempo.ts` règle le débit par chevauchement de segments audio (WSOLA), ce qui préserve la hauteur de la voix. En cas de coupure, le lecteur retente le chargement avant de signaler une erreur. La voix de l’appareil s’utilise sur demande ou en l’absence de contexte Web Audio.
 - Le serveur garde temporairement les pseudos, les mises, les dernières positions des curseurs et l’état du salon. Quitter avec le dernier joueur supprime le salon. Les salons sans activité sortent de la liste en moins d’une minute, expirent après une heure et sont purgés lors des créations suivantes.
 
 ## Du dessin au personnage animé
 
-Le [portrait de l’accueil](public/genzo.webp) a servi de modèle pour le visage de trois quarts, le sourcil relevé, la moustache et le chignon noué de rouge. Le dessin reste visible pendant le chargement du portrait 3D. Genzō s’anime dès l’accueil, même en mode silencieux. Sans WebGL 2, une planche de 35 images restitue le lancer et la main qui pointe en complément des 20 poses de parole et de réaction. La réduction des animations désactive le lancer et les gestes d’ambiance.
+Le [portrait de l’accueil](public/genzo.webp) a servi de modèle pour le visage de trois quarts, le sourcil relevé, la moustache et le chignon noué de rouge. Le dessin reste visible pendant le chargement du portrait 3D. Genzō s’anime dès l’accueil, même en mode silencieux. Sans WebGL 2, une planche de 144 images restitue le lancer, les accessoires et le passage de la pièce au socle en complément des 20 poses de parole et de réaction. La réduction des animations désactive le lancer et les gestes d’ambiance.
 
 Dans `app/scene/`, `complexion.ts` sculpte les traits et place les ombres et les rides sur la peau. `brush.ts` trace les hachures. `crown.ts`, `fibres.ts` et `mane.ts` construisent les mèches et les tresses. `expression.ts` anime les paupières, les iris et la bouche. `genzo.ts` coordonne les mouvements avec les répliques et les réactions de Genzō au résultat de la manche.
 
 `yoroi.ts`, `pigments.ts` et `odoshi.ts` posent les lames d’armure indigo, les motifs de la robe, les bordures, les tresses et les glands rouges. `hand.ts` et `engraving.ts` donnent du relief aux deux mains et à la pièce pincée entre le pouce et l’index. Le revers du kōban porte un chrysanthème, visible quand la pièce tourne en l’air. Genzō ferme les yeux et porte sa main libre à sa bouche quand il tousse.
 
-`lib/gesture.ts` coordonne le regard, l’élan du poignet, le vol de la pièce et le mouvement des doigts à la réception. La main libre suit les choix dans leur ordre à l’écran et les piles qui viennent de recevoir une mise. Le plateau lui transmet la bonne réponse seulement au verdict. `drape.ts` répartit le mouvement du vent et l’inertie des gestes le long des cheveux, de la moustache, de la barbe, des rubans et des manches.
+`lib/gesture.ts` coordonne le regard, l’élan du poignet, le vol de la pièce et le mouvement des doigts à la réception. `drape.ts` répartit le mouvement du vent et l’inertie des gestes le long des cheveux, de la moustache, de la barbe, des rubans et des manches.
+
+`lib/interlude.ts` choisit trois ou quatre courtes scènes sur huit questions jouées, avec au moins une question de pause entre elles. Le tirage dépend de la partie, du thème et des mots de la question. Il ignore les propositions, les mises et la bonne réponse. Les joueurs du salon partagent le même tirage, même en cas de saut de question. `accessories.ts` et `pantomime.ts` mettent en scène le papillon, le bol de thé, l’éventail, la loupe, le rouleau peint, le tambour, le clap et le moment où Genzō consulte sa barbe. Le mode de réduction des animations désactive ces scènes.
 
 ## Voix de Genzō
 
-Les dialogues sont écrits à l’avance. Les 101 petites phrases de `lib/repliques.ts` varient selon le mode de jeu, l’épreuve, la mise et le résultat. Tous les joueurs d’un salon entendent la même réplique avec leurs propres préférences de lecture. Le jeu récupère seulement les pistes utiles à la manche. Il ne demande ni microphone ni clé de service vocal.
+Les dialogues sont écrits à l’avance. Les 101 petites phrases de `lib/repliques.ts` varient selon le mode de jeu, l’épreuve, la mise et le résultat. Huit apartés accompagnent les accessoires à l’ouverture des mises. Tous les joueurs d’un salon entendent les mêmes textes selon leurs préférences de lecture. Le jeu récupère seulement les pistes utiles à la manche. Il ne demande ni microphone ni clé de service vocal.
 
-Sur les 1 146 extraits, 1 136 utilisent la voix créée avec Sound pour ce personnage fictif. Elle couvre les annonces, les 160 questions, les 602 propositions distinctes, les explications, les répliques, les 75 montants et les réactions. Les dix noms de thèmes gardent leurs enregistrements Piper antérieurs, retravaillés en timbre, en durée et en niveau. Une légère différence peut rester audible sur ces mots.
+Les 1 154 extraits ont été produits hors ligne avec [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2). La voix de ce personnage fictif a été créée à partir d’une description écrite. Le même timbre sert aux dix noms de thèmes, aux 160 questions et à leurs explications, aux 602 propositions distinctes, aux 75 montants, aux annonces et aux réactions. Le son est livré en MP3 mono, à 32 kHz et 80 kbit/s. Aucune synthèse en ligne n’est requise pendant une partie.
 
 Les fichiers de `public/voix/` regroupent les prises par usage. La partition `partition.json` associe à chaque texte ses positions en octets, ses poses de bouche et ses niveaux d’intensité à 30 images par seconde. Le minutage des 33 prises de `maitre.mp3`, dont les 12 réactions facultatives, figure aussi dans `scripts/voix/maitre.json`. Les mouvements suivent l’horloge de Web Audio. Au débit normal, chaque question avec ses quatre propositions et les pauses tient dans les 12 secondes de réflexion. Un débit plus lent peut prolonger la lecture au début des mises sans ralentir la partie des autres joueurs.
 
-Les anciens enregistrements utilisent la voix française [Gilles medium](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/fr/fr_FR/gilles/medium/MODEL_CARD) de Piper. Les [données vocales sont répertoriées CC0 par Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md#voices-fine-tuned-from-rdh). Les pistes MP3 sont livrées prêtes à jouer. Pour réorganiser les textes existants dans les fichiers, exécute `python scripts/voix/preparer.py` sans modèle. Le script réutilise le son et les poses déjà montés, même si une question change de bloc.
+### Ajouter une réplique
 
-Pour modifier les répliques, mets à jour `lib/lines.ts`, `lib/repliques.ts` ou `lib/questions.ts`. Pour prévisualiser une phrase inédite avec Piper dans un environnement Python 3.13 séparé, télécharge [le modèle Gilles et son fichier de configuration](https://huggingface.co/rhasspy/piper-voices/tree/6992629d6fdfcf57cbf19cae34e747a532a390f6/fr/fr_FR/gilles/medium) dans un même dossier, puis adapte ces chemins.
+Les fichiers audio et les partitions sont déjà prêts à jouer. Une réorganisation des textes conserve le son et les poses déjà montés, même si une question change de bloc. Avec Node.js 24 et Python 3, exécute `python scripts/voix/preparer.py` pour reconstruire les pistes. Si un texte est inédit, la commande liste les prises à créer et laisse le montage intact.
+
+Pour écrire une nouvelle ligne, modifie `lib/lines.ts`, `lib/repliques.ts`, `lib/interlude.ts` ou `lib/questions.ts`. Les corrections de diction dans `scripts/voix/diction.py` servent uniquement au doublage. `node scripts/voix/catalogue.mjs` donne les clés des textes.
+
+Pour générer les WAV manquants, utilise un environnement Python 3.13 séparé. Installe [PyTorch](https://pytorch.org/) et torchaudio 2.8 pour ton matériel, puis les dépendances ci-dessous. Le script utilise uniquement la synthèse locale de VoxCPM, sans interface ni débruitage. Télécharge les fichiers de [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2/tree/7936080b41163874f38610f46f438e2c0757f9fd) dans un dossier de travail accessible en écriture. L’option `--phonemes` accepte le modèle local [wav2vec2 pour les phonèmes](https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft) pour caler la bouche. Sans ce modèle, les poses suivent l’intensité du son.
 
 ```sh
 python -m pip install -r scripts/voix/requirements.txt
-python scripts/voix/preparer.py ../modeles/fr_FR-gilles-medium.onnx ../cache-voix
-node --test tests/voice.test.mjs
+python -m pip install --no-deps voxcpm==2.0.3
+python scripts/voix/doubler.py --modele ../modeles/vox --prises ../prises --phonemes ../modeles/phones
 ```
 
-Le script vérifie l’empreinte du modèle et ne synthétise que les textes manquants. Ces nouvelles pistes de travail ont le timbre de Piper. Conserve les MP3 et leur partition dans le dépôt pour préserver le doublage de Genzō. Les tests contrôlent le catalogue, les positions en octets, le temps de lecture, les poses de bouche, les courbes d’intensité et l’ordre des gestes.
+La référence `scripts/voix/reference.flac` contient uniquement la voix synthétique originale de Genzō. Le doublage peut varier selon le matériel et la prise. Écoute les WAV avant le montage. Pour refaire un mot, indique sa clé avec `--cle`, ajoute par exemple `--variante 1` et choisis un autre dossier de prises. Un WAV existant dans ce dossier est conservé. Pour remplacer un son déjà monté, ajoute `--remplacer` à la commande de montage en ne mettant dans le dossier que les WAV retenus et leurs repères `.phones`.
+
+```sh
+python scripts/voix/preparer.py --prises ../prises
+node --test tests/voice.test.mjs tests/gesture.test.mjs
+```
+
+Les tests contrôlent le catalogue, les positions en octets, le temps de lecture, les poses de bouche, les courbes d’intensité et l’ordre des gestes.
 
 ## Crédits
 

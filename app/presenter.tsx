@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import type { useVoice } from "@/lib/client";
 import { gestures, sampledGesture } from "@/lib/gesture";
+import { Sparkles } from "lucide-react";
+import type { Episode } from "@/lib/interlude";
 import type { Direction } from "./scene/theatre";
 type Voice = ReturnType<typeof useVoice>;
 export function Presenter({
@@ -12,6 +14,7 @@ export function Presenter({
   piles,
   verdict,
   portrait = false,
+  episode,
 }: {
   voice: Voice;
   phase: string;
@@ -20,32 +23,55 @@ export function Presenter({
   piles?: readonly number[];
   verdict?: number;
   portrait?: boolean;
+  episode?: Episode;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
     anchor = useRef<HTMLDivElement>(null);
-  const tossId = useRef(0);
+  const tossId = useRef(0),
+    sketchId = useRef(0);
+  const [nextTrick, setNextTrick] = useState(false);
+  const preview = center && phase === "welcome";
+  const label = nextTrick ? "Demander une surprise à Genzō" : "Faire lancer son kōban à Genzō";
   const cel = useRef<HTMLSpanElement>(null);
   const [mode, set] = useState<"wait" | "3d" | "flat">("wait");
   const state = useRef<Direction>({
     pose: voice.pose,
     direction: voice.direction,
     talking: voice.talking,
+    rehearsal: preview && voice.rehearsal,
+    onSurprise: voice.onSurprise,
     mood,
     phase,
     piles,
     verdict,
+    episode,
   });
   useLayoutEffect(() => {
     state.current = {
       pose: voice.pose,
       direction: voice.direction,
       talking: voice.talking,
+      rehearsal: preview && voice.rehearsal,
+      onSurprise: voice.onSurprise,
       mood,
       phase,
       piles,
       verdict,
+      episode,
     };
-  }, [voice.pose, voice.direction, voice.talking, mood, phase, piles, verdict]);
+  }, [
+    voice.pose,
+    voice.direction,
+    voice.talking,
+    voice.rehearsal,
+    voice.onSurprise,
+    preview,
+    mood,
+    phase,
+    piles,
+    verdict,
+    episode,
+  ]);
   useEffect(() => {
     let dispose: (() => void) | undefined,
       closed = false;
@@ -58,7 +84,7 @@ export function Presenter({
         dispose = theatre(
           ref.current,
           anchor.current,
-          () => ({ ...state.current, tossId: tossId.current }),
+          () => ({ ...state.current, tossId: tossId.current, sketchId: sketchId.current }),
           fallback,
           portrait,
         );
@@ -87,7 +113,7 @@ export function Presenter({
     };
     base.src = "/genzo-poses.webp?v=4";
     const loadExtra = () => {
-      if (!reduced.matches && !extra.src) extra.src = "/genzo-gestes.webp?v=5";
+      if (!reduced.matches && !extra.src) extra.src = "/genzo-gestes.webp?v=6";
     };
     loadExtra();
     reduced.addEventListener("change", loadExtra);
@@ -115,6 +141,7 @@ export function Presenter({
         quiet,
         acting: cue,
         tossId: tossId.current,
+        sketchId: sketchId.current,
       });
       const index = quiet ? undefined : sampledGesture(movement, speakingPose, direction.talking);
       const frame = index ?? pose;
@@ -122,9 +149,13 @@ export function Presenter({
       if (last === key) return;
       last = key;
       el.classList.toggle("gesture", index !== undefined);
-      const rows = index === undefined ? 4 : 7;
+      const rows = index === undefined ? 4 : 12;
+      const columns = index === undefined ? 5 : 12;
       el.style.backgroundPosition =
-        (frame % 5) * 25 + "% " + (Math.floor(frame / 5) * 100) / (rows - 1) + "%";
+        ((frame % columns) * 100) / (columns - 1) +
+        "% " +
+        (Math.floor(frame / columns) * 100) / (rows - 1) +
+        "%";
     };
     render();
     const id = setInterval(render, 42);
@@ -150,12 +181,26 @@ export function Presenter({
         <button
           type="button"
           className="flipKoban"
-          aria-label="Faire lancer son kōban à Genzō"
-          title="Faire lancer son kōban à Genzō"
+          aria-label={label}
+          title={label}
           onClick={() => {
-            tossId.current++;
+            if (nextTrick) sketchId.current++;
+            else tossId.current++;
+            if (!preview) setNextTrick(!nextTrick);
           }}
         />
+      )}
+      {mode !== "wait" && preview && (
+        <button
+          type="button"
+          className="genzoTrick"
+          title="Demander un tour à Genzō"
+          onClick={() => {
+            sketchId.current++;
+          }}
+        >
+          <Sparkles aria-hidden="true" size={16} /> Une surprise
+        </button>
       )}
     </>
   );

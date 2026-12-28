@@ -29,6 +29,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { letters, amount, colors, CAP, ended, type View, type Board } from "@/lib/types";
+import { episodeOf } from "@/lib/interlude";
 import { Presenter } from "./presenter";
 import { useGold } from "./use-gold";
 import type { useRoom, useVoice } from "@/lib/client";
@@ -276,6 +277,7 @@ export default function Arena({
             <Presenter
               voice={voice}
               phase={g.phase}
+              episode={episodeOf(g)}
               mood={done ? (g.won ? 1 : -1) : 0}
               piles={g.phase === "bet" ? g.piles : undefined}
               verdict={done ? g.correct / Math.max(1, g.options.length - 1) : undefined}

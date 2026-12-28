@@ -3,6 +3,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { lineKey, reading, reactions, welcome, encores, quizPreview } from "../lib/lines.ts";
+import { asides } from "../lib/interlude.ts";
 import { questions } from "../lib/questions.ts";
 import { empty, play } from "../lib/game.ts";
 const base = new URL("../public/voix/", import.meta.url);
@@ -27,7 +28,7 @@ test("chaque réplique possède un extrait MP3 bien délimité et des poses à 3
     assert.equal(power.length, poses.length, text);
     assert.match(power, /^[0-9a-f]+$/, text);
     assert.match(poses, /[1-8]/, text);
-    assert.ok(Math.abs(poses.length / 30 - (length * 8) / 56000) < 0.14, text);
+    assert.ok(Math.abs(poses.length / 30 - (length * 8) / 80000) < 0.14, text);
     ends.set(file, start + length);
   }
   for (const [name, bytes] of assets) assert.equal(ends.get(name), bytes.byteLength);
@@ -70,7 +71,12 @@ test("les gestes suivent les prises jouées et les bruits de jeu restent faculta
   }
   assert.ok(expressions.every((l) => l.extra));
   assert.ok(welcome.find((l) => l.act === "laugh" && l.extra));
-  assert.ok(welcome.find((l) => l.act === "cough" && l.extra));
+  assert.deepEqual(
+    welcome.filter((l) => l.extra),
+    [reactions.rire],
+  );
+  assert.ok(encores.flat().find((l) => l.act === "cough" && l.extra));
+  for (const text of Object.values(asides)) assert.equal(index[lineKey(text)][0], "apartes");
   assert.ok(welcome.filter((l) => !l.extra).length >= 5);
 });
 

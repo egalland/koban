@@ -1,6 +1,7 @@
 import * as T from "three";
 import { group, renderer, batch, dispose, geometry, clamp, lights, studio, turn } from "./form";
 import { genzo } from "./genzo";
+import type { Episode, Prop } from "../../lib/interlude";
 import type { Performance } from "../../lib/lines";
 export type Direction = {
   pose: () => number;
@@ -11,6 +12,10 @@ export type Direction = {
   piles?: readonly number[];
   verdict?: number;
   tossId?: number;
+  sketchId?: number;
+  rehearsal?: boolean;
+  onSurprise?: (prop: Prop) => void;
+  episode?: Episode;
 };
 const { mesh, box, disk, hoop, ball, profile } = studio();
 const black = "~#211419",

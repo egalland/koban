@@ -52,14 +52,12 @@ export const reactions = {
   bravo: reaction("Bravo !", "rally"),
 };
 export const welcome = [
-  line("Bienvenue au dojo.", 1, 0.9, 270, "salute"),
-  line("On me nomme Maître Genzō.", 0.998, 0.88, 270, "present"),
-  line("Huit questions pour sauver ton or.", 1, 0.94, 376, "coin"),
-  line("Enfin…", 0.99, 0.89, 293, "aside"),
-  line("Si tu en es capable !", 1.01, 0.96, 298, "challenge"),
+  line("Bienvenue au dojo.", 1, 0.9, 125, "salute"),
+  line("On me nomme Maître Genzō.", 0.998, 0.88, 155, "present"),
+  line("Huit questions pour sauver ton or.", 1, 0.94, 250, "coin"),
+  line("Enfin…", 0.99, 0.89, 118, "aside"),
+  line("Si tu en es capable !", 1.01, 0.96, 122, "challenge"),
   reactions.rire,
-  reactions.gorge,
-  reactions.yosh,
 ];
 // Depuis les réglages, on peut découvrir le doublage sans connaître le résultat d’une manche.
 export const encores: Line[][] = [
@@ -84,29 +82,29 @@ export const finale = "La finale !";
 export const intro = (n: number) => (n === 8 ? finale : "Question numéro " + n + ".");
 export const solution = (i: number) => "La réponse " + String.fromCharCode(65 + i) + " !";
 export const cash = (n: number) => amount(n) + " kōbans !";
-export const either = line("Ou bien…", 0.98, 0.86, 101, "aside");
+export const either = line("Ou bien…", 0.98, 0.86, 72, "aside");
 // Côté du plateau que regarde Genzō. Toutes les options sont traitées à égalité.
-function pointAt(phrase: Line, index: number, count: number): Line {
+function lookAt(phrase: Line, index: number, count: number): Line {
   return { ...phrase, target: index / Math.max(1, count - 1) };
 }
 function choices(options: string[]): Line[] {
   return options.flatMap((o, i) =>
     i === options.length - 1
-      ? [either, pointAt(line(o, 1.012, 0.87, 150, "choice"), i, options.length)]
-      : [pointAt(line(o, 1.033, 0.97, 108, "choice"), i, options.length)],
+      ? [either, lookAt(line(o, 1.012, 0.87, 150, "choice"), i, options.length)]
+      : [lookAt(line(o, 1.033, 0.97, 112, "choice"), i, options.length)],
   );
 }
 // Aucune donnée de la partie en cours dans cet essai accessible depuis l’accueil.
 export const quizPreview: Line[] = [
   line(intro(1), 1.01, 0.91, 220, "present"),
-  pointAt(line("Japon", 0.96, 0.98, 195, "choice"), 0, 2),
+  lookAt(line("Japon", 0.96, 0.98, 195, "choice"), 0, 2),
   either,
-  pointAt(line("Nature", 0.95, 0.86, 365, "choice"), 1, 2),
+  lookAt(line("Nature", 0.95, 0.86, 365, "choice"), 1, 2),
   line("Quelle est la capitale du Japon ?", 1.027, 0.94, 232, "question"),
   ...choices(["Kyoto", "Nara", "Osaka", "Tokyo"]),
   ...mise(false),
   ...suspense,
-  pointAt(line(solution(3), 1.035, 0.96, 128, "announce"), 3, 4),
+  lookAt(line(solution(3), 1.035, 0.96, 128, "announce"), 3, 4),
   line("Tokyo", 0.976, 0.96, 306, "approve"),
   reactions.yosh,
 ];
@@ -136,15 +134,15 @@ export function reading(g: Board, solo: boolean): Line[] {
     return [
       line(intro(g.n), 1.01, 0.91, 220, g.n === 8 ? "rally" : "present"),
       line(g.quip, 1.02, 0.96, 238, /pièce|\bor\b|coffre|trésor/i.test(g.quip) ? "coin" : "challenge"),
-      pointAt(line(g.themes[0], 0.96, 0.98, 195, "choice"), 0, 2),
+      lookAt(line(g.themes[0], 0.96, 0.98, 195, "choice"), 0, 2),
       either,
-      pointAt(line(g.themes[1], 0.95, 0.86, 182, "choice"), 1, 2),
+      lookAt(line(g.themes[1], 0.95, 0.86, 182, "choice"), 1, 2),
     ];
   if (g.phase === "suspense") return suspense;
   if (g.phase === "think" || g.phase === "bet")
     return [line(g.question, 1.027, 0.94, 232, "question"), ...choices(g.options)];
   return [
-    pointAt(line(solution(g.correct), 1.035, 0.96, 128, "announce"), g.correct, g.options.length),
+    lookAt(line(solution(g.correct), 1.035, 0.96, 128, "announce"), g.correct, g.options.length),
     line(g.options[g.correct], 0.976, 0.96, 306, "approve"),
     ...response(g),
     line(g.quip, 1.017, 0.94, 350, !g.won ? "sigh" : g.skip ? "challenge" : "present"),

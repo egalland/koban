@@ -1,3 +1,12 @@
+import {
+  duration,
+  props,
+  programme,
+  asideDelay,
+  type Interlude,
+  type Episode,
+  type Prop,
+} from "./interlude.ts";
 import type { Performance } from "./lines.ts";
 
 export type Stage = {
@@ -9,6 +18,10 @@ export type Stage = {
   piles?: readonly number[];
   verdict?: number;
   tossId?: number;
+  sketchId?: number;
+  rehearsal?: boolean;
+  onSurprise?: (prop: Prop) => void;
+  episode?: Episode;
 };
 
 const bound = (s: number) => Math.min(1, Math.max(0, s));
@@ -61,7 +74,7 @@ export function toss(elapsed: number) {
   };
 }
 
-export function gestures() {
+export function gestures(seed = Math.random()) {
   let phase = "",
     start = 0,
     previous = 0,
@@ -72,120 +85,192 @@ export function gestures() {
   let cue = "",
     token = 0,
     n = 0,
-    pointUntil = -10,
+    watchUntil = -10,
     target = 0.5,
     nearby = -10;
   let prior: readonly number[] | undefined;
   let handled = 0,
-    lastSpoken = -20;
-  const follow = spring(2.42, 0.84);
-  const raise = spring(2.32, 0.81);
-  const sway = spring(1.59, 0.66);
-  const focus = spring(2.54, 0.78);
-  const move = spring(2.24, 0.74);
-  const direct = (now: number, direction: number, duration: number) => {
+    lastSpoken = -20,
+    lastChoice = -20,
+    surprise = 0,
+    commentAt = Infinity,
+    began = -50,
+    nextSketch = 8;
+  let prop: Prop | undefined,
+    plan: Interlude | undefined,
+    key = "",
+    played = "",
+    idle = Math.floor(seed * props.length);
+  const follow = spring(2.42, 0.84),
+    sway = spring(1.59, 0.66),
+    focus = spring(2.54, 0.78),
+    move = spring(2.24, 0.74);
+  const watch = (now: number, direction: number, duration: number) => {
     target = bound(direction);
-    pointUntil = now + duration;
+    watchUntil = now + duration;
   };
   return (time: number, state: Stage) => {
-    const { phase: current, quiet, talking, piles, verdict } = state;
+    const { phase: current, quiet, talking, piles, verdict, episode } = state;
     const dt = Math.max(0, time - previous);
     const reset = quiet || dt > 1.5;
-    if (quiet) handled = state.tossId || 0;
     previous = time;
-    if (talking) lastSpoken = time;
     const a = quiet ? undefined : state.acting;
+    if (talking) lastSpoken = time;
+    const home = current === "welcome" || current === "lobby";
+    const round = episode?.question && episode.theme ? episode.round + "/" + episode.n : "";
+    if (key !== round) {
+      key = round;
+      plan = episode ? programme(episode) : undefined;
+    }
     if (phase !== current || reset) {
       phase = current;
       start = time;
-      pointUntil = -10;
+      watchUntil = -10;
       nearby = -10;
       prior = piles;
       if (reset) {
-        launch = -30;
-        rollAt = -30;
+        launch = rollAt = began = -50;
+        prop = undefined;
+        commentAt = Infinity;
+        if (quiet) {
+          handled = state.tossId || 0;
+          surprise = state.sketchId || 0;
+        }
       }
-      if (time - launch > 1.8)
-        next = time + (phase === "welcome" || phase === "lobby" ? 2.18 : phase === "bet" ? 1.03 : 5.9);
+      if (time - launch > 1.8) next = time + (home ? 2.18 : phase === "bet" ? 9.12 : 5.9);
+      if (home) nextSketch = time + 6.53 + seed * 2.2;
       rollNext = time + 1.232;
     }
     const age = time - start;
     const fresh = a?.act !== cue || (a?.progress ?? 0) + 0.33 < token;
     cue = a?.act || "";
     token = a?.progress || 0;
-    const inPlay = phase === "bet" || phase === "theme" || phase === "think";
-    const canToss =
-      phase === "welcome" || phase === "lobby" || phase === "bet" || (phase === "end" && state.mood > 0);
+    if (cue === "question" || cue === "choice") lastChoice = time;
+    const manual = home && (state.tossId || 0) !== handled;
+    const special = home && (state.sketchId || 0) !== surprise;
+    if (time - began >= duration) prop = undefined;
+    const atRest = time - launch > 1.87 && !prop;
     if (!quiet) {
-      if (a?.target !== undefined) direct(time, a.target, 0.55);
-      else if (cue === "aside" && time <= pointUntil) pointUntil = time + 0.26;
-      else if (cue === "question" && token < 0.372) direct(time, 0.923, 0.173);
-      else if (cue === "secret" || cue === "cough" || cue === "sigh" || cue === "laugh") pointUntil = -10;
-      else if (!talking && age > 0.23 && age < 1.53 && verdict !== undefined) direct(time, verdict, 0.31);
-      else if (!talking && phase === "theme" && age > 0.64 && age < 2.66)
-        direct(time, smooth((age - 1.22) / 1.08), 0.19);
-      else if (!talking && phase === "think" && age > 0.54 && age < 1.63) direct(time, 0.86, 0.27);
-      else if (!talking && phase === "bet" && piles && prior && time - nearby > 0.88) {
+      if (a?.target !== undefined) watch(time, a.target, 0.224);
+      else if (cue === "secret" || cue === "cough" || cue === "sigh" || cue === "laugh") watchUntil = -10;
+      else if (!talking && age > 0.23 && age < 1.53 && verdict !== undefined) watch(time, verdict, 0.31);
+      else if (!talking && phase === "bet" && piles && prior && time - nearby > 3.1) {
         const index = piles.findIndex((v, i) => v > (prior?.[i] ?? v));
         if (index !== -1) {
           nearby = time;
-          direct(time, index / Math.max(1, piles.length - 1), 0.83);
+          watch(time, index / Math.max(1, piles.length - 1), 0.82);
         }
       }
-      // Nothing in these cues has access to the solution before the reveal.
-      const invitation = cue === "coin" && fresh && phase !== "suspense";
-      const wait = time >= next && canToss && time - lastSpoken > 1 && time > pointUntil + 0.57;
-      const requested = (phase === "welcome" || phase === "lobby") && (state.tossId || 0) !== handled;
+      // Opening the bets early still leaves time to play this question's sketch.
+      // Let the last option finish before the tea bowl reaches his mouth.
+      const scheduled =
+        plan &&
+        key !== played &&
+        age > plan.delay &&
+        (phase === plan.phase || (phase === "bet" && plan.phase === "think")) &&
+        (plan.prop !== "tea" || time - lastChoice > 0.53);
+      const rehearsal = home && state.rehearsal && cue === "question" && fresh;
+      const idleTime = home && time >= nextSketch && time - lastSpoken > 0.85;
+      if (atRest && !manual && (special || scheduled || rehearsal || idleTime)) {
+        if (scheduled && plan) {
+          prop = plan.prop;
+          played = key;
+        } else if (rehearsal && !special) {
+          prop = "scroll";
+        } else {
+          surprise = state.sketchId || 0;
+          prop = props[idle % props.length];
+          idle += 3;
+        }
+        began = time;
+        commentAt = special ? time + asideDelay(prop) : Infinity;
+        nextSketch = time + 21.4 + 5.23 * Math.sin(idle * 1.72);
+        next = time + duration + 5.9;
+        rollNext = time + duration + 2.4;
+      }
+      // Only a requested sketch may speak on the home screen. A slow
+      // frame or a new scene must not trigger a late or duplicate aside.
+      if (time >= commentAt) {
+        if (prop && home && time - commentAt < 0.45 && time - lastSpoken > 0.35) state.onSurprise?.(prop);
+        commentAt = Infinity;
+      }
+      // A coin on its stand cannot be flipped. Keep a manual request
+      // until the hand has taken it back, even across a voice cue.
+      const invitation =
+        cue === "coin" && fresh && phase !== "suspense" && (home || !episode || state.mood > 0);
+      const wait =
+        time >= next &&
+        time - lastSpoken > 1 &&
+        time > watchUntil + 0.57 &&
+        (home || (phase === "bet" && age < 19 && time - began > 12 && !plan));
       if (
-        (requested && time - launch > 1.76) ||
-        ((invitation || wait) && time - launch > 4.9 && time - nearby > 1.02)
+        !prop &&
+        atRest &&
+        (manual || ((invitation || wait) && time - launch > 5 && time - nearby > 1.02))
       ) {
         handled = state.tossId || 0;
         launch = time;
-        pointUntil = -10;
+        watchUntil = -10;
         n++;
-        next = time + 10.52 + 2.54 * Math.sin(n * 2.37);
+        next = time + 14.28 + 3.1 * Math.sin(n * 2.37);
         rollNext = time + 3.527;
       }
       if (
+        !prop &&
         time > rollNext &&
         time - launch > 1.91 &&
-        (!canToss || time < next - 1.38) &&
         cue !== "cough" &&
-        phase !== "suspense"
+        phase !== "suspense" &&
+        (home || phase === "bet") &&
+        (!home || time < nextSketch - 1.6) &&
+        (!plan || key === played)
       ) {
         rollAt = time;
-        rollNext = time + 5.9 + 1.19 * Math.sin(time * 0.49);
+        rollNext = time + 9.9 + 2.26 * Math.sin(time * 0.49);
       }
     }
     prior = piles;
     const flight = toss(quiet ? -30 : time - launch);
-    const rotate = quiet || time - launch < 1.86 ? 0 : windowed(time - rollAt, 0, 0.55, 0.72, 1.469);
+    const settle = Math.min(prop ? time - began : 10, time - launch);
+    const turn = settle < 1.86 ? 1 - smooth(settle / 0.225) : 1;
+    const rotate = quiet ? 0 : turn * windowed(time - rollAt, 0, 0.55, 0.72, 1.469);
     const roll = rotate * (0.76 + 0.24 * Math.cos((time - rollAt) * 5.82));
-    const indicating = !quiet && time < pointUntil && !flight.attention && cue !== "cough";
-    const point = bound(raise(+indicating, dt, reset));
+    const indicating = !quiet && time < watchUntil && !flight.attention && cue !== "cough" && !prop;
     const aim = bound(follow(target, dt, reset));
     const glance = focus(quiet ? 0 : flight.attention + 0.61 * roll, dt, reset);
-    const look = move(quiet ? 0 : indicating ? 1 : inPlay && phase === "bet" ? 0.14 : 0, dt, reset);
-    const lean = sway(quiet ? 0 : point * (0.63 + 0.37 * aim) - glance * 0.59, dt, reset);
-    return { flight, tossAge: time - launch, roll, point, aim, glance, look, lean };
+    const look = move(
+      quiet ? 0 : indicating ? (cue === "choice" ? 0.46 : 0.76) : phase === "bet" && !prop ? 0.084 : 0,
+      dt,
+      reset,
+    );
+    const lean = sway(quiet ? 0 : look * (0.23 + 0.24 * aim) - glance * 0.59, dt, reset);
+    return { flight, tossAge: time - launch, roll, aim, glance, look, lean, prop, age: time - began };
   };
 }
 
-// Les cases proviennent du même modèle vu par une caméra orthographique.
-// 20 images à 12 Hz pour le lancer, puis quatre directions de trois poses
-// de bouche, une transition du bras et deux inclinaisons de la pièce.
+// Timing table shared with the offline render of the WebGL fallback.
+export const handTimes = [0.118, 0.286, 0.45, 0.598, 0.74, 0.892, 1.044, 1.209, 1.394, 1.635];
+export const sceneTimes = [1.907, 2.116, 2.365, 2.66, 2.955, 3.174, 3.361, 3.846, 4.267, 4.695, 5.121, 5.335];
+function nearest(t: number, list: readonly number[]) {
+  let i = 0;
+  while (i + 1 < list.length && t > (list[i] + list[i + 1]) * 0.5) i++;
+  return i;
+}
 export function sampledGesture(
   movement: ReturnType<ReturnType<typeof gestures>>,
   mouth: number,
   talking: boolean,
 ) {
   if (movement.tossAge >= 0 && movement.tossAge < 20 / 12) return Math.floor(movement.tossAge * 12);
-  if (movement.point > 0.57) {
-    const lips = mouth <= 1 ? 0 : mouth === 2 || mouth === 3 ? 2 : 1;
-    return 20 + 3 * Math.round(3 * movement.aim) + lips;
+  if (movement.prop) {
+    const t = Math.min(movement.age, duration - movement.age);
+    if (t < 0.05) return;
+    if (t < 1.764) return 22 + nearest(t, handTimes);
+    const index = 32 + 14 * props.indexOf(movement.prop);
+    if (talking && t > 2.758 && mouth > 1 && movement.prop !== "tea")
+      return index + (mouth === 2 || mouth === 3 ? 13 : 12);
+    return index + nearest(movement.age, sceneTimes);
   }
-  if (movement.point > 0.19) return 32;
-  if (!talking && movement.roll > 0.18) return movement.roll > 0.49 ? 34 : 33;
+  if (!talking && mouth === 0 && movement.roll > 0.18) return movement.roll > 0.49 ? 21 : 20;
   return undefined;
 }

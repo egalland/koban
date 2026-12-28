@@ -1,5 +1,5 @@
 import * as T from "three";
-import { group, geometry, clamp, turn, type XYZ } from "./form";
+import { group, geometry, clamp, turn } from "./form";
 import { Brush, print, radius, type XY } from "./brush";
 import { coin } from "./engraving";
 
@@ -650,9 +650,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
   const palm = group(fist, -0.155, -0.643, -0.172);
   const left = group(palm, 0.744, 1.244, 0.234);
   left.scale.setScalar(0.00478);
-  const curled = group(left);
-  const pointer = group(left);
-  pointer.visible = false;
   fist.scale.x = -1;
   for (const node of [left, pose]) {
     anatomy(
@@ -729,7 +726,7 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
     } else {
       // The other index curls loosely over the palm, the thumb rests on its side.
       anatomy(
-        curled,
+        node,
         skin,
         [
           [899, 423, -19, 2, 2],
@@ -744,28 +741,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
           [986, 433, -42, 1, 1],
         ],
         20,
-      );
-      // When his free arm comes back up to point, the first two phalanges
-      // are extended. The distal joint stays slightly flexed, above the thumb.
-      anatomy(
-        pointer,
-        skin,
-        [
-          [895, 435, -12, 2, 2],
-          [904, 416, -12, 22, 22],
-          [918, 397, -6, 23, 23],
-          [940, 380, 2, 21, 21],
-          [963, 367, 9, 19, 18],
-          [979, 359, 15, 17, 17],
-          [995, 354, 20, 17, 17],
-          [1013, 351, 22, 16, 16],
-          [1029, 351, 22, 15, 15],
-          [1044, 351, 21, 14, 14],
-          [1056, 351, 20, 12, 12],
-          [1063, 352, 19, 7, 9],
-          [1066, 353, 18, 1, 1],
-        ],
-        22,
       );
       anatomy(
         node,
@@ -838,6 +813,6 @@ export function hands(arm: T.Object3D, fist: T.Object3D) {
     );
     outlineHand(node, skin);
   }
-  for (const part of [tip, pad, curled, pointer]) outlineHand(part, skin);
-  return { wrist, pose, metal, thumb, finger, palm, left, curled, pointer };
+  for (const part of [tip, pad]) outlineHand(part, skin);
+  return { wrist, pose, metal, thumb, finger, palm, left };
 }

@@ -1,11 +1,22 @@
 import test from "node:test";
 import { strict as assert } from "node:assert";
 import { gestures, spring, toss, sampledGesture } from "../lib/gesture.ts";
+import {
+  programme,
+  props,
+  asideFor,
+  openingBets,
+  subject,
+  blocking,
+  duration,
+  episodeOf,
+} from "../lib/interlude.ts";
+import { empty, play } from "../lib/game.ts";
 import { reading } from "../lib/lines.ts";
 
 const rest = { phase: "welcome", talking: false, quiet: false, mood: 0 };
-function play() {
-  const simulate = gestures();
+function simulateStage() {
+  const simulate = gestures(0.01);
   let time = 0;
   simulate(time, rest);
   return (duration, state = {}) => {
@@ -52,45 +63,48 @@ test("la pièce quitte la main, tourne et revient dans les doigts", () => {
   assert.deepEqual(toss(2.1), start);
 });
 test("un clic déclenche un lancer en silence, la réduction des animations le neutralise", () => {
-  const advance = play();
+  const advance = simulateStage();
   assert.ok(advance(0.8, { tossId: 1 }).flight.height > 0.96);
-  for (const key of ["roll", "point", "glance", "look", "lean"]) {
+  for (const key of ["roll", "glance", "look", "lean"]) {
     const pose = advance(0.1, { tossId: 2, quiet: true, phase: "theme" });
     assert.equal(pose[key], 0);
     assert.equal(pose.flight.height, 0);
+    assert.equal(pose.prop, undefined);
   }
   assert.equal(advance(0.7, { tossId: 2 }).flight.attention, 0);
   assert.ok(advance(0.8, { tossId: 3 }).flight.height > 0.96);
 });
 test("une pause entre les paroles ne déclenche pas de lancer automatique", () => {
-  const advance = play();
+  const advance = simulateStage();
   advance(2.09, { talking: true });
   assert.equal(advance(0.8).flight.height, 0);
   assert.ok(advance(1).flight.height > 0.95);
-  const bet = play();
+  const bet = simulateStage();
   bet(0.04, { phase: "bet", talking: true, acting: { act: "coin", energy: 0.4, progress: 0.1 } });
   assert.ok(bet(0.71, { phase: "bet" }).flight.height > 0.96);
   assert.equal(bet(0.6, { phase: "suspense" }).flight.height, 0);
 });
-test("Genzō montre les mises reçues et la solution une fois révélée, même en silence", () => {
-  const advance = play();
+test("les mouvements d’or attirent parfois son regard. Aucune case ne déclenche de bras tendu", () => {
+  const advance = simulateStage();
   const phase = "bet";
   advance(0.25, { phase, piles: [0, 0, 0, 0] });
   const first = advance(0.5, { phase, piles: [0, 0, 0, 4] });
-  assert.ok(first.aim > 0.98 && first.point > 0.98);
-  advance(0.58, { phase, piles: [0, 0, 0, 4] });
+  assert.ok(first.aim > 0.98 && first.look > 0.69);
+  assert.equal(first.point, undefined);
   const second = advance(0.54, { phase, piles: [4, 0, 0, 4] });
-  assert.ok(second.aim < 0.02 && second.point > 0.98);
+  assert.ok(second.aim > 0.98);
+  const still = advance(1.09, { phase, piles: [4, 0, 0, 4] });
+  assert.ok(still.look < 0.15);
   const reveal = advance(0.9, { phase: "answer", verdict: 1 / 3 });
-  assert.ok(reveal.point > 0.98 && Math.abs(reveal.aim - 1 / 3) < 0.03);
+  assert.ok(reveal.look > 0.69 && Math.abs(reveal.aim - 1 / 3) < 0.03);
   const gesture = advance(0.56, {
     phase: "answer",
     talking: true,
     acting: { act: "cough", energy: 0.8, progress: 0.4 },
   });
-  assert.ok(gesture.point < 0.02);
+  assert.ok(gesture.look < 0.02);
 });
-test("le regard et la main suivent le même ordre de lecture, quelle que soit la solution", () => {
+test("le regard suit la lecture, quelle que soit la solution", () => {
   for (const n of [2, 3, 4]) {
     const options = ["nord", "sud", "est", "ouest"].slice(0, n);
     const question = { phase: "think", question: "Dans quelle direction ?", options };
@@ -124,7 +138,7 @@ test("le regard et la main suivent le même ordre de lecture, quelle que soit la
 });
 
 test("les mouvements du modèle choisissent les mêmes gestes sur l’écran sans WebGL", () => {
-  const move = play();
+  const move = simulateStage();
   const frames = new Set();
   for (let i = 0; i < 42; i++) {
     const pose = move(1 / 24, { tossId: 1 });
@@ -141,10 +155,168 @@ test("les mouvements du modèle choisissent les mêmes gestes sur l’écran san
       talking: true,
       acting: { act: "choice", target: j / 3, energy: 0.5, progress: 0.4 },
     });
-    assert.deepEqual(
-      [0, 5, 2].map((mouth) => sampledGesture(pose, mouth, true)),
-      [20 + 3 * j, 21 + 3 * j, 22 + 3 * j],
-    );
+    assert.ok(Math.abs(pose.aim - j / 3) < 0.04);
+    assert.equal(sampledGesture(pose, 2, true), undefined);
   }
   assert.equal(sampledGesture(move(0.04, { quiet: true }), 0, false), undefined);
+});
+
+test("Genzō peut poser la pièce, explorer les huit accessoires et la reprendre avant le lancer", () => {
+  const move = simulateStage(),
+    seen = new Set(),
+    tiles = new Set();
+  for (let i = 1; i <= 8; i++) {
+    const cue = { sketchId: i };
+    const pose = move(0.09, cue);
+    assert.ok(pose.prop);
+    seen.add(pose.prop);
+    for (let j = 0; j < 214; j++) {
+      const scene = move(1 / 30, cue);
+      assert.equal(scene.flight.height, 0);
+      for (const lip of [0, 2, 5]) {
+        const tile = sampledGesture(scene, lip, !!lip);
+        if (tile !== undefined) tiles.add(tile);
+      }
+    }
+    const rest = move(0.056, cue);
+    assert.equal(rest.prop, undefined);
+  }
+  assert.deepEqual(seen, new Set(props));
+  assert.ok(tiles.size >= 112);
+  assert.ok([...tiles].every((n) => n >= 22 && n < 144));
+  assert.ok(move(0.802, { sketchId: 8, tossId: 1 }).flight.height > 0.9);
+});
+test("la pièce est calée avant de relâcher les doigts et tenue de nouveau avant le retrait du socle", () => {
+  for (let i = 0; i < 720; i++) {
+    const t = i / 100,
+      a = blocking(t),
+      b = blocking(duration - t);
+    assert.ok(Math.abs(a.lower - b.lower) < 0.00001);
+    if (a.release > 0 || a.holdingProp) assert.ok(a.placed && a.lower === 1 && a.stand === 1);
+    if (a.play) assert.ok(a.holdingProp && a.placed);
+  }
+  const advance = simulateStage();
+  advance(0.92, { sketchId: 1 });
+  assert.equal(advance(3, { sketchId: 1, tossId: 1 }).flight.height, 0);
+  assert.ok(advance(duration - 3.92 + 0.76, { sketchId: 1, tossId: 1 }).flight.height > 0.96);
+});
+test("le programme est commun au salon et laisse des questions entières sans sketch, même avec les sauts", () => {
+  const ever = new Set();
+  for (let game = 0; game < 120; game++) {
+    let count = 0,
+      last = -2;
+    for (let n = 1; n <= 8; n++) {
+      const data = {
+        round: "carte" + game + "-" + n,
+        show: "partie" + game,
+        n,
+        theme: "Nature",
+        question: "Quel est cet insecte ?",
+      };
+      const s = programme(data);
+      assert.deepEqual(s, programme({ ...data, correct: 1, options: ["x", "y"], piles: [10, 0] }));
+      if (!s) {
+        assert.deepEqual(asideFor(data), []);
+        continue;
+      }
+      ever.add(s.prop);
+      assert.ok(n - last > 1);
+      last = n;
+      count++;
+      const aside = asideFor(data);
+      if (s.phase === "think" || n === 8) assert.deepEqual(aside, []);
+      else assert.ok(aside.length === 1 && aside[0].extra);
+    }
+    assert.ok(count === 3 || count === 4);
+  }
+  assert.equal(ever.size, props.length);
+  const g = empty(),
+    p = { id: "hana", name: "Hana", color: 0 };
+  play(g, [p], p, { action: "start", round: g.round }, 0);
+  const first = g.show;
+  assert.ok(first);
+  assert.equal(episodeOf(g).order, 1);
+  const round = g.round;
+  g.phase = "answer";
+  g.skip = true;
+  g.history.push({ n: 1, skip: true, saved: 50, theme: "Sciences" });
+  play(g, [p], p, { action: "next", round }, 5000);
+  assert.equal(g.n, 3);
+  assert.equal(episodeOf(g).order, 2);
+  assert.equal(g.show, first);
+  assert.notEqual(g.round, round);
+  g.phase = "end";
+  play(g, [p], p, { action: "reset", round: g.round }, 9000);
+  assert.notEqual(g.show, first);
+});
+test("les objets répondent seulement au thème et aux mots prononcés dans la question", () => {
+  for (const [theme, q, mode] of [
+    ["Japon", "Le thé vert ?", "tea"],
+    ["Musique", "Qui a réalisé ce film ?", "clap"],
+    ["Nature", "Quelles fleurs ?", "butterfly"],
+    ["Histoire", "Quel instrument ?", "drum"],
+    ["Japon", "Une question.", "fan"],
+    ["Sports", "Quel roman ?", "scroll"],
+    ["Sciences", "La lumière ?", "lens"],
+  ])
+    assert.equal(subject(theme, q), mode);
+  const move = simulateStage(),
+    episode = { show: "a", round: "numéro", n: 1, theme: "Nature", question: "Quel insecte ?" };
+  for (let i = 0; i < 128 && programme(episode)?.phase !== "think"; i++)
+    episode.round = episode.show = "scène" + i;
+  assert.equal(programme(episode)?.phase, "think");
+  const stage = { phase: "think", episode };
+  assert.equal(move(0.12, stage).prop, undefined);
+  assert.equal(move(2.35, stage).prop, programme(episode).prop);
+  assert.equal(move(duration, stage).prop, undefined);
+  assert.equal(move(1.5, stage).prop, undefined);
+});
+
+test("l'extrait déplie une estampe et une mise anticipée conserve l'intermède sans le rejouer", () => {
+  const move = simulateStage();
+  const question = { act: "question", progress: 0.21, energy: 0.6 };
+  assert.equal(move(0.07, { rehearsal: true, talking: true, acting: question }).prop, "scroll");
+  assert.equal(move(2.4, { talking: true }).prop, "scroll");
+  const board = { n: 1, theme: "Histoire", question: "Quel siècle ?", show: "genzo16", round: "act" };
+  for (let i = 0; i < 128 && programme(board)?.phase !== "think"; i++) board.round = "act" + i;
+  assert.equal(programme(board)?.phase, "think");
+  const bet = simulateStage();
+  bet(0.087, { phase: "think", episode: board });
+  const state = { phase: "bet", episode: board };
+  assert.equal(bet(2.13, state).prop, programme(board).prop);
+  assert.equal(bet(10, state).prop, undefined);
+});
+test("la gorgée attend la dernière option et l’aparté s’achève avant de boire", () => {
+  const board = { n: 1, theme: "Cuisine", question: "Le thé vert ?", show: "genzo16", round: "act" };
+  for (let i = 0; i < 128 && programme(board)?.prop !== "tea"; i++) board.round = "act" + i;
+  assert.equal(programme(board)?.prop, "tea");
+  const stage = { phase: "bet", episode: board };
+  const move = simulateStage();
+  assert.equal(
+    move(3.21, { ...stage, talking: true, acting: { act: "choice", progress: 0.4, energy: 0.6 } }).prop,
+    undefined,
+  );
+  assert.equal(move(0.64, stage).prop, "tea");
+  for (const speed of [0.8, 1, 1.3]) {
+    const [opening, aside] = openingBets(board, speed, true);
+    assert.ok(aside.extra && aside.text.includes("gorgée"));
+    const end = (1.332 + opening.gap / 1000) / speed + 1.224;
+    assert.ok(end < programme(board).delay + 2.64);
+    assert.equal(openingBets(board, speed, false).length, 1);
+  }
+});
+
+test("une surprise demandée peut faire parler Genzō une seule fois sans interrompre une lecture", () => {
+  const said = [];
+  const request = { sketchId: 1, onSurprise: (prop) => said.push(prop) };
+  const advance = simulateStage();
+  advance(1.7, request);
+  assert.deepEqual(said, []);
+  advance(9.7, request);
+  assert.deepEqual(said, ["butterfly"]);
+  advance(7.5, { ...request, sketchId: 2, talking: true });
+  advance(42, { ...request, sketchId: 2 });
+  assert.deepEqual(said, ["butterfly"]);
+  advance(4, { ...request, sketchId: 3, quiet: true });
+  assert.deepEqual(said, ["butterfly"]);
 });

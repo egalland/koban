@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Command, Listing, Point, Reply, Session, View } from "./types";
-import { Narrator, reading, welcome, hurry, mise, frenchVoices } from "./narrator";
+import { Narrator, reading, welcome, hurry, frenchVoices } from "./narrator";
+import { openingBets, episodeOf, comment, type Prop } from "./interlude";
 import { encores, quizPreview, type Line } from "./lines";
 
 const sessionKey = "koban.salons.1";
@@ -346,7 +347,15 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       return;
     }
     if (!enabled || !v) return;
-    if (v.game.phase === "bet" && last.endsWith("think")) n.speak(mise(v.game.n === 8), true);
+    if (v.game.phase === "bet" && last.endsWith("think"))
+      n.speak(
+        openingBets(
+          episodeOf(v.game),
+          n.speed,
+          n.reactions && !n.voice && !matchMedia("(prefers-reduced-motion: reduce)").matches,
+        ),
+        true,
+      );
     else n.speak(reading(v.game, v.solo));
   }, [cue, v, enabled, n]);
   useEffect(() => {
@@ -358,6 +367,10 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
   return {
     enabled,
     talking: !!spoken,
+    rehearsal: !v && !!spoken && quizPreview.includes(spoken),
+    onSurprise: (prop: Prop) => {
+      if (!v && enabled && n.reactions && !n.voice) n.speak([comment(prop)], true);
+    },
     choice: spoken?.act === "choice" ? spoken.text : undefined,
     pose: n.pose,
     direction: n.direction,

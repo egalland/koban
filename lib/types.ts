@@ -18,6 +18,7 @@ export type Log = { id: string; name: string; color: number; what: string };
 export type Round = { n: number; theme: string; saved: number; skip: boolean };
 export type Board = {
   round: string;
+  show?: string;
   n: number;
   phase: Phase;
   until: number;

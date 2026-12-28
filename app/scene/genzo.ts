@@ -5,6 +5,7 @@ import { eye, mouth } from "./expression";
 import { mane } from "./mane";
 import { armor } from "./yoroi";
 import { drape } from "./drape";
+import { expression, pantomime } from "./pantomime";
 import { gestures, type Stage } from "../../lib/gesture";
 import type { Acting } from "../../lib/lines";
 export type Expression = Stage & { pose: number; tx: number; ty: number };
@@ -34,7 +35,7 @@ function bind(parent: T.Object3D, bones: Set<T.Object3D>) {
     parent.remove(node);
   }
 }
-export function genzo(p: T.Object3D, compact = false) {
+export function genzo(p: T.Object3D, compact = false, seed = Math.random()) {
   const actor = group(p);
   actor.userData.compact = compact;
   const body = group(actor);
@@ -46,21 +47,7 @@ export function genzo(p: T.Object3D, compact = false) {
   const { brows, breeze, ties, jaw, goatee, whiskers } = mane(head);
   goatee.scale.y = 0.974;
   const lips = mouth(head);
-  const {
-    wrist,
-    arm,
-    tassels,
-    fist,
-    shoulders,
-    pose: grip,
-    thumb,
-    finger,
-    metal,
-    palm,
-    left,
-    curled,
-    pointer,
-  } = armor(body);
+  const { wrist, arm, tassels, fist, shoulders, pose: grip, thumb, finger, metal, palm, left } = armor(body);
   bind(
     actor,
     new Set([
@@ -74,8 +61,6 @@ export function genzo(p: T.Object3D, compact = false) {
       metal,
       palm,
       left,
-      curled,
-      pointer,
       fist,
       ...shoulders,
       ...tassels,
@@ -95,15 +80,15 @@ export function genzo(p: T.Object3D, compact = false) {
   }));
   batch(actor);
   const fabric = drape(breeze, goatee, whiskers, ties, arm, fist);
-  const perform = gestures();
+  const perform = gestures(seed);
+  const props = pantomime(actor, head, arm, wrist, grip, metal, thumb, finger);
   const inverse = new T.Quaternion(),
     flightPoint = new T.Vector3();
   const start = new T.Vector3(),
     axis = new T.Quaternion();
   const rotation = new T.Quaternion(),
     spinAxis = new T.Vector3(1, 0.163, 0.294).normalize();
-  let wasUp = false,
-    pointing = false;
+  let wasUp = false;
   let now = 0,
     motion = 0,
     height = 0.315,
@@ -127,7 +112,10 @@ export function genzo(p: T.Object3D, compact = false) {
       oldPhase = state.phase;
     }
     const { quiet, talking, pose, tx, ty, mood } = state;
-    const { flight, point, aim, lean, roll, glance, look } = perform(time, state);
+    const movement = perform(time, state);
+    const { flight, aim, roll, glance, look, prop } = movement;
+    const act = expression(prop, movement.age);
+    const lean = movement.lean + act.lean;
     const mix = (a: number, b: number, s: number) => (quiet ? b : a + (b - a) * (1 - Math.exp(-dt * s)));
     const [open, wide] = phonemes[pose] || phonemes[0];
     // Sampled at audio time. A quiet syllable doesn't move the shoulders
@@ -173,7 +161,7 @@ export function genzo(p: T.Object3D, compact = false) {
     const turn = quiet
       ? 0
       : Math.sin(t * 0.782) * 0.036 +
-        tx * 0.146 +
+        tx * 0.146 * (1 - act.glass) +
         loss * 0.279 +
         doubt * 0.134 * pulse +
         0.035 * at("choice") * pulse;
@@ -201,7 +189,8 @@ export function genzo(p: T.Object3D, compact = false) {
         0.111 * listen +
         0.1 * hurry +
         look * (0.176 + 0.367 * aim) -
-        0.305 * glance,
+        0.305 * glance +
+        act.yaw,
       7,
     );
     head.rotation.x = mix(
@@ -223,7 +212,8 @@ export function genzo(p: T.Object3D, compact = false) {
         0.155 * whisper +
         look * (0.196 - 0.106 * aim) +
         0.093 * roll -
-        0.197 * flight.height,
+        0.197 * flight.height +
+        act.pitch,
       10,
     );
     head.rotation.z = mix(
@@ -238,10 +228,11 @@ export function genzo(p: T.Object3D, compact = false) {
         0.084 * wit -
         0.145 * surprise -
         0.06 * mirth -
-        0.122 * lean,
+        0.122 * lean +
+        act.tilt,
       5,
     );
-    const gust = Math.sin(t * 1.918) + 0.39 * Math.sin(t * 3.149);
+    const gust = Math.sin(t * 1.918) + 0.39 * Math.sin(t * 3.149) + act.wind * 3.65;
     ties.rotation.z = -0.048 + 0.036 * Math.sin(t * 2.84) + 0.039 * beat + 0.017 * gust + 0.114 * effort;
     breeze.rotation.z = 0.041 * gust + 0.039 * nod;
     breeze.rotation.y = 0.037 * Math.sin(t * 1.236) + 0.028 * beat;
@@ -249,8 +240,20 @@ export function genzo(p: T.Object3D, compact = false) {
     whiskers.position.y = -0.322 + (height - 0.315) * 0.024;
     whiskers.rotation.z = beat * 0.021 + mirth * emphasis * 0.042;
     jaw.position.y = -0.683 - (height - 0.315) * 0.097;
-    goatee.rotation.x = mix(goatee.rotation.x, -0.031 * (height - 0.315) - 0.055 * nod - 0.023 * beat, 7);
-    goatee.rotation.z = mix(goatee.rotation.z, turn * 0.28 + beat * 0.02 + 0.026 * Math.sin(t * 1.37), 4);
+    goatee.rotation.x = mix(
+      goatee.rotation.x,
+      -0.031 * (height - 0.315) - 0.055 * nod - 0.023 * beat + act.wind * 0.061 + act.stroke * 0.137,
+      7,
+    );
+    goatee.rotation.z = mix(
+      goatee.rotation.z,
+      turn * 0.28 +
+        beat * 0.02 +
+        0.026 * Math.sin(t * 1.37) -
+        act.stroke * (0.069 + 0.06 * Math.sin(movement.age * 6.9)) +
+        act.wind * 0.104,
+      4,
+    );
     if (t > cycle) {
       blinking = t;
       cycle = t + 2.291 + Math.sin(t * 3.118) * 0.927;
@@ -260,7 +263,13 @@ export function genzo(p: T.Object3D, compact = false) {
       const s = i ? 1 : -1;
       const wink = i === 0 && at("challenge") ? clamp(1 - Math.abs(u - 0.823) * 14) * 1.12 : 0;
       const squeeze = clamp(
-        mirth * (0.548 + 0.417 * emphasis) + cover * 0.48 + effort * 0.83 + salute * 0.312 + wink,
+        mirth * (0.548 + 0.417 * emphasis) +
+          cover * 0.48 +
+          effort * 0.83 +
+          salute * 0.312 +
+          wink +
+          act.shut +
+          (i === 1 ? 0.71 * act.glass : 0),
       );
       eyePose(
         (1 - blink) *
@@ -283,7 +292,8 @@ export function genzo(p: T.Object3D, compact = false) {
           0.061 * look * aim +
           0.012 * look -
           0.067 * glance +
-          s * 0.023 * look,
+          s * 0.023 * look +
+          act.gazeX,
         0.056 * head.rotation.x +
           (quiet ? 0 : -ty * 0.021) +
           0.004 * Math.sin(t * 0.811) -
@@ -291,7 +301,8 @@ export function genzo(p: T.Object3D, compact = false) {
           0.016 * showCoin -
           0.031 * look +
           0.055 * flight.height -
-          0.014 * roll,
+          0.014 * roll +
+          act.gazeY,
       );
       const brow = brows[i];
       brow.position.y =
@@ -310,7 +321,8 @@ export function genzo(p: T.Object3D, compact = false) {
         (s === 1 ? 0.069 : -0.01) * listen -
         0.017 * wink +
         0.041 * flight.height +
-        0.027 * glance * (i ? 1 : -0.33);
+        0.027 * glance * (i ? 1 : -0.33) +
+        act.raised * (i ? 0.49 : 1.04);
       brow.rotation.z =
         s * (-0.063 + 0.16 * focus + 0.062 * motion - 0.165 * clamp(-focus) + 0.018 * Math.sin(t * 2.37));
     }
@@ -338,8 +350,7 @@ export function genzo(p: T.Object3D, compact = false) {
       0.134 * doubt +
       0.063 * mirth * emphasis +
       flight.wrist +
-      0.116 * roll -
-      0.087 * point;
+      0.116 * roll;
     arm.position.x = -2.047 - 0.038 * roll - 0.047 * flight.attention;
     thumb.rotation.z = 0.137 * flight.open + 0.076 * roll;
     thumb.rotation.y = 0.123 * flight.open + 0.039 * roll;
@@ -373,38 +384,30 @@ export function genzo(p: T.Object3D, compact = false) {
     }
     wasUp = flight.height > 0;
     const bend = cover * cover * (3 - 2 * cover);
-    // Fold the pointing index before covering a cough. Both poses share
-    // the same hand and brocaded sleeve, changing below the edge of the stage.
-    if (bend > 0.084 || quiet) pointing = false;
-    else if (point > 0.018 && bend < 0.005) pointing = true;
-    const liftArm = point * point * (3 - 2 * point);
-    fist.visible = pointing ? liftArm > 0.01 : bend > 0.053;
-    fist.scale.x = pointing ? 1 : -1;
-    curled.visible = !pointing;
-    pointer.visible = pointing;
-    if (pointing) {
-      fist.position.set(
-        0.62 + 0.285 * aim,
-        -3.47 + liftArm * (2.79 + 0.121 * aim + 0.042 * emphasis + 0.047 * Math.sin(t * 4.83)),
-        1.664,
-      );
-      fist.rotation.z = -0.204 - 0.242 * (1 - aim);
-      fist.rotation.y = 0.041 + 0.221 * (1 - aim);
-      palm.rotation.z = -0.876 + 0.822 * aim + 0.047 * beat;
-    } else {
-      palm.rotation.z = 0;
-      fist.position.set(0.961 - 0.753 * bend, -3.899 + 3.221 * bend - 0.108 * effort, 1.71 + 0.143 * bend);
-      fist.rotation.z = 0.074 + 0.423 * bend - 0.069 * effort;
-      fist.rotation.y = -0.12 + 0.278 * bend;
-    }
+    props(prop, movement.age, act);
+    // Keep the free forearm on its own side. A relaxed fist can cover
+    // a cough or rest below the chin. Nothing points at the answers.
+    const chin = act.stroke * (1 - bend);
+    const raise = Math.max(chin, bend);
+    const brush = chin * Math.sin(act.cue.elapsed * 6.9);
+    fist.visible = raise > 0.013;
+    palm.rotation.z = 0.136 * chin - 0.071 * brush;
+    fist.position.set(
+      0.961 - 0.753 * bend - 0.621 * chin - 0.08 * brush,
+      -3.899 + 3.221 * bend - 0.108 * effort + 2.803 * chin + 0.103 * brush,
+      1.71 + 0.143 * bend + 0.125 * chin,
+    );
+    fist.rotation.z = 0.074 + 0.423 * bend - 0.069 * effort + 0.278 * chin;
+    fist.rotation.y = -0.12 + 0.278 * bend + 0.074 * chin;
     for (const [i, joint] of shoulders.entries()) {
       const { side, angle, level } = resting[i];
-      const reach = side > 0 ? point + 0.78 * bend : 0.58 * flight.attention + 0.5 * showCoin + 0.31 * roll;
+      const reach =
+        side > 0 ? 0.78 * raise : 0.26 * act.lift + 0.58 * flight.attention + 0.5 * showCoin + 0.31 * roll;
       joint.position.y =
         level + 0.076 * reach + (quiet ? 0 : 0.012 * Math.sin(2.35 * t + i * 0.51) + 0.018 * beat);
       joint.rotation.z = angle + side * (0.097 * reach + 0.014 * beat + 0.009 * Math.sin(2.29 * t));
     }
-    fabric(t, dt, quiet, head, height - 0.315, gust, Math.max(point, bend));
+    fabric(t, dt, quiet, head, height - 0.315, gust, raise);
     tassels.forEach((m, i) => {
       m.rotation.z =
         hanging[i] +

@@ -511,7 +511,7 @@ export default function Home() {
             Voix française
             <div className="select">
               <select value={voice.chosen} onChange={(e) => voice.choose(e.target.value)}>
-                <option value="">Genzō · vieux maître du dojo</option>
+                <option value="">Genzō · voix originale du dojo</option>
                 {voice.available.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
@@ -545,7 +545,7 @@ export default function Home() {
             >
               <Drama aria-hidden="true" />
               <span>
-                Rires et réactions<small>Toux, rires et expressions japonaises de Genzō</small>
+                Rires et réactions<small>Rires, expressions japonaises et apartés de Genzō</small>
               </span>
               <span className={"switch " + (voice.animated ? "on" : "")} aria-hidden="true" />
             </button>

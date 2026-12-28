@@ -23,7 +23,7 @@ type Score = Record<string, Entry>;
 const parts = new Map<string, Promise<ArrayBuffer>>();
 let index: Promise<Score> | undefined;
 async function asset(name: string) {
-  const r = await fetch("/voix/" + name + "?v=5", { signal: AbortSignal.timeout(6000) });
+  const r = await fetch("/voix/" + name + "?v=6", { signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw Error("Piste indisponible");
   return r;
 }

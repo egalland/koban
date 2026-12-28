@@ -1,3 +1,4 @@
+import { asides } from "../../lib/interlude.ts";
 import { questions } from "../../lib/questions.ts";
 import {
   intro,
@@ -43,6 +44,7 @@ for (const [i, text] of Object.values(repliques).flat().entries()) {
   const part = Math.floor(i / 12);
   add(text, part ? "repliques-" + part : "repliques", "quip");
 }
+for (const text of Object.values(asides)) add(text, "apartes", "quip");
 for (let n = 1; n <= 50; n++) {
   add(cash(n), "tresor", "cash");
   add(cash(2 * n), "tresor", "cash");
