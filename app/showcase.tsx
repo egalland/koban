@@ -27,7 +27,7 @@ import {
 import { Mon } from "./marks";
 import { line, welcome, type Line } from "@/lib/lines";
 import { curtainWords, intonation } from "@/lib/curtain";
-import { comment } from "@/lib/interlude";
+import { comment, asideDelay } from "@/lib/interlude";
 import { scenario, scenes, shelf, type Trick } from "@/lib/showcase";
 import type { useVoice } from "@/lib/client";
 import type { Sitting } from "./scene/showcase";
@@ -73,7 +73,7 @@ function sample(name: Trick, index: number): Line {
     return {
       ...comment(exhibit),
       extra: false,
-      delay: exhibit === "tea" ? 0 : exhibit === "clap" ? 230 : 624,
+      delay: Math.round(1000 * asideDelay(exhibit)),
     };
   return welcome[1];
 }
@@ -83,7 +83,7 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<"opening" | "live" | "print">("opening");
   const [tab, setTab] = useState<"props" | "scenes">("props");
-  const [camera, setCamera] = useState({ yaw: face, tilt: 0.071 });
+  const [camera, setCamera] = useState({ yaw: face, tilt: 0.137 });
   const [portrait, zoom] = useState(false);
   const [pause, freeze] = useState(false);
   const [{ name, take, phrase }, setAction] = useState<{ name: Trick; take: number; phrase: Line }>({
@@ -93,7 +93,23 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
   });
   const [portraitIndex, print] = useState(0);
   const last = useRef<Partial<Record<Trick, number>>>({});
-  const now: Sitting = { direction: voice, name, take, portrait, pause, ...camera };
+  const [over, highlight] = useState<Trick>();
+  const now: Sitting = {
+    highlight,
+    direction: voice,
+    name,
+    take,
+    portrait,
+    pause,
+    ...camera,
+    onCue: () => {
+      if (voice.enabled && !pause) voice.tryLine(phrase);
+    },
+    select: (item) => {
+      setTab("props");
+      play(item);
+    },
+  };
   const current = useRef(now);
   const held = useRef<{ x: number; y: number; yaw: number; tilt: number; id: number } | undefined>(undefined);
   const live = mode === "live";
@@ -153,7 +169,10 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
     freeze(false);
     const id = [...shelf, ...scenes].findIndex(([n]) => n === next);
     print(12 + id);
-    if (forceVoice || voice.enabled) voice.tryLine(nextLine);
+    if (forceVoice || voice.enabled) {
+      if (live) voice.prepareLine();
+      else voice.tryLine(nextLine);
+    }
   };
   const rotate = (d: number) => {
     const yaw = camera.yaw + (turn * d) / 12;
@@ -161,7 +180,7 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
     print(((Math.round((yaw * 12) / turn) % 12) + 12) % 12);
   };
   const reset = () => {
-    setCamera({ yaw: face + turn * Math.round((camera.yaw - face) / turn), tilt: 0.071 });
+    setCamera({ yaw: face + turn * Math.round((camera.yaw - face) / turn), tilt: 0.137 });
     print(0);
   };
   const text = phrase.text;
@@ -184,10 +203,18 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
           <div className="backSun" aria-hidden="true" />
           <div
             className="turntable"
+            data-prop={live && over ? over : undefined}
             tabIndex={0}
             role="group"
             aria-roledescription="vue panoramique"
-            aria-label="Faire tourner Genzō avec la souris, le doigt ou les flèches du clavier"
+            aria-label="Fais glisser pour tourner ou touche un objet sur la table. Les flèches du clavier font pivoter le plateau."
+            title={
+              live && over
+                ? nameOf(over)
+                : live
+                  ? "Fais glisser pour tourner ou choisis un objet sur la table"
+                  : "Fais glisser pour tourner"
+            }
             onKeyDown={(e) => {
               if (e.key === "ArrowLeft") rotate(-1);
               else if (e.key === "ArrowRight") rotate(1);
@@ -203,6 +230,7 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
             onPointerMove={(e) => {
               const h = held.current;
               if (!h || h.id !== e.pointerId) return;
+              if (Math.hypot(e.clientX - h.x, e.clientY - h.y) < 6) return;
               const scale = 5.65 / e.currentTarget.clientWidth;
               const yaw = h.yaw + (e.clientX - h.x) * scale;
               const tilt = Math.min(0.36, Math.max(-0.1, h.tilt + (e.clientY - h.y) * scale * 0.127));
@@ -221,6 +249,11 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
                   "Genzō · " + (portraitIndex < 12 ? "vue à " + portraitIndex * 30 + " degrés" : label)
                 }
                 style={{
+                  transform: portrait
+                    ? "translate(" +
+                      (-50 - 15.96 * Math.cos(portraitIndex < 12 ? (portraitIndex * Math.PI) / 6 : face)) +
+                      "%, 0)"
+                    : undefined,
                   backgroundPosition:
                     ((portraitIndex % 8) * 100) / 7 + "% " + Math.floor(portraitIndex / 8) * 25 + "%",
                 }}
@@ -292,7 +325,13 @@ export default function Showcase({ voice, close }: { voice: Voice; close: () => 
             {tab === "props" ? (
               <div className="relics">
                 {shelf.map(([key, label], i) => (
-                  <button type="button" key={key} aria-pressed={name === key} onClick={() => play(key)}>
+                  <button
+                    type="button"
+                    key={key}
+                    data-over={live && over === key ? true : undefined}
+                    aria-pressed={name === key}
+                    onClick={() => play(key)}
+                  >
                     <span
                       className="tokenImage"
                       aria-hidden="true"

@@ -125,8 +125,12 @@
   background-image: url(/genzo-vivant.webp?v=9);
   background-size: 1200% 1300%;
 }
+.theatre.flat .cel.approach {
+    background-image:url(/genzo-approche.webp?v=10);
+    background-size:1200% 2000%;
+  }
 .theatre.flat .cel.gesture {
-  background-image: url(/genzo-gestes.webp?v=9);
+  background-image: url(/genzo-gestes.webp?v=10);
   background-size: 1200% 1700%;
 }
 .painting.onAir .theatre:not(.flat) .cel {
@@ -1850,4 +1854,15 @@ button.actingToggle[aria-pressed="true"] {
     height: 29px;
     width: 29px;
   }
+}
+/* The samurai and his turntable share the right half of the title card. */
+@media (min-width:761px){
+ .painting.onAir .theatre canvas{
+  mask-image:linear-gradient(to right,transparent 45.9%,black 49.4%);
+ }
+}
+@media(min-width:761px) and (max-width:970px){
+ .painting.onAir .theatre canvas{
+  mask-image:linear-gradient(to right,transparent 49.5%,black 53.4%);
+ }
 }

@@ -201,7 +201,5 @@ export function slate(root: T.Group) {
     upper.rotation.z =
       0.666 * clamp((t + 0.279) / 0.49) * (1 - clamp((t - 0.942) / 0.104)) +
       0.14 * clamp((t - 1.046) / 0.08) * clamp((1.37 - t) / 0.244);
-    board.rotation.z = -0.058 + 0.071 * Math.sin(27 * (t - 1.033)) * clamp(1 - Math.abs(t - 1.15) / 0.222);
-    board.rotation.y = 0.079 + 0.187 * Math.cos(t * 4.12);
   };
 }

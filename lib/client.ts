@@ -488,6 +488,14 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       save("reactions", active ? "1" : "0");
     },
     toggle,
+    prepareLine: () => {
+      n.stop();
+      if (!enabled) {
+        on(true);
+        save("voice", "1");
+      }
+      n.unlock();
+    },
     tryLine: (text: Line) => perform([text]),
     endVisit: () => n.stop(),
     replay,

@@ -3,7 +3,7 @@ import type { Curtain } from "../../lib/curtain";
 import type { Taunt } from "../../lib/banter.ts";
 import * as T from "three";
 import { group, renderer, batch, dispose, geometry, clamp, lights, studio, turn } from "./form";
-import { dais } from "./podium";
+import { dais, focusX } from "./podium";
 import { genzo } from "./genzo";
 import type { Episode, Prop } from "../../lib/interlude";
 import type { Performance } from "../../lib/lines";
@@ -168,13 +168,16 @@ export function theatre(
   const camera = new T.OrthographicCamera(-1, 1, 2.12, -2.12, 0.1, 80);
   camera.position.z = 12;
   // Fewer subdivisions on the small bust, full meshes in the large portrait.
-  const { actor, run } = genzo(
+  const { actor, run, body } = genzo(
     scene,
     canvas.clientHeight * (devicePixelRatio || 1) < 470,
     Math.random(),
-    !portrait,
+    true,
   );
-  const deck = portrait ? undefined : dais(actor);
+  const deck = dais(actor);
+  let centre = 0,
+    space = 0,
+    centred = false;
   let closeScale = 1,
     closeLevel = 0,
     framing = latest().full ? 1 : 0;
@@ -209,7 +212,9 @@ export function theatre(
     if (!bound.width || !bound.height) return;
     const scale = 4.24 / bound.height;
     width = bound.width * scale;
-    actor.position.x = (a.x + a.width / 2 - bound.x) * scale - width / 2;
+    space = a.width * scale;
+    centred = a.width > bound.width * 0.89;
+    centre = (a.x + a.width / 2 - bound.x) * scale - width / 2;
     // Keep the entire gesture in the stage, from the topknot down to the sleeves.
     const s = clamp((a.width * scale) / 4.326, portrait ? 0.762 : 0.65, 0.897);
     closeLevel = Math.min(0.195, 1.99 - 2.009 * s, 3.04 * s - 2.12);
@@ -273,7 +278,7 @@ export function theatre(
       quiet = reduce.matches;
     const pose = data.pose(),
       talking = data.talking;
-    const target = data.full && deck ? 1 : 0;
+    const target = data.full ? 1 : 0;
     if (
       quiet &&
       !needs &&
@@ -297,12 +302,6 @@ export function theatre(
       quiet || Math.abs(framing - target) < 0.001
         ? target
         : framing + (target - framing) * (1 - Math.exp(-d * 10));
-    // Frame the full bow and the dais without moving the question bubble.
-    const blend = framing;
-    actor.scale.setScalar(closeScale + (0.325 - closeScale) * blend);
-    actor.position.y = closeLevel + (1.218 - closeLevel) * blend;
-    actor.rotation.x = 0.066 * blend;
-    if (deck) deck.visible = blend > 0.87;
     const shot = target ? "full" : "bust";
     if (canvas.dataset.shot !== shot) canvas.dataset.shot = shot;
     prev = now;
@@ -310,7 +309,41 @@ export function theatre(
     px += (x - px) * delta;
     py += (y - py) * delta;
     const t = (now - offset) * 0.001;
-    run(t, { ...data, pose, acting: data.direction?.(), tx: px, ty: py, quiet });
+    const route = run(t, { ...data, pose, acting: data.direction?.(), tx: px, ty: py, quiet });
+    // The title and question never move. Track the stand within the
+    // presenter's allocation, then return to the portrait for his line.
+    const wide = framing;
+    const hand = (1 - wide) * route.frame;
+    const near = 1 - wide - hand;
+    const over = route.scene * (1 - route.frame);
+    const wideScale = Math.min(0.304, space / 12.981);
+    const handScale = Math.min(0.481, space / 10.93);
+    const close = closeScale * (1 - 0.235 * over);
+    const level = closeLevel + 0.301 * over;
+    const centreHand = 2.631;
+    const footX = body.position.x * (1 - route.scene);
+    const walk = clamp(Math.abs(footX) * 1.6);
+    actor.scale.setScalar(close * near + wideScale * wide + handScale * hand);
+    actor.position.x =
+      centre -
+      focusX * wideScale * wide +
+      centreHand * handScale * hand -
+      near * close * (footX * 0.6 * walk - 0.171 * over);
+    actor.position.y = level * near + wideScale * 3.71 * wide + handScale * 1.985 * hand;
+    actor.rotation.x = 0.114 * wide + 0.186 * hand;
+    actor.rotation.y = -0.132 * hand;
+    deck.visible = wide > 0.892 || (hand > 0.025 && handScale < 0.288);
+    // Keep a wide lobby portrait clean without affecting the active prop.
+    if (!portrait && centred && space > 5.72) {
+      // A closer seat on a wide backdrop keeps the decorative table
+      // clear of the gesture even in a short central player card.
+      const mid = Math.min(0.517, space / 11.747);
+      const rest = near * (1 - route.scene);
+      actor.scale.x = actor.scale.y = actor.scale.z = actor.scale.x + rest * (mid - close);
+      actor.position.y += rest * (1.027 - level);
+      actor.position.x += rest * 2.365 * mid;
+      actor.rotation.x += rest * 0.125;
+    }
     lastPose = pose;
     lastPhase = data.phase;
     lastTalk = talking;

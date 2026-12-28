@@ -1,3 +1,4 @@
+import { finishStep } from "./stagecraft.ts";
 import type { Curtain } from "./curtain.ts";
 import type { Taunt } from "./banter.ts";
 import {
@@ -99,6 +100,7 @@ export function gestures(seed = Math.random()) {
     watchUntil = -10,
     target = 0.5,
     nearby = -10;
+  let returning = false;
   let prior: readonly number[] | undefined;
   let handled = 0,
     lastSpoken = -20,
@@ -144,7 +146,11 @@ export function gestures(seed = Math.random()) {
       plan = episode ? programme(episode) : undefined;
     }
     if (phase !== current || reset) {
+      // The suspense already lasts 2.8 seconds. Use that time to clear
+      // the table without delaying the doors or starting the next line.
+      returning = !!prop && !reset && current === "suspense" && (phase === "bet" || phase === "think");
       if (
+        !returning &&
         !home &&
         (phase === "welcome" ||
           phase === "lobby" ||
@@ -181,7 +187,13 @@ export function gestures(seed = Math.random()) {
     if (cue === "question" || cue === "choice") lastChoice = time;
     const manual = lobby && (state.tossId || 0) !== handled;
     const special = home && (state.sketchId || 0) !== surprise;
-    if (time - began >= duration) prop = undefined;
+    if (returning && prop) {
+      began = time - finishStep(Math.max(0, time - began - dt), dt);
+    }
+    if (time - began >= duration - 1e-6) {
+      prop = undefined;
+      returning = false;
+    }
     const atRest = time - launch > 1.87 && !prop;
     // Watch the hands on the same board the renderer sees. Alternate between
     // carriers in seating order, never using a name or the correct answer.

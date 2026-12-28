@@ -224,16 +224,13 @@ export function tea(root: T.Group) {
   const fumes = group(cup, 0, 0.219, 0.013);
   const rise = steam(fumes);
   return (age: number, s: Cue) => {
-    const sip = s.play,
-      nod = Math.sin(9.27 * s.elapsed);
-    cup.rotation.x = 0.279 - 0.934 * sip + 0.052 * sip * nod;
-    cup.rotation.z = -0.064 - 0.179 * sip;
-    cup.rotation.y = -0.058 + 0.091 * Math.sin(age * 3.48);
+    const sip = s.play;
+    // The palm and bowl tip together. The liquid counter-rotates.
     brew.rotation.x = -0.056 + 0.33 * sip + 0.017 * Math.sin(9.14 * age);
     brew.rotation.z = 0.038 + 0.07 * sip;
     brew.position.y = 0.168 - 0.083 * sip - 0.017 * clamp((age - 3.19) * 2);
     brew.scale.z = 1 - 0.038 * sip;
-    fumes.quaternion.copy(cup.quaternion).invert();
+    fumes.quaternion.copy(root.parent!.quaternion).invert();
     rise(age, sip);
   };
 }

@@ -5,7 +5,7 @@ import { sampledCurtain } from "@/lib/acting";
 import { stills } from "@/lib/presence";
 import { gestures, sampledGesture } from "@/lib/gesture";
 import { PersonStanding, UserRound, Sparkles } from "lucide-react";
-import type { Episode } from "@/lib/interlude";
+import { props, type Episode } from "@/lib/interlude";
 import type { Direction } from "./scene/theatre";
 type Voice = ReturnType<typeof useVoice>;
 export function Presenter({
@@ -128,6 +128,7 @@ export function Presenter({
     const sample = stills();
     const base = new Image(),
       extra = new Image(),
+      approach = new Image(),
       life = new Image(),
       finale = new Image();
     finale.onload = () => {
@@ -135,6 +136,9 @@ export function Presenter({
     };
     base.onload = () => {
       el.dataset.ready = "true";
+    };
+    approach.onload = () => {
+      el.dataset.walk = "true";
     };
     extra.onload = () => {
       el.dataset.gestures = "true";
@@ -145,7 +149,8 @@ export function Presenter({
     base.src = "/genzo-poses.webp?v=9";
     const loadExtra = () => {
       if (!reduced.matches && !finale.src) finale.src = "/genzo-verdict.webp?v=9";
-      if (!reduced.matches && !extra.src) extra.src = "/genzo-gestes.webp?v=9";
+      if (!reduced.matches && !extra.src) extra.src = "/genzo-gestes.webp?v=10";
+      if (!reduced.matches && !approach.src) approach.src = "/genzo-approche.webp?v=10";
       if (!reduced.matches && !life.src) life.src = "/genzo-vivant.webp?v=9";
     };
     loadExtra();
@@ -184,7 +189,11 @@ export function Presenter({
       const coin = !direction.noCoin && (direction.phase === "welcome" || direction.phase === "lobby");
       const action = quiet ? undefined : sampledGesture(movement, speakingPose, direction.talking);
       // The first 32 frames are tosses and hand-offs, all reserved for the lobby.
-      const index = !coin && action !== undefined && action < 32 ? undefined : action;
+      const walk =
+        el.dataset.walk && action !== undefined && action >= 22 && action < 32 && movement.prop
+          ? (coin ? 0 : 120) + (action - 22) * 12 + props.indexOf(movement.prop)
+          : undefined;
+      const index = walk ?? (!coin && action !== undefined && action < 32 ? undefined : action);
       const verdict =
         !quiet && el.dataset.finale && direction.curtain
           ? sampledCurtain(direction.curtain, seconds - began, speakingPose)
@@ -196,14 +205,33 @@ export function Presenter({
       const breathing = coin && breath !== undefined && breath < 36 ? breath + 120 : breath;
       const frame = verdict ?? index ?? breathing ?? pose + (coin ? 0 : 20);
       const key =
-        frame + (verdict !== undefined ? 500 : index !== undefined ? 50 : breathing !== undefined ? 300 : 0);
+        frame +
+        (verdict !== undefined
+          ? 500
+          : walk !== undefined
+            ? 800
+            : index !== undefined
+              ? 50
+              : breathing !== undefined
+                ? 300
+                : 0);
       if (last === key) return;
       last = key;
-      el.classList.toggle("gesture", index !== undefined);
+      el.classList.toggle("gesture", index !== undefined && walk === undefined);
+      el.classList.toggle("approach", walk !== undefined);
       el.classList.toggle("alive", breathing !== undefined);
       el.classList.toggle("finale", verdict !== undefined);
       const baseFrame = verdict === undefined && index === undefined && breathing === undefined;
-      const rows = index !== undefined ? 17 : breathing !== undefined ? 13 : verdict !== undefined ? 16 : 8;
+      const rows =
+        walk !== undefined
+          ? 20
+          : index !== undefined
+            ? 17
+            : breathing !== undefined
+              ? 13
+              : verdict !== undefined
+                ? 16
+                : 8;
       const columns = baseFrame ? 5 : 12;
       el.style.backgroundPosition =
         ((frame % columns) * 100) / (columns - 1) +
@@ -216,7 +244,7 @@ export function Presenter({
     return () => {
       clearInterval(id);
       reduced.removeEventListener("change", loadExtra);
-      base.onload = extra.onload = life.onload = finale.onload = null;
+      base.onload = approach.onload = extra.onload = life.onload = finale.onload = null;
     };
   }, [mode]);
   return (

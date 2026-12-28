@@ -15,7 +15,7 @@ export const black = "~#22171d",
   ivory = "*#eed199",
   ink = "=#24141a",
   blue = "~#13354a";
-export const seat = new T.Vector3(-1.819, -1.233, 2.25);
+export const seat = new T.Vector3(-4.204, -3.391, 2.712);
 
 export function bevel(
   p: T.Object3D,
@@ -113,7 +113,7 @@ export function pedestal(root: T.Group) {
   const d = group(root, seat.x, seat.y, seat.z);
   const ledge = (y: number, w: number, h: number, c: string, depth: number, rad = 0.012) =>
     bevel(d, c, 0, y, 0, w, h, depth, rad);
-  ledge(-1.677, 0.904, 1.255, black, 0.533, 0.052);
+  ledge(-1.599, 0.904, 0.847, black, 0.533, 0.052);
   ledge(-0.874, 0.926, 0.735, "~#410f11", 0.573, 0.04);
   ledge(-0.846, 0.859, 0.66, lacquer, 0.601, 0.04);
   // Stepped lacquer, with a bronze runner and a sloping vermilion apron.
@@ -132,8 +132,8 @@ export function pedestal(root: T.Group) {
   ] as const)
     ledge(y, w, h, c, depth, 0.021);
   for (const s of [-1, 1]) {
-    bevel(d, lacquer, s * 0.33, -1.774, 0.277, 0.167, 0.989, 0.082, 0.021);
-    for (const n of [-1, 1]) box(d, brass, s * 0.33 + n * 0.058, -1.768, 0.321, 0.014, 0.962, 0.012);
+    bevel(d, lacquer, s * 0.33, -1.597, 0.277, 0.167, 0.736, 0.082, 0.021);
+    for (const n of [-1, 1]) box(d, brass, s * 0.33 + n * 0.058, -1.597, 0.321, 0.014, 0.698, 0.012);
     bevel(d, black, s * 0.419, -0.846, 0.298, 0.078, 0.547, 0.062, 0.015);
     box(d, gold, s * 0.398, -0.846, 0.331, 0.013, 0.542, 0.008);
     // Fitted protectors with chiselled corner scrolls.

@@ -151,11 +151,8 @@ export function katana(node: T.Group) {
   blade(steel, 2.822, false);
   const tail = cord(steel, 0, -1.132, 0, 0.761);
   return (age: number, s: Cue) => {
-    const u = s.elapsed,
-      lift = ease((u - 0.36) / 0.75);
-    steel.rotation.z = 0.741 - 0.581 * lift + 0.04 * Math.sin(5.893 * u);
-    steel.rotation.y = 0.23 + 0.38 * Math.sin(2.46 * u);
-    tail.rotation.z = -steel.rotation.z + 0.098 * Math.cos(4.44 * age);
+    // The entire blade, from pommel to point, follows its socket.
+    tail.rotation.z = -(0.177 * s.show + 0.074 * s.play) + 0.098 * Math.cos(4.44 * age);
   };
 }
 export function kunai(node: T.Group) {
@@ -174,8 +171,8 @@ export function kunai(node: T.Group) {
   const ribbon = cord(ring, 0.015, 0.29, 0.03, 0.87);
   return (_: number, s: Cue) => {
     const spin = ease((s.elapsed - 0.451) / 1.827);
-    ring.rotation.z = 0.259 - 0.142 * s.play + turn * 2 * spin;
-    ring.rotation.y = 0.16 * Math.sin(4.61 * s.elapsed);
+    ring.rotation.z = 0.117 * s.play + turn * 2 * spin;
+    ring.rotation.y = 0.16 * s.play * Math.sin(4.61 * s.elapsed);
     ribbon.rotation.z = -ring.rotation.z + Math.sin(s.elapsed * 6.23) * 0.45;
   };
 }

@@ -119,6 +119,10 @@ dialog.greenroom {
   mix-blend-mode: multiply;
   z-index: -1;
 }
+.podium[data-portrait="false"] .backSun {
+  left: 62.6%;
+  width: min(63%, 44dvh);
+}
 .backSun::before,
 .backSun::after {
   content: "";
@@ -144,6 +148,9 @@ dialog.greenroom {
   outline: 2px solid #a02718;
   outline-offset: -10px;
 }
+.turntable[data-prop] {
+  cursor: pointer;
+}
 .turntable:active {
   cursor: grabbing;
 }
@@ -156,15 +163,15 @@ dialog.greenroom {
   pointer-events: none;
 }
 .turntable .arriving {
-  background: url(/genzo-debout.webp) center / contain no-repeat;
+  background: url(/genzo-debout.webp?v=10) center / contain no-repeat;
 }
 .turntable canvas[data-ready] + .arriving {
   display: none;
 }
 .printed {
-  height: min(100cqh, 135cqw);
-  aspect-ratio: 364/494;
-  background: url(/genzo-profil.webp?v=9) 0 0/800% 500% no-repeat;
+  height: min(100cqh, 104.13cqw);
+  aspect-ratio: 484/504;
+  background: url(/genzo-profil.webp?v=10) 0 0/800% 500% no-repeat;
   position: absolute;
   left: 50%;
   top: 50%;
@@ -173,7 +180,7 @@ dialog.greenroom {
 }
 .podium[data-portrait="true"] .printed {
   top: 0;
-  height: min(223cqh, 187cqw);
+  height: min(206cqh, 173cqw);
   transform: translate(-50%, 0);
 }
 .podium[data-portrait="true"] .turntable {
@@ -329,9 +336,10 @@ dialog.greenroom {
   background: url(/accessoires.webp) no-repeat 0 0 / 400% 300%;
   transition: transform 0.23s;
 }
-.relics button:hover .tokenImage {
+.relics :is(button:hover, button[data-over]) .tokenImage {
   transform: translateY(-2px) rotate(-5deg);
 }
+.relics button[data-over],
 .trays button:hover,
 .trays [aria-pressed="true"] {
   color: #9e291c;
@@ -413,7 +421,7 @@ dialog.greenroom {
     min-height: 33px;
   }
 }
-@media (max-width: 799px) and (orientation: portrait), (max-width: 612px) {
+@media (max-width: 954px) and (orientation: portrait), (max-width: 612px) {
   dialog.greenroom {
     width: 100%;
     height: 100dvh;
@@ -463,8 +471,9 @@ dialog.greenroom {
   .turntable {
     inset: max(6%, 27px) 0 max(8.6%, 36px);
   }
-  .backSun {
-    width: min(66%, 29vh);
+  .backSun,
+  .podium[data-portrait="false"] .backSun {
+    width: min(64%, 29vh);
     top: 13%;
   }
   .dressing {
@@ -476,7 +485,7 @@ dialog.greenroom {
   }
   .relics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(65px, 1fr));
+    grid-template-rows: repeat(3, minmax(63px, 1fr));
   }
   .relics button {
     font-size: 0.74rem;

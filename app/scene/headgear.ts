@@ -2,9 +2,7 @@ import * as T from "three";
 import { group, turn, geometry, type XYZ } from "./form";
 import { smith, oldGold, lightGold, outline, kiku } from "./engraving";
 import { fabric, seam, midnight, red, orange, ivory, ore, bolt, type Fabrics } from "./tailor";
-import { cord, type Cue } from "./regalia";
-import { ease } from "../../lib/acting";
-import type { Prop } from "../../lib/interlude";
+import { cord } from "./regalia";
 
 const { mesh, strand, ball, hoop, disk } = smith;
 const ash = "~#30202c",
@@ -122,7 +120,7 @@ export function kabuto(p: T.Group, kit: Fabrics) {
 
 // A lacquer mask carved in relief. Hollows under each ridge and a rolled
 // perimeter give it depth from the side as well as over Genzō's face.
-function oni(p: T.Group) {
+export function oni(p: T.Group) {
   const dome = (x: number, y: number) => {
     const g = (dx: number, dy: number) => Math.exp(-dx * dx - dy * dy);
     const u = Math.abs(x);
@@ -165,6 +163,37 @@ function oni(p: T.Group) {
   seam(p, outline, (u) => mask(u, 1), 0.045, 68);
   seam(p, ore, (u) => mask(u, 0.989), 0.023, 58);
   ball(p, ash, 0, 0, 0.275, 0.912, 1.022, 0.19, 32);
+  // Inside the mask, a red lacquer lining, an inset maker's mark
+  // and a laced ribbon fastened to each side ring.
+  const lining = group(p, 0, 0, 0.272);
+  lining.rotation.y = Math.PI;
+  ball(lining, crimson, 0, 0, 0.009, 0.846, 0.937, 0.198, 28);
+  const border = (u: number): XYZ => [0.837 * Math.sin(u * turn), 0.94 * Math.cos(u * turn), 0.09];
+  seam(lining, oldGold, border, 0.019, 52);
+  hoop(lining, ash, 0, 0.093, 0.198, 0.321, 0.036, 32);
+  hoop(lining, oldGold, 0, 0.093, 0.214, 0.287, 0.014, 32);
+  kiku(lining, 0, 0.093, 0.227, 0.221, 8);
+  for (const s of [-1, 1]) {
+    const tie: XYZ[] = [
+      [s * 0.837, -0.176, -0.04],
+      [s * 0.791, -0.157, 0.143],
+      [s * 0.563, -0.313, 0.192],
+      [s * 0.301, -0.535, 0.156],
+      [0, -0.483, 0.157],
+    ];
+    strand(lining, outline, tie, 0.052, 0.77, 23, 6);
+    strand(
+      lining,
+      ore,
+      tie.map(([x, y, z]) => [x, y, z + 0.035]),
+      0.029,
+      0.83,
+      23,
+      6,
+    );
+    ball(lining, oldGold, s * 0.786, -0.168, 0.148, 0.061, 0.061, 0.027, 12);
+  }
+  hoop(lining, oldGold, 0, -0.467, 0.187, 0.053, 0.027, 12);
   ball(p, ink, 0, -0.495, 0.689, 0.583, 0.232, 0.085, 28);
   for (const s of [-1, 1]) {
     const horn: XYZ[] = [
@@ -259,54 +288,3 @@ function oni(p: T.Group) {
   return [-1, 1].map((s) => cord(p, 0.854 * s, -0.314, 0.394, 0.91));
 }
 const ink = "=#231113";
-export function masks(actor: T.Group, head: T.Group, kit: Fabrics) {
-  const make = (key: "kabuto" | "oni") => {
-    const root = group(actor);
-    const ties = key === "kabuto" ? kabuto(root, kit) : oni(root);
-    root.visible = false;
-    return { root, key, ties };
-  };
-  const hats = [make("kabuto"), make("oni")];
-  const anchor = new T.Vector3(),
-    position = new T.Vector3(),
-    q = new T.Quaternion(),
-    k = new T.Quaternion();
-  function dress(prop: Prop | undefined, age: number, cue: Cue, held: T.Vector3) {
-    const t = Math.min(age, 7.24 - age);
-    const wear = ease((t - 2.427) / 0.951);
-    for (const { root, key, ties } of hats) {
-      root.visible = prop === key && cue.holdingProp;
-      if (!root.visible) continue;
-      const helmet = key === "kabuto",
-        jump = Math.sin(Math.PI * wear);
-      const show = cue.show;
-      const level = helmet ? -0.381 : -0.201;
-      anchor.set(helmet ? -0.932 : -0.826, helmet ? 0.313 : -0.202, helmet ? 0.942 : 0.602);
-      position.set(0, helmet ? -0.103 : -0.042, helmet ? -0.084 : 0.661);
-      head.localToWorld(position);
-      actor.worldToLocal(position);
-      head.getWorldQuaternion(q);
-      actor.getWorldQuaternion(k);
-      q.premultiply(k.invert());
-      root.rotation.set(-0.045, 0.326 * Math.sin(age * 3.4), 0.084);
-      root.quaternion.slerp(q, wear);
-      root.scale.setScalar((0.601 + (helmet ? 0.482 : 0.389) * wear) * (0.035 + 0.965 * show));
-      root.position.set(-1.892, -2.588 * (1 - show) + level * show, 1.615);
-      root.position.lerp(position, wear);
-      root.position.z += jump * (helmet ? 0.586 : 0.602);
-      root.position.y += jump * (helmet ? 0.821 : 0.152);
-      root.position.x -= jump * 0.128;
-      anchor.multiplyScalar(root.scale.x).applyQuaternion(root.quaternion);
-      held.copy(root.position).add(anchor);
-      held.x += 0.294;
-      held.y += 0.286;
-      held.z += 0.112;
-      for (const [i, tie] of ties.entries()) {
-        tie.rotation.z = 0.194 * Math.sin(5.41 * age + i) + 0.34 * jump;
-        tie.rotation.x = -0.257 - 0.141 * Math.cos(4.521 * age + i);
-      }
-    }
-    return prop === "kabuto" ? wear : 0;
-  }
-  return { hats, dress };
-}
