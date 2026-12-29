@@ -4,6 +4,7 @@ import { clip, rested, box } from "../../lib/placement";
 import { ended, type Point, type Phase } from "../../lib/types";
 import { lacquer } from "./lacquer";
 import { paper } from "./paper";
+import { freeFall } from "./shaft";
 
 const mix = (from: number, to: number, d: number) => from + (to - from) * d;
 const curve = (x: number) => 1 - Math.pow(1 - clip(x), 3);
@@ -121,6 +122,7 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
       { view: v, local } = field,
       g = v.game;
     const quiet = reduced.matches;
+    if (quiet && moved.size) moved.clear();
     if (g.phase !== phase || round !== g.round) {
       const elapsed = Math.max(0, v.now - g.since);
       // Start on the same incoming phase as the line, even after an
@@ -168,7 +170,7 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
     previous = now;
     wake = false;
     const done = ended(phase);
-    const items = new Map<number, { i: number; own: boolean; x: number; y: number; n: number }>();
+    const items = new Map<number, { i: number; own: boolean; x: number; y: number }>();
     const inAir = (field.carrying ??= []);
     inAir.length = 0;
     const carry = (point: Point, ids: number[], own: boolean, player: string) => {
@@ -181,7 +183,7 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
           amount: ids.length / Math.max(1, g.total),
           seat: v.people.findIndex((p) => p.id === player),
         });
-      ids.forEach((id, i) => items.set(id, { ...pos, i, own, n: ids.length }));
+      ids.forEach((id, i) => items.set(id, { ...pos, i, own }));
     };
     for (const hand of hands) {
       if (hand.player === v.me && local?.grip === hand.grip) continue;
@@ -216,53 +218,53 @@ export function table(canvas: HTMLCanvasElement, latest: () => Field) {
       const rect = z === -1 ? bank : boxes[z];
       if (!rect) continue;
       const item = items.get(id);
-      const f: CoinPose = { ...rested(g, id, rect), id, float: 0, tilt: 0.29, face: 0, shade: 1 };
+      const pose = rested(g, id, rect);
+      const f: CoinPose = { ...pose, id, float: 0, tilt: pose.tilt ?? 0.29, face: 0, shade: 1 };
       const prev = last.get(id);
-      const kind = item ? "up" : z + "-" + piece.slot;
+      const kind = item ? "up" : z + "-" + (piece.heap?.join(":") ?? piece.slot);
       if (item) {
         moved.delete(id);
-        const row = Math.floor(item.i / 5),
-          col = item.i % 5;
+        // A loose handful narrows towards the fingertips. Keep the centre
+        // close to the cursor even when both partners lift large amounts.
+        const theta = item.i * 2.4 + id * 0.26;
+        const spread = Math.sqrt(item.i) * 0.125;
         const w = Math.min(width / 11, Math.max(31, Math.min(49, height * 0.143)));
-        const x = clip(
-          item.x + (col - Math.min(item.n - 1, 4) / 2) * w * 0.159 + row * w * 0.084,
-          w * 0.6,
-          width - w * 0.6,
+        const x = clip(item.x + Math.cos(theta) * w * spread, w * 0.6, width - w * 0.6);
+        const y = clip(
+          item.y - w * (0.25 + 0.66 * spread * Math.sin(theta) + item.i * 0.013),
+          0.851 * w,
+          height - w * 0.852,
         );
-        const y = clip(item.y - w * 0.253 + col * w * 0.079 - row * w * 0.121, 0.851 * w, height - w * 0.852);
         const ease = quiet || item.own || !prev ? 1 : step;
         f.x = mix(prev?.x ?? x, x, ease);
         f.y = mix(prev?.y ?? y, y, ease);
-        f.angle = -0.121 - col * 0.045 + (quiet ? 0 : Math.sin(now * 0.004 + row) * 0.081);
+        f.angle = -0.184 + Math.sin(theta) * 0.48 + (quiet ? 0 : Math.sin(now * 0.004 + theta) * 0.081);
         f.w = w;
-        f.layer = 40 + item.i;
+        f.layer = 51 + item.i;
         f.float = 1;
         f.tilt = quiet ? 0.15 : 0.175 + Math.sin(now * 0.005) * 0.137;
       } else if (done && z !== g.correct) {
-        const fall = quiet ? 1 : clip((t - z * 0.138 - 0.105 - (id % 7) * 0.024) / 0.74);
-        if (fall === 1) continue;
-        f.x = mix(f.x, rect.x + rect.w * 0.5, fall * 0.918);
-        f.y = mix(f.y, rect.y + rect.h * 0.5, fall) + fall * fall * rect.h * 0.116;
-        f.w *= 1 - fall * fall;
-        f.angle += fall * (id % 2 ? 2 : -2.2);
-        f.tilt += fall * 4.52;
-        f.face = 0.67 * fall;
-        f.shade = 1 - 0.92 * fall;
+        if (quiet || !freeFall(f, rect, t - z * 0.138)) continue;
       } else if (!quiet) {
         if (prev && types.get(id) !== kind) moved.set(id, { start: now, initial: prev });
         const motion = moved.get(id);
         if (motion) {
-          const u = clip((now - motion.start) / 220);
-          const q = curve(u),
-            a = motion.initial;
+          const a = motion.initial;
+          const delay = z < 0 ? 0 : Math.min(92, f.layer * 2.5) + (id % 4) * 6;
+          const age = Math.max(0, now - motion.start - delay);
+          const u = clip(age / 216);
+          const q = curve(u);
+          const end = clip((age - 216) / 114);
+          const tap = z < 0 ? 0 : Math.sin(Math.PI * end) * (1 - end);
           const hump = Math.sin(Math.PI * u);
-          f.x = mix(a.x, f.x, q);
-          f.y = mix(a.y, f.y, q) - hump * Math.min(31, height * 0.1);
+          f.x = mix(a.x, f.x, q) + tap * f.w * 0.087 * Math.cos(id);
+          f.y = mix(a.y, f.y, q) - hump * Math.min(31, height * 0.1) - tap * f.w * 0.24;
           f.w = mix(a.w, f.w, q) + hump * 5;
-          f.angle = mix(a.angle, f.angle, q) + hump * 0.28;
-          f.tilt += hump * 0.273;
+          f.angle = mix(a.angle, f.angle, q) + (hump * 0.39 + tap * 0.16) * Math.sin(id * 1.84);
+          f.tilt = mix(a.tilt, f.tilt, u) + hump * 0.43 + tap * 0.17;
           f.float = 1 - u;
-          if (u >= 1) moved.delete(id);
+          if (u < 1) f.layer = 51 + f.layer;
+          if (end === 1 || (z < 0 && u === 1)) moved.delete(id);
         }
         if (done && t < 1.6) {
           f.y -= Math.sin(clip((t - 0.58 - (id % 5) * 0.032) / 0.48) * Math.PI) * 6;

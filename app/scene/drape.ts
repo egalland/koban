@@ -1,3 +1,4 @@
+import { twirlShader, type Twirl } from "./moustache";
 import { brushShader, type BeardCue } from "./grooming";
 import * as T from "three";
 import { clamp } from "./form";
@@ -29,6 +30,7 @@ function flexible(
   weights: (x: number, y: number, z: number) => [number, number, number],
   current?: T.Vector4,
   brush?: BeardCue,
+  curl?: Twirl,
 ) {
   const sway = new T.Matrix3().multiplyScalar(0);
   const variants = new Map<T.Material, T.Material>();
@@ -58,11 +60,12 @@ function flexible(
     if (!mat) {
       const locks = current && geo.hasAttribute("comb");
       const header =
-        "uniform mat3 sway; attribute vec3 flex;\n" + (locks ? waves : "") + (brush ? brushShader : "");
+        "uniform mat3 sway; attribute vec3 flex;\n" + (locks ? waves : "") + (brush ? brushShader : curl ? twirlShader : "");
       const free = locks ? "sway*flex*smoothstep(.0,.43,comb.x)+filament()" : "sway*flex";
-      const move = brush ? "groom(position," + free + ")" : free;
+      const move = brush ? "groom(position," + free + ")" : curl ? "curlTip(position," + free + ")" : free;
       const field = {
         ...(brush ? { pinchAt: { value: brush.lock }, sweep: { value: brush.bend } } : {}),
+        ...(curl ? { tug: { value: curl.tug } } : {}),
         sway: { value: sway },
         ...(locks ? { current: { value: current } } : {}),
       };
@@ -87,7 +90,7 @@ function flexible(
             );
         };
         mat.customProgramCacheKey = () =>
-          brush ? "genzo-beard-grip" : locks ? "genzo-wind-filaments" : "genzo-wind";
+          brush ? "genzo-beard-grip" : curl ? "genzo-twirl" : locks ? "genzo-wind-filaments" : "genzo-wind";
       }
       variants.set(original, mat);
     }
@@ -105,6 +108,7 @@ export function drape(
   arm: T.Group,
   fist: T.Group,
   brush: BeardCue,
+  curl: Twirl,
 ) {
   const air = new T.Vector4(0, 0, 0, 0),
     neckAir = air.clone(),
@@ -150,6 +154,8 @@ export function drape(
       return [t * t, t * t * Math.sign(x), t * t * t];
     },
     lipAir,
+    undefined,
+    curl,
   );
   const braids = flexible(ties, (x, y) => {
     const u = clamp((Math.hypot(x, y) - 0.31) / 1.16);

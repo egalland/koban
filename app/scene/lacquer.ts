@@ -2,6 +2,7 @@ import { paper } from "./paper";
 import { varnish, mirroredCoins, type Varnish } from "./patina";
 import { studs, rimUnit } from "./studs";
 import { calligraphy } from "./calligraphy";
+import { shaftLining, dust } from "./shaft";
 import * as T from "three";
 import { group, renderer, batch, joinery, dispose, geometry, lights, studio, turn } from "./form";
 import type { Box, Draw, Frame } from "../../lib/placement";
@@ -19,46 +20,35 @@ function outline(root: T.Object3D, w: number, h: number, inset: number, z: numbe
     box(root, c, d * (w / 2 - inset), 0, z, r, h - 2 * inset, r);
   }
 }
-function chute(frame: T.Object3D, w: number, h: number, depth: number, r: number) {
-  // The interior narrows under the plane of the open shutters. Each row of
-  // timber has a lit upper lip and a darker wall as it recedes.
-  const vertices: number[] = [],
-    triangles: number[] = [],
-    tints: number[] = [];
-  const levels = [0, 0.041, 0.046, 0.09, 0.16, 0.173, 0.221, 0.296, 0.311, 0.491];
-  const shades = [
-    0x40241d, 0x7d4828, 0x1d1014, 0x321920, 0x14101a, 0x5e3020, 0x21121a, 0x150f18, 0x341e1c, 0x0c0910,
-  ];
-  for (const [j, t] of levels.entries()) {
-    const x = w * (0.5 - 0.584 * t),
-      y = h * (0.5 - 0.646 * t),
-      z = -depth * (0.59 + 0.62 * t);
-    const color = new T.Color(shades[j]);
-    for (const [a, b] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ]) {
-      vertices.push(x * a, y * b, z);
-      const f = b > 0 ? 1.13 : 0.64;
-      tints.push(color.r * f, color.g * f, color.b * f);
+function chute(p: T.Group, w: number, h: number, depth: number, lining: T.Texture, i: number) {
+  const walls = new T.MeshBasicMaterial({ map: lining });
+  const aperture = mesh(p, new T.PlaneGeometry(w, h), walls, 0, 0, -depth * 0.88);
+  const motes = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({ color: 0xffc06d }),
+    28,
+  );
+  motes.frustumCulled = false;
+  motes.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  p.add(motes);
+  const dummy = new T.Object3D();
+  return (a: number, t: number) => {
+    aperture.visible = a > 0;
+    motes.count = 0;
+    if (a > 0) {
+      walls.color.setScalar(0.06 + 0.94 * a * a);
+      dust(t, i, (x, y, size) => {
+        const r = Math.min(3, h / 46) * size;
+        dummy.position.set((x - 0.5) * w, (0.5 - y) * h, -depth * 0.56);
+        dummy.rotation.z = Math.atan2((0.58 - y) * h, (x - 0.5) * w);
+        dummy.scale.set(1.7 * r, 0.52 * r, 1);
+        dummy.updateMatrix();
+        motes.setMatrixAt(motes.count++, dummy.matrix);
+      });
     }
-    if (j)
-      for (let k = 0; k < 4; k++) {
-        const a = j * 4 + k,
-          b = j * 4 + ((k + 1) % 4);
-        triangles.push(a - 4, b - 4, a, b - 4, b, a);
-      }
-  }
-  mesh(frame, geometry(vertices, triangles, tints), "=#ffffff");
-  mesh(frame, new T.PlaneGeometry(w + r, h + r), "=#0b0910", 0, 0, -depth + 0.92 * r);
-  for (let i = 0; i < 6; i++)
-    for (const d of [-1, 1]) {
-      const x = ((i - 2.5) * w) / 6.56;
-      ball(frame, "=#825442", x, d * h * 0.424, -depth * 0.591, r * 0.25, r * 0.16, 0.71, 7);
-      box(frame, "=#241116", x, d * h * 0.418, -depth * 0.595, 0.765, h * 0.062, 0.34);
-    }
+    motes.visible = motes.count > 0;
+    if (motes.visible) motes.instanceMatrix.needsUpdate = true;
+  };
 }
 function flash(p: T.Object3D) {
   const pts = [0, 0, 0],
@@ -81,7 +71,7 @@ function flash(p: T.Object3D) {
       const phase = (turn * i) / 16;
       const x = b.x + b.w * (0.5 + Math.cos(phase) * (0.138 + 0.266 * u));
       const y = b.y + b.h * (0.535 + Math.sin(phase) * (0.059 + 0.28 * u) - 0.179 * u);
-      dummy.position.set(x, -y, 165);
+      dummy.position.set(x, -y, 2240);
       dummy.rotation.z = 0.887 * u;
       dummy.scale.setScalar(Math.sin(Math.PI * u) * (0.042 + 0.024 * (i % 3)) * b.h);
       dummy.updateMatrix();
@@ -90,7 +80,7 @@ function flash(p: T.Object3D) {
     mesh.instanceMatrix.needsUpdate = true;
   };
 }
-function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number, finish: Varnish) {
+function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number, finish: Varnish, lining: T.Texture) {
   const { w, h } = rect;
   const r = rimUnit(rect);
   const p = group(stage, rect.x + w / 2, -rect.y - h / 2, 0);
@@ -103,7 +93,7 @@ function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number, finish:
   outline(frame, w, h, r * 1.14, r * 0.849, r * 0.494, gold);
   outline(frame, w, h, r * 1.57, r * 0.68, r * 0.425, iron);
   outline(frame, w, h, r * 1.717, r * 0.978, r * 0.108, brass);
-  chute(frame, W, H, w, r);
+  const fall = chute(p, W + r, H + r, w, lining, i);
   const glint = new T.MeshBasicMaterial({
     color: 0xffe299,
     transparent: true,
@@ -163,9 +153,10 @@ function trap(stage: T.Object3D, atlas: T.Texture, rect: Box, i: number, finish:
     batch(panel);
     return { leaf, s, mat };
   });
-  return (a: number, emphasis: number, winning: boolean, hover: boolean, covered: boolean) => {
+  return (a: number, emphasis: number, winning: boolean, hover: boolean, covered: boolean, time: number) => {
+    fall(a, time);
     for (const { leaf, s, mat } of sides) {
-      leaf.rotation.y = -s * a * 1.476;
+      leaf.rotation.y = -s * a * 1.535;
       mat.uniforms.action.value.set(
         a,
         hover ? 1 : !winning ? emphasis * 0.49 : 0,
@@ -257,24 +248,29 @@ function bullion(scene: T.Scene, texture: T.Texture, finish: Varnish) {
   }
   const all = [coins, metal, bright, shadow];
   const dummy = new T.Object3D(),
+    projected = new T.Matrix4(),
     tint = new T.Color();
   return (frame: Frame, doors: Box[], tray?: Box) => {
     mirrored(frame, doors, tray);
     frame.coins.forEach((f, i) => {
-      const depth = 34 + f.layer * 5.61 + f.float * 133;
-      dummy.position.set(
+      const depth = 34 + f.layer * 20 + f.float * 133;
+      const shade = f.w * f.shade;
+      projected.makeScale(shade, shade * Math.max(0.31, Math.abs(Math.cos(f.tilt))), 1);
+      projected.multiply(dummy.matrix.makeRotationZ(f.angle));
+      projected.setPosition(
         f.x + 1.6 + f.float * 2,
         -f.y - f.w * (0.082 + f.float * 0.186),
         depth - f.w * 0.422,
       );
+      shadow.setMatrixAt(i, projected);
       dummy.scale.setScalar(f.w);
-      dummy.rotation.set(0, 0, f.angle);
-      dummy.updateMatrix();
-      shadow.setMatrixAt(i, dummy.matrix);
       dummy.position.set(f.x, -f.y, depth);
       dummy.rotation.set(f.tilt, f.face, f.angle);
+      // Both sides carry the same die. Present the struck face throughout
+      // the tumble instead of exposing the cylinder's unengraved cap.
+      if (Math.cos(f.tilt) * Math.cos(f.face) < 0) dummy.rotateY(Math.PI);
       dummy.updateMatrix();
-      tint.setScalar(f.shade);
+      tint.setScalar(f.shade * (1 - (f.occlusion ?? 0) * (1 - f.float)));
       for (const m of [coins, metal, bright]) {
         m.setMatrixAt(i, dummy.matrix);
         m.setColorAt(i, tint);
@@ -300,7 +296,7 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void, final = fal
   const matches = (a: Box | undefined, b: Box | undefined) =>
     a === b || !!(a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h);
   const camera = new T.OrthographicCamera(0, 1, 0, -1, 1, 5100);
-  camera.position.z = 2200;
+  camera.position.z = 2400;
   let ready = false,
     closed = false,
     missing = 2;
@@ -315,6 +311,9 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void, final = fal
     return map;
   };
   const atlas = load("./trappes.webp");
+  const lining = new T.CanvasTexture(shaftLining());
+  lining.colorSpace = T.SRGBColorSpace;
+  lining.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy());
   const shine = flash(scene);
   const title = calligraphy(scene);
   let places: Box[] = [],
@@ -348,6 +347,7 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void, final = fal
     mesh(palette, new T.PlaneGeometry(1, 1), finish.make(kind === "tray" ? finish.grain : atlas, kind));
   }
   const sample = studio();
+  mesh(palette, new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: lining }));
   sample.box(palette, "=#0e1321", 0, 0, 0, 1, 1, 1);
   sample.box(palette, "+#e4a449", 0, 0, 0, 1, 1, 1);
   const gl = r.getContext() as WebGL2RenderingContext;
@@ -382,7 +382,7 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void, final = fal
         stage.clear();
         places = pits;
         if (pits.length) title.prepare(pits.length === 2);
-        traps = pits.map((p, i) => trap(stage, atlas, p, i, finish));
+        traps = pits.map((p, i) => trap(stage, atlas, p, i, finish, lining));
         studs(stage, pits);
       }
       if (!matches(tray, bank)) {
@@ -417,7 +417,7 @@ export function lacquer(canvas: HTMLCanvasElement, wake: () => void, final = fal
         needsBuffer = false;
       }
       traps.forEach((update, i) =>
-        update(f.doors[i], f.emphasis, i === f.winning, i === f.hover, f.occupied?.[i] ?? false),
+        update(f.doors[i], f.emphasis, i === f.winning, i === f.hover, f.occupied?.[i] ?? false, f.time),
       );
       finish.light(f.focus ?? 0.46, f.time);
       apply(f, places, tray);

@@ -1,9 +1,11 @@
 import { reflection, sweep } from "../../lib/lighting";
 import { printCall } from "./edict";
+import { shaftLining, dust } from "./shaft";
 import type { Box, Draw } from "../../lib/placement";
 export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
   const ctx = canvas.getContext("2d")!;
   const title = printCall(ctx);
+  let lining: HTMLCanvasElement | undefined;
   const texture = new Image(),
     coin = new Image();
   texture.onload = wake;
@@ -58,7 +60,21 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
         rect(b, "#0e0a12", edge * 2 + 3);
         const w = b.w / 2 - edge * 1.72,
           h = b.h - edge * 3;
-        const t = Math.cos(frame.doors[i] * 1.47);
+        const opening = frame.doors[i];
+        const t = Math.cos(opening * 1.535);
+        if (opening > 0) {
+          const x = b.x + edge * 1.5,
+            y = b.y + edge * 1.5,
+            width = b.w - 3 * edge;
+          ctx.globalAlpha = 0.1 + 0.9 * opening;
+          ctx.drawImage((lining ??= shaftLining()), x, y, width, h);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = "#ffc06d";
+          dust(frame.time, i, (u, v, size) => {
+            const r = Math.min(3, h / 46) * size;
+            ctx.fillRect(x + u * width - 0.75 * r, y + v * h - 0.35 * r, 1.5 * r, 0.7 * r);
+          });
+        }
         const lacquer = gloss(b, frame.focus ?? 0.43);
         const tw = texture.naturalWidth / 4,
           th = texture.naturalHeight / 2;
@@ -82,6 +98,10 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
           }
           ctx.fillStyle = lacquer;
           ctx.fillRect(x, b.y + 1.5 * edge, w * t, h);
+          if (opening > 0) {
+            ctx.fillStyle = `rgba(4,2,8,${opening * 0.68})`;
+            ctx.fillRect(x, b.y + edge * 1.5, w * t, h);
+          }
           ctx.strokeStyle = "#af762f";
           ctx.strokeRect(x, b.y + 1.5 * edge, w * t, h);
           for (const y of [0.274, 0.726]) {
@@ -125,9 +145,11 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
       for (const c of frame.coins.slice().sort((a, b) => a.layer - b.layer)) {
         ctx.save();
         ctx.globalAlpha = c.shade;
-        ctx.translate(c.x, c.y);
-        ctx.rotate(-c.angle);
+        // The oval turns in its own plane before the whole coin pitches,
+        // in the same order used for picking and WebGL projection.
+        ctx.translate(c.x, c.y + 0.067 * c.w * Math.sin(c.tilt));
         ctx.scale(1, Math.max(0.15, Math.abs(Math.cos(c.tilt))));
+        ctx.rotate(-c.angle);
         ctx.shadowColor = "#140a08";
         ctx.shadowOffsetY = 3;
         ctx.shadowBlur = 3;
@@ -137,6 +159,10 @@ export function paper(canvas: HTMLCanvasElement, wake: () => void): Draw {
         ctx.fill();
         ctx.clip();
         if (coin.naturalWidth) ctx.drawImage(coin, -c.w * 0.573, -c.w * 0.867, c.w * 1.146, c.w * 1.734);
+        if (c.occlusion) {
+          ctx.fillStyle = "rgba(53,16,2," + c.occlusion * 0.65 * (1 - c.float) + ")";
+          ctx.fillRect(-c.w, -c.w, c.w * 2, c.w * 2);
+        }
         const dx = c.x / logicalWidth - glint;
         if (Math.abs(dx) < 0.082) {
           ctx.fillStyle = "rgba(255,235,136," + 0.353 * (1 - Math.abs(dx) / 0.082) + ")";

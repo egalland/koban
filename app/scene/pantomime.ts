@@ -60,21 +60,21 @@ export function expression(prop: Prop | undefined, age: number, seconds?: number
     clap,
     snap,
     yaw:
-      0.317 * (gesture("oni") + gesture("kabuto")) -
+      0.04 * (gesture("oni") + gesture("kabuto")) -
       0.246 * gesture("katana") -
       0.281 * gesture("kunai") +
       -focus * 0.321 -
       0.171 * lift -
-      0.318 * consult -
+      0.145 * consult -
       0.061 * following +
       0.151 * sweep +
-      0.329 * present * picture +
-      0.336 * glass -
+      0.115 * present * picture +
+      0.012 * glass -
       0.144 * cup +
-      0.195 * stroke -
+      0.086 * stroke -
       0.323 * flap -
       0.265 * signal +
-      0.831 * follow -
+      0.515 * follow -
       0.11 * clap,
     pitch:
       0.253 * gesture("kabuto") +

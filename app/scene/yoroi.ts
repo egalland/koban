@@ -235,7 +235,7 @@ export function armor(p: T.Object3D) {
   const throatLine: Surface = (u, v) => {
     const a = (u - 0.5) * Math.PI * 1.38;
     return [
-      0.121 + (0.583 + 0.081 * v) * Math.sin(a),
+      0.025 * v + (0.583 + 0.081 * v) * Math.sin(a),
       -0.346 - v * 1.347 + 0.088 * (u - 0.5),
       -0.144 + (0.657 + 0.061 * v) * Math.cos(a),
     ];

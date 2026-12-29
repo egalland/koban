@@ -163,7 +163,7 @@ dialog.greenroom {
   pointer-events: none;
 }
 .turntable .arriving {
-  background: url(/genzo-debout.webp?v=11) center / contain no-repeat;
+  background: url(/genzo-debout.webp?v=19) center / contain no-repeat;
 }
 .turntable canvas[data-ready] + .arriving {
   display: none;
@@ -171,7 +171,7 @@ dialog.greenroom {
 .printed {
   height: min(100cqh, 104.13cqw);
   aspect-ratio: 484/504;
-  background: url(/genzo-profil.webp?v=11) 0 0/800% 600% no-repeat;
+  background: url(/genzo-profil.webp?v=19) 0 0/800% 600% no-repeat;
   position: absolute;
   left: 50%;
   top: 50%;

@@ -14,6 +14,7 @@ import { mane } from "./mane";
 import { armor } from "./yoroi";
 import { drape } from "./drape";
 import { carousel, span } from "../../lib/stagecraft";
+import { twirl } from "./moustache";
 import { grooming } from "./grooming";
 import { business } from "./pickup";
 import { expression } from "./pantomime";
@@ -24,6 +25,7 @@ export type Expression = Stage & {
   tx: number;
   ty: number;
   showAge?: number;
+  twirlAge?: number;
   transfer?: number;
   wings?: number;
 };
@@ -57,8 +59,8 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
   const actor = group(p);
   actor.userData.compact = compact;
   const body = group(actor);
-  const head = group(body, 0.114, 0.072, 0.022);
-  head.rotation.set(-0.164, -0.46, 0.241, "ZXY");
+  const head = group(body, 0, 0.072, 0.022);
+  head.rotation.set(-0.066, 0, 0, "ZXY");
   head.scale.set(1.026, 0.993, 1.012);
   complexion(head);
   const eyes = [eye(head, -1), eye(head, 1)];
@@ -127,6 +129,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
   batch(actor);
   const scatter = petals(actor);
   const styleBeard = grooming();
+  const styleTip = twirl();
   const fabric = drape(
     breeze,
     nape,
@@ -137,6 +140,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     anatomy.arms[0].fore,
     anatomy.arms[1].fore,
     styleBeard.pose,
+    styleTip.pose,
   );
   let perform = gestures(seed);
   const marks = carousel();
@@ -148,6 +152,8 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     head,
     goatee,
     styleBeard.pose,
+    whiskers,
+    styleTip.pose,
     {
       arm,
       wrist,
@@ -239,6 +245,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
       state.transfer !== undefined ? marks("beard", state.transfer, true) : marks(prop, showAge, lobby);
     const act = expression(prop, route.age, movement.reading, movement.sip, movement.scan);
     const brush = styleBeard(prop === "beard" ? route.age : 0);
+    const curl = styleTip(quiet || prop ? 0 : (state.twirlAge ?? movement.twirlAge ?? 0));
     const {
       quip: q,
       turn: chinTurn,
@@ -249,7 +256,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
       air,
     } = live(time, dt, state, prop ? 1 : flight.attention + look + roll);
     const free = prop ? 1 - act.cue.show : 1 - flight.attention;
-    const cheek = 0.384 * brush.spark + q.grin * free + Math.max(0, play.smile) * 0.71;
+    const cheek = 0.87 * curl.smile + 0.384 * brush.spark + q.grin * free + Math.max(0, play.smile) * 0.71;
     const liftCoin = q.wave * (prop ? 0 : free) * (1 - roll);
     const lean = movement.lean + act.lean + easeIn * 0.246 - 0.225 * q.startle * free;
     const mix = (a: number, b: number, s: number) => (quiet ? b : a + (b - a) * (1 - Math.exp(-dt * s)));
@@ -303,10 +310,10 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
           : 0;
     const turn = quiet
       ? 0
-      : Math.sin(t * 0.782) * 0.04 -
-        0.168 * chinTurn +
+      : Math.sin(t * 0.782) * 0.021 -
+        0.106 * chinTurn +
         q.yaw * free +
-        tx * 0.146 * (1 - act.glass) +
+        tx * 0.088 * (1 - act.glass) +
         loss * 0.279 +
         doubt * 0.134 * pulse +
         0.035 * at("choice") * pulse;
@@ -342,36 +349,39 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
         0.037 * mirth * emphasis,
       11,
     );
-    head.position.x = mix(head.position.x, 0.114 + 0.058 * cover - 0.056 * whisper + 0.064 * lean, 8.9);
+    head.position.x = mix(head.position.x, 0.037 * cover - 0.034 * whisper + 0.041 * lean, 8.9);
+    // The question sits to his right on screen. Rest over the collar and
+    // glance towards the words, leaving the full turn for the prop stand.
+    const readingLine = !prop && (state.phase === "think" || state.phase === "theme");
+    const textLook = readingLine ? 0.07 + 0.086 * motion : 0;
     head.rotation.y = mix(
       head.rotation.y,
-      -0.405 -
-        0.106 * focus +
-        0.108 * motion +
+      textLook +
+        0.058 * curl.study -
+        0.076 * curl.smile +
         turn +
-        0.04 * beat +
-        (ending ? 0.365 : 0.164) * play.active +
-        0.219 * play.aim +
-        0.101 * play.weight +
-        0.342 * cover -
+        0.027 * beat +
+        0.139 * play.aim +
+        0.069 * play.weight +
+        0.038 * cover -
         0.122 * showCoin +
-        0.111 * listen +
-        0.1 * hurry +
-        look * (0.176 + 0.367 * aim) -
+        0.052 * listen +
+        0.04 * hurry +
+        look * (-0.155 + 0.486 * aim) -
         0.305 * glance +
         act.yaw +
-        0.169 * brush.spark -
+        0.082 * brush.spark -
         0.214 * route.watch +
         0.243 * (route.tool === "kabuto" ? route.watch : 0),
       7,
     );
     head.rotation.x = mix(
       head.rotation.x,
-      -0.132 +
+      -0.066 +
         (quiet ? 0 : ty * 0.078) +
         beat * 0.033 +
         nod * 0.166 -
-        0.069 * focus +
+        0.029 * focus +
         0.016 * Math.sin(t * 1.28) +
         0.227 * salute +
         0.131 * doubt -
@@ -398,23 +408,20 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     );
     head.rotation.z = mix(
       head.rotation.z,
-      0.17 +
-        0.037 * Math.sin(t * 0.889) +
-        0.028 * beat +
-        focus * 0.113 -
-        0.069 * motion -
-        0.261 * cover +
-        0.131 * listen +
-        0.084 * wit -
-        0.145 * surprise -
-        0.06 * mirth -
-        0.122 * lean +
-        0.077 * easeIn -
-        0.065 * chinTurn +
-        q.roll * free +
-        play.tilt -
-        0.128 * play.active +
-        act.tilt,
+      -0.82 * body.rotation.z +
+        0.008 * Math.sin(t * 0.889) +
+        0.013 * beat -
+        0.11 * cover +
+        0.058 * listen +
+        0.047 * wit -
+        0.087 * surprise -
+        0.032 * mirth -
+        0.043 * lean +
+        0.025 * easeIn -
+        0.024 * chinTurn +
+        0.77 * q.roll * free +
+        0.76 * play.tilt +
+        0.69 * act.tilt,
       5,
     );
     const gust = quiet
@@ -457,7 +464,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     );
     whiskers.position.y = -0.322 + 0.042 * act.cup + (height - 0.315) * 0.024;
     whiskers.rotation.z =
-      beat * 0.028 + mirth * emphasis * 0.042 + 0.023 * lag + 0.046 * cheek + 0.061 * play.tilt;
+      beat * 0.008 + mirth * emphasis * 0.015 + 0.005 * lag + 0.018 * play.tilt;
     jaw.position.y = -0.683 - (height - 0.315) * 0.097;
     goatee.rotation.x = mix(
       goatee.rotation.x,
@@ -498,6 +505,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
           0.18 * cheek +
           wink +
           act.shut +
+          0.86 * curl.blink +
           play.blink +
           (i === 0 ? play.wink : 0) +
           (i === 1 ? 0.71 * act.glass : 0),
@@ -519,7 +527,9 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
             0.53,
             1.15,
           ),
-        -0.079 * head.rotation.y +
+        -0.059 * head.rotation.y +
+          0.24 * textLook +
+          0.052 * curl.study +
           (quiet ? 0 : tx * 0.038) -
           0.064 * showCoin +
           0.023 * whisper +
@@ -540,7 +550,8 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
           0.055 * flight.height -
           0.014 * roll +
           -0.029 * vision -
-          0.042 * q.look * free +
+          0.042 * q.look * free -
+          0.023 * curl.study +
           act.gazeY -
           0.022 * depth * carrier -
           0.048 * play.below +
@@ -549,7 +560,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
       const brow = brows[i];
       brow.position.y =
         0.23 +
-        s * 0.024 +
+        s * 0.004 +
         0.009 * Math.sin(t * 1.391 + s) +
         beat * 0.022 +
         (height - 0.315) * 0.019 +
@@ -569,6 +580,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
         (i ? 0.097 : -0.018) * q.eyebrow +
         (i ? 0.05 : -0.012) * squint +
         0.033 * Math.abs(chinTurn) +
+        curl.smile * (i ? 0.079 : -0.009) +
         brush.spark * (i ? 0.128 : -0.018) +
         act.raised * (i ? 0.49 : 1.04) +
         play.brow * (i ? 0.103 : 0.069) +
@@ -690,7 +702,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     }
     // Keep the free forearm on its own side. A relaxed fist can cover
     // a cough or rest below the chin. Nothing points at the answers.
-    const raise = Math.max(brush.weight, bend);
+    const raise = Math.max(brush.weight, curl.weight, bend);
     fist.visible = true;
     palm.rotation.set(0, 0, 0);
     knuckle.rotation.set(0, 0, 0);
@@ -783,15 +795,17 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
       waiting: movement.waiting,
       reading: movement.reading !== undefined,
       action:
-        act.cup > 0.75
-          ? "sip"
-          : movement.scan !== undefined && movement.scan < 1
-            ? "read"
-            : prop === "clap" && (act.cue.reading?.slate ?? 0) > 0.54
-              ? "lift-clap"
-              : prop && route.t >= 2.8
-                ? "show"
-                : "",
+        curl.weight > 0.01
+          ? "twirl"
+          : act.cup > 0.75
+            ? "sip"
+            : movement.scan !== undefined && movement.scan < 1
+              ? "read"
+              : prop === "clap" && (act.cue.reading?.slate ?? 0) > 0.54
+                ? "lift-clap"
+                : prop && route.t >= 2.8
+                  ? "show"
+                  : "",
       verdictTime: time - age,
       hostEnding: isEnding(ending),
       present: play.active,
@@ -810,6 +824,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     grip,
     goatee,
     brush: styleBeard.pose,
+    curl: styleTip.pose,
     drives: props.drives,
   };
 }

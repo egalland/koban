@@ -6,6 +6,7 @@ import {
   props,
   programme,
   wagerScene,
+  moustacheBeat,
   continuing,
   asideDelay,
   asideFor,
@@ -120,6 +121,8 @@ export function gestures(seed = Math.random()) {
     sipAt = Infinity,
     sip = 0;
   let prior: readonly number[] | undefined;
+  let twirlAt = Infinity,
+    twirlStart = -50;
   let handled = 0,
     lastSpoken = -20,
     surprise = 0,
@@ -166,6 +169,12 @@ export function gestures(seed = Math.random()) {
       // can carry a gesture over, including on a newly connected screen.
       const carry = current === "bet" && episode ? continuing(episode) : undefined;
       plan = inPlay && episode ? (current === "bet" ? wagerScene(episode) : programme(episode)) : undefined;
+      // Leave space between the coin toss and the first visit to the stand.
+      twirlAt = home
+        ? time + (seed > 0.62 ? 4.14 : 18.5 + 6 * seed)
+        : current === "bet" && episode
+          ? time - (episode.elapsed ?? 0) + moustacheBeat(episode, plan)
+          : Infinity;
       // Only a gesture actually played by this actor may trigger a line.
       remark = undefined;
       if (carry && episode) {
@@ -415,6 +424,32 @@ export function gestures(seed = Math.random()) {
       if (cross(0.338)) state.onSound("coin", 0.36, 1 + 0.034 * Math.sin(n));
       if (cross(1.09)) state.onSound("catch", 0.215, 0.94);
     }
+    // The free hand gets a single short gesture in a quiet moment.
+    // Reactions and players picking up coins have first claim on his attention.
+    if (time >= twirlAt) {
+      const room = home
+        ? nextSketch - time > 3.28 && next - time > 3.26 && time - rollAt > 1.44
+        : !plan || key === played;
+      const available =
+        !quiet &&
+        !state.exhibition &&
+        !prop &&
+        !hand &&
+        !state.taunt &&
+        !state.rehearsal &&
+        time - launch > 1.86 &&
+        time - lastSpoken > 0.48 &&
+        time > watchUntil + 0.31;
+      if (available && room && time - twirlAt < 1.6) {
+        twirlStart = time;
+        rollNext = Math.max(rollNext, time + 3.51);
+        twirlAt = home ? time + 39 + 14 * seed : Infinity;
+      } else if (time - twirlAt >= 1.6) {
+        twirlAt = home ? time + 4.22 + seed : Infinity;
+      }
+    }
+    if (quiet || prop || reset || (!home && current !== "bet" && current !== "suspense")) twirlStart = -50;
+    const twirlAge = time - twirlStart;
     const flight = toss(tossAge);
     const settle = Math.min(prop ? time - began : 10, time - launch);
     const turn = settle < 1.86 ? 1 - smooth(settle / 0.225) : 1;
@@ -439,6 +474,7 @@ export function gestures(seed = Math.random()) {
       depth,
       weight,
       tossAge: time - launch,
+      twirlAge: twirlAge >= 0 && twirlAge < 3.13 ? twirlAge : undefined,
       roll,
       aim,
       glance,

@@ -127,6 +127,7 @@ export function Presenter({
       approach = new Image(),
       leave = new Image(),
       life = new Image(),
+      curl = new Image(),
       finale = new Image();
     finale.onload = () => {
       el.dataset.finale = "true";
@@ -146,13 +147,14 @@ export function Presenter({
     life.onload = () => {
       el.dataset.life = "true";
     };
-    base.src = "./genzo-poses.webp?v=11";
+    base.src = "./genzo-poses.webp?v=19";
     const loadExtra = () => {
-      if (!reduced.matches && !finale.src) finale.src = "./genzo-verdict.webp?v=11";
-      if (!reduced.matches && !extra.src) extra.src = "./genzo-gestes.webp?v=11";
-      if (!reduced.matches && !approach.src) approach.src = "./genzo-approche.webp?v=11";
-      if (!reduced.matches && !leave.src) leave.src = "./genzo-retour.webp?v=11";
-      if (!reduced.matches && !life.src) life.src = "./genzo-vivant.webp?v=11";
+      if (!reduced.matches && !finale.src) finale.src = "./genzo-verdict.webp?v=19";
+      if (!reduced.matches && !extra.src) extra.src = "./genzo-gestes.webp?v=19";
+      if (!reduced.matches && !approach.src) approach.src = "./genzo-approche.webp?v=19";
+      if (!reduced.matches && !leave.src) leave.src = "./genzo-retour.webp?v=19";
+      if (!reduced.matches && !curl.src) curl.src = "./genzo-moustache.webp?v=19";
+      if (!reduced.matches && !life.src) life.src = "./genzo-vivant.webp?v=19";
     };
     loadExtra();
     reduced.addEventListener("change", loadExtra);
@@ -192,7 +194,7 @@ export function Presenter({
       // visible until it has loaded, including on a slow connection.
       if (movement.reading !== undefined && movement.prop && detail.dataset.tool !== movement.prop) {
         detail.dataset.tool = movement.prop;
-        detail.src = "./lecture/" + movement.prop + ".webp?v=15";
+        detail.src = "./lecture/" + movement.prop + ".webp?v=19";
       }
       const close =
         detail.complete && detail.naturalWidth && movement.prop === detail.dataset.tool
@@ -222,6 +224,21 @@ export function Presenter({
           ? sample(seconds, direction.taunt, direction.talking, speakingPose)
           : undefined;
       const breathing = coin && breath !== undefined && breath < 36 ? breath + 120 : breath;
+      const twirl = movement.twirlAge !== undefined && movement.twirlAge > 0.125 &&
+        curl.complete && curl.naturalWidth && !direction.taunt && !direction.talking
+        ? (coin ? 12 : 0) + Math.min(11, Math.round(movement.twirlAge * 4) - 1) : undefined;
+      el.classList.toggle("twirl", twirl !== undefined);
+      if (twirl !== undefined) {
+        if (last !== 2000 + twirl) {
+          page.print(undefined, undefined);
+          lastPage = undefined;
+          last = 2000 + twirl;
+          el.classList.remove("reading", "gesture", "approach", "returning", "alive", "finale");
+          el.style.backgroundImage = "";
+          el.style.backgroundPosition = ((twirl % 12) * 100) / 11 + "% " + (coin ? 100 : 0) + "%";
+        }
+        return;
+      }
       const frame = verdict ?? close ?? index ?? breathing ?? pose + (coin ? 0 : 20);
       const key =
         frame +

@@ -187,6 +187,14 @@ export function wagerScene(e: Episode): Interlude | undefined {
   const room = carry ? Math.max(0, 12.12 + carry.delay - (e.readFor ?? 0)) : 0;
   return { prop, phase: "bet", delay: Math.max(delay, room) };
 }
+// A silent bit of business in the gap between the wagers. Use the same
+// draw for the whole room, independently of the answer and prop choices.
+export function moustacheBeat(e: Episode, plan?: Interlude) {
+  if (!ready(e) || e.n === 8 || plan?.prop === "beard" || programme(e)?.prop === "beard") return Infinity;
+  if (draw(e, "moustache") >= 0.35) return Infinity;
+  return (plan ? plan.delay + 12.45 : 4.15) + 2.45 * draw(e, "boucle");
+}
+
 export function roundActs(board: Board): Prop[] {
   const e = episodeOf(board);
   return [programme(e)?.prop, wagerScene(e)?.prop].filter((p): p is Prop => p !== undefined);

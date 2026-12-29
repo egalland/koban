@@ -1,4 +1,5 @@
 import type { Board, Person, Point, Piece } from "./types.ts";
+import { handful } from "./heap.ts";
 export const GRIP_MS = 7200;
 export const validSize = (n: number) => [1, 5, 10, 50].includes(n);
 export const validZone = (g: Board, n: number) => Number.isInteger(n) && n >= -1 && n < g.piles.length;
@@ -21,6 +22,15 @@ export function hydrate(g: Board) {
   }
   if (!g.hands) {
     g.hands = [];
+    changed = true;
+  }
+  if (g.pieces.some((p) => p.zone >= 0 && !p.heap)) {
+    for (const zone of g.piles.keys()) {
+      const floor = g.pieces.flatMap((p) => (p.zone === zone && p.heap ? [p.heap] : []));
+      g.pieces.forEach((p, id) => {
+        if (p.zone === zone && !p.heap) p.heap = handful(g.round, zone, floor, p.slot)(id);
+      });
+    }
     changed = true;
   }
   if (typeof g.fixed !== "boolean") g.fixed = false;
@@ -52,6 +62,15 @@ export function pickCoins(g: Board, from: number, size: number, id?: number) {
   if (id !== undefined && !ids.includes(id)) return [];
   const piece = g.pieces[id ?? ids[0]];
   if (!piece) return [];
+  if (piece.heap) {
+    const [x, y] = piece.heap;
+    const score = (other: number) => {
+      if (other === id) return -1;
+      const [u, v, order] = g.pieces[other].heap!;
+      return id === undefined ? -order : ((u - x) * 2.2) ** 2 + (v - y) ** 2;
+    };
+    return ids.sort((a, b) => score(a) - score(b)).slice(0, g.n === 8 ? g.total : size);
+  }
   const order = (other: number) => {
     const p = g.pieces[other];
     if (other === id) return -100;
@@ -67,13 +86,25 @@ export function pickCoins(g: Board, from: number, size: number, id?: number) {
 function defaultSlot(i: number) {
   return [7, 6, 8, 2, 12, 1, 3, 11, 13, 5, 9, 0, 4, 10, 14][Math.floor(i / 5) % slots];
 }
-export function settle(g: Board, ids: number[], to: number, slot?: number) {
+export function settle(g: Board, ids: number[], to: number, slot?: number, point?: Point | null) {
   // Compute an entire replacement before committing. A rejected drop never
   // removes money from either the original position or a player's hand.
   const next = g.pieces.slice();
   const taken = new Set(ids);
   let count = next.reduce((n, p, i) => n + (p.zone === to && !taken.has(i) ? 1 : 0), 0);
   const start = slot !== undefined && Number.isInteger(slot) && slot >= 0 && slot < slots ? slot : -1;
+  const land =
+    to < 0
+      ? null
+      : handful(
+          g.round,
+          to,
+          next.flatMap((p, id) => (p.zone === to && p.heap && !taken.has(id) ? [p.heap] : [])),
+          start,
+          point,
+        );
+  // Keep the old 15-sector address for open tabs from before the update.
+  // It no longer limits the shape, height or location of the actual heap.
   const cells = Array.from({ length: slots }, (_, i) => i);
   if (start >= 0) {
     const dist = (i: number) =>
@@ -93,7 +124,7 @@ export function settle(g: Board, ids: number[], to: number, slot?: number) {
         stack[chosen]++;
       }
     }
-    next[id] = { zone: to, slot: to < 0 ? Math.floor(id / 5) : cell };
+    next[id] = land ? { zone: to, slot: cell, heap: land(id) } : { zone: -1, slot: Math.floor(id / 5) };
   }
   const piles = g.piles.map(() => 0);
   for (const piece of next) if (piece.zone >= 0) piles[piece.zone]++;

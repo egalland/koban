@@ -297,7 +297,7 @@ export function play(g: Hidden, people: Person[], p: Person, c: Command, t: numb
     }
   } else return "Commande inconnue.";
   if (g.n === 8 && ids.length !== g.total) return "La finale se joue en une seule mise.";
-  const error = settle(g, ids, to, c.slot);
+  const error = settle(g, ids, to, c.slot, action === "drop" ? pointOf(c.point) : null);
   if (error) return error;
   if (source !== to) {
     const hands = (g.placements ??= {});

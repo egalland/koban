@@ -21,6 +21,8 @@ Sur GitHub Pages, tu joues en invité et tu peux consulter le classement public.
 
 ## Genzō en 3D
 
+Genzō garde la tête droite face aux joueurs. Il jette un coup d’œil vers la question, puis suit les mises. Dans un moment calme, il lui arrive de pincer sa moustache, d’en tirer la pointe et de la laisser rebondir. Il retrouve vite son sérieux.
+
 À l’accueil et au salon, Genzō joue avec son kōban. Il le range quand la partie commence. Le cadrage suit automatiquement sa main sur la table en laque, puis revient à son visage.
 
 Regarde les petites vagues sur les épaulières et le fil doré qui borde les plaques. À la lumière des lanternes, les cordons de soie rouge prennent un reflet plus doux que la laque. Quand Genzō tire son katana, un éclat court sur la partie visible de l’acier.
@@ -51,6 +53,8 @@ Dans les réglages de l’accueil, **Écouter un extrait** enchaîne deux thème
 
 Au coucher du soleil, Genzō entre sur un plateau indigo. Les lanternes font ressortir les reliefs de son armure, des cheveux et de la barbe. Les trappes misées portent un médaillon rouge et un filet d’or. Sur la laque, la lumière suit la main et le reflet des pièces s’arrête au bord de chaque battant.
 
+Les trappes ouvertes révèlent un puits aux parois de bois. Les pièces dégringolent vers le même point de fuite que les poutres et les lanternes, puis disparaissent dans le noir.
+
 La lumière baisse pendant le suspense. Au verdict, elle revient selon la part du trésor sauvée. Elle ne donne aucun indice sur la bonne réponse avant l’ouverture des trappes. Les questions, le chronomètre et les montants restent hors du traitement de l’image.
 
 Dès le vote, le navigateur prépare les matériaux en arrière-plan. Si tu mises immédiatement, le plateau dessiné prend tes pièces et la 3D reprend leur position, même en cours de glissement.
@@ -69,6 +73,8 @@ Le trophée de l’accueil ouvre **Mes scores**. Tu y retrouves tes victoires, t
 ## Prendre les pièces
 
 Le plateau présente 50 pièces de 5 000 kōbans. Utilise le sélecteur pour prendre une pièce, cinq, dix ou tout l’or disponible à cet endroit. La sélection est personnelle.
+
+La réserve est rangée par groupes de cinq. Sur les trappes, les pièces forment un tas irrégulier là où tu les lâches. Tu peux reprendre les pièces du dessus ou former plusieurs petits tas sur le même battant. Chaque joueur retrouve leur disposition après une reconnexion, y compris sur un écran de taille différente.
 
 - À la souris, maintiens le bouton gauche sur une pièce. Au doigt, touche-la et fais-la glisser. Relâche sur la trappe ou la réponse choisie.
 - Reprends une pile pour la déplacer vers une autre trappe ou la réserve. Tu peux aussi la repositionner sur la même trappe.
@@ -134,7 +140,7 @@ Les deux dernières commandes utilisent le serveur local en marche. Adapte le po
 - `lib/observer.ts` tient compte des changements de trappe acceptés par le serveur, y compris ceux qui passent par la réserve. Le salon reçoit la même réplique et le même événement. Chaque situation a droit à un seul tirage par question. Pendant les mises, Genzō intervient au maximum une fois par question et trois fois par partie, avec au moins 15 secondes entre deux interventions. Le tapis obligatoire de la finale ne déclenche aucune pique.
 - `lib/curtain.ts` distingue 16 situations à l’ouverture des trappes. Le serveur choisit une seule fois la réplique, son intensité et la trappe à suivre. L’attribution des pièces repose sur le dernier changement de trappe confirmé. Les identifiants de dépôt restent côté serveur et sont effacés au résultat. Le personnage reçoit seulement des places relatives. Une pique récente ou deux verdicts commentés à la suite lui font marquer une pause dans ses apartés. La réaction physique suit chaque verdict. La fin de partie dispose de ses propres répliques.
 - `lib/coins.ts` réserve les identifiants des pièces en main et contrôle les dépôts. Une prise se libère au dépôt, à l’annulation, à la reconnexion, au départ, au gong ou après 7,2 secondes sans renouvellement.
-- `app/scene/` construit le présentateur, les mains articulées, l’armure, le kōban gravé, le paravent, les lanternes, les trappes et les pièces en géométrie 3D. Sur les appareils sans WebGL 2, le plateau utilise Canvas 2D et Genzō utilise 1 068 poses rendues à partir de son modèle. Les préférences de réduction des animations sont respectées.
+- `app/scene/` construit le présentateur, les mains articulées, l’armure, le kōban gravé, le paravent, les lanternes, les trappes et les pièces en géométrie 3D. Sur les appareils sans WebGL 2, le plateau utilise Canvas 2D et Genzō utilise des planches de poses rendues à partir de son modèle 3D. Les préférences de réduction des animations sont respectées.
 - `lib/narrator.ts` joue les répliques par Web Audio. `lib/tempo.ts` règle le débit par chevauchement de segments audio (WSOLA), ce qui préserve la hauteur de la voix. En cas de coupure, le lecteur retente le chargement avant de signaler une erreur. La voix de l’appareil s’utilise sur demande ou en l’absence de contexte Web Audio.
 - Le serveur garde temporairement les pseudos, les mises, les dernières positions des curseurs et l’état du salon. Quitter avec le dernier joueur supprime le salon. Les salons sans activité sortent de la liste en moins d’une minute, expirent après une heure et sont purgés lors des créations suivantes.
 

@@ -13,7 +13,7 @@ export function eye(p: T.Object3D, side: number) {
   for (let i = 0; i <= N; i++) {
     const t = (i / N) * 2 - 1;
     const x = (0.362 + t * 0.202) * side,
-      y = 0.051 + 0.033 * t + 0.008 * side;
+      y = 0.051 + 0.033 * t;
     const z = front(x, y) + 0.015 + 0.072 * (1 - t * t);
     for (let j = 0; j <= 8; j++) {
       pts.push(x, y, z);
@@ -48,7 +48,7 @@ export function eye(p: T.Object3D, side: number) {
        vec3 pos=position;
        pos.y+=y;
        pos.z+=.018*h*(1.-v*v)+.012*rim*h;
-       rel=vec2(pos.x-.362*side,pos.y-.064-.008*side);
+       rel=vec2(pos.x-.362*side,pos.y-.064);
        lid=vec2(u,v);
        gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
     }`,
@@ -86,13 +86,13 @@ export function eye(p: T.Object3D, side: number) {
   mesh.userData.live = true;
   p.add(mesh);
   return (openness: number, x: number, y: number) => {
-    uniforms.gaze.value.set(x - side * 0.019, y);
+    uniforms.gaze.value.set(x - side * 0.007, y);
     uniforms.aperture.value = openness;
   };
 }
 
 // Cross-sections of the smile from the lower lip to the moustache. The same
-// articulation works for a crooked grin, a rounded vowel and closed lips.
+// articulation works for a level smile, a rounded vowel and closed lips.
 export function mouth(p: T.Object3D) {
   const N = 36;
   const pts: number[] = [],
@@ -127,7 +127,7 @@ export function mouth(p: T.Object3D) {
     base+=vec3(.196,.18,.146)*smoothstep(1.03,1.7,v)*(1.-smoothstep(1.66,2.,v))*smoothstep(.51,.91,mid);
     base=mix(base,vec3(.306,.118,.074),smoothstep(1.9,2.77,v));
     vec3 gum=vec3(.103,.047,.049);
-    float tongue=1.-smoothstep(4.05,4.84,v+.98*abs(u+.09));
+    float tongue=1.-smoothstep(4.05,4.84,v+.98*abs(u));
     gum=mix(gum,vec3(.664,.237,.152),tongue*smoothstep(3.,3.83,v)*smoothstep(.17,.48,mid));
     float tooth=smoothstep(5.41,5.69,v-.76*abs(u))*(1.-smoothstep(6.76,7.36,v));
     gum=mix(gum,mix(vec3(.48,.262,.154),vec3(1.,.909,.731),mid*.83+.17),tooth*teeth*smoothstep(.12,.38,mid));
@@ -157,8 +157,8 @@ export function mouth(p: T.Object3D) {
       const t = (i / N) * 2 - 1,
         e = Math.pow(Math.max(0.00002, 1 - t * t), 0.771);
       const x = t * (0.192 + width * 0.135 + wide * 0.04 + 0.013 * mood);
-      const slope = 0.036 + 0.016 * wide + 0.019 * mood - 0.072 * clamp(-mood);
-      const seam = -0.48 + slope * t * t + 0.021 * t - 0.006 * Math.sin(t * 5) - 0.008 * open;
+      const slope = 0.009 + 0.009 * wide + 0.049 * mood - 0.025 * clamp(-mood);
+      const seam = -0.48 + slope * t * t - 0.008 * open;
       const gap = (0.001 + 0.17 * open + 0.005 * wide * clamp((height - 0.14) * 6)) * e;
       const top = seam + gap * 0.246;
       const floor = top - gap;

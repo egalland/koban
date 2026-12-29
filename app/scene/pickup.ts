@@ -1,6 +1,7 @@
 import { armBeat } from "../../lib/hosting";
 import type { Curtain } from "../../lib/curtain";
 import * as T from "three";
+import type { Twirl } from "./moustache";
 import type { BeardCue } from "./grooming";
 import { heel, wristBasis, wristPath, type Grip, type ShapeHand, type Side } from "./prehension";
 import { seat, type Cue } from "./regalia";
@@ -34,6 +35,8 @@ export function business(
   head: T.Group,
   beard: T.Group,
   comb: BeardCue,
+  whiskers: T.Group,
+  curl: Twirl,
   h: PlayersHands,
   kit: Fabrics,
 ) {
@@ -250,6 +253,17 @@ export function business(
     brush.sub(pin.set(0, 0.209, 0.037).applyQuaternion(trace));
     toolHand(1, brush, trace, weight, 1 - touch, "pinch", Math.sin(Math.PI * weight) * 0.842);
   }
+  function twirlTip() {
+    const { grip, roll, weight, touch, flick } = curl;
+    brush.copy(grip);
+    whiskers.localToWorld(brush);
+    actor.worldToLocal(brush);
+    trace.setFromEuler(
+      euler.set(-0.74 - 0.205 * roll, -1.32 + 0.215 * flick, 0.119 - 0.405 * roll + 0.108 * flick, "YXZ"),
+    );
+    brush.sub(pin.set(0, 0.209, 0.037).applyQuaternion(trace));
+    toolHand(1, brush, trace, weight, 1 - touch, "pinch", Math.sin(Math.PI * weight) * 0.91);
+  }
   const loose = v(),
     rel = q(),
     showPalm = q();
@@ -400,6 +414,7 @@ export function business(
       }
     }
     if (prop === "beard") combBeard();
+    else if (!prop && curl.weight > 0) twirlTip();
     // Landing and steam are sampled after the final hand and cup transforms.
     if (prop === "butterfly") stage.fly(m.age, cue, h.finger);
     if (resting) mount();

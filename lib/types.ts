@@ -13,7 +13,9 @@ export type Hand = {
   expires: number;
   point: Point;
 };
-export type Piece = { zone: number; slot: number };
+// Table-relative coordinates and arrival order survive a reconnect or a resize.
+// The numbered slot remains available to older clients and the reserve.
+export type Piece = { zone: number; slot: number; heap?: [x: number, y: number, order: number] };
 export type Pointer = Point & { player: string; at: number };
 export type Session = { room: string; key: string };
 export type Listing = { id: string; title: string; count: number; locked: boolean; phase: Phase };

@@ -87,15 +87,13 @@ function brow(p: T.Object3D, f: Fibres, s: number) {
   return b;
 }
 
-// The two ends of the moustache follow different arcs. Keep the centre
+// Mirror the curl about the centre of the upper lip. Keep the centre
 // narrow so the lips and the top row of teeth are visible during speech.
 function moustache(p: T.Object3D, f: Fibres) {
   const { R, lock, wisp } = f;
   for (const s of [-1, 1]) {
     const path = (line: XYZ[]) =>
-      line.map(
-        ([x, y, z]) => [s * x, y + 0.309 + (s === -1 ? -0.083 * x * x : 0.028 * x * x), z - 0.939] as XYZ,
-      );
+      line.map(([x, y, z]) => [s * x, y + 0.309 + 0.021 * x * x, z - 0.939] as XYZ);
     lock(
       p,
       path([
