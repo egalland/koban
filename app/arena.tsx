@@ -30,6 +30,7 @@ import {
 import { letters, amount, colors, CAP, ended, type View, type Board } from "@/lib/types";
 import { rally } from "@/lib/opening";
 import { episodeOf } from "@/lib/interlude";
+import { Victory, History, useVictory } from "./victory";
 import { Presenter } from "./presenter";
 import { useGold } from "./use-gold";
 import type { useRoom, useVoice } from "@/lib/client";
@@ -185,6 +186,8 @@ export default function Arena({
     solo = v.solo;
   const { carrying, unit, select, left, pointer, canvas, move, grab, bindings, holding, drag, prevent } =
     useGold(room, notify);
+  const victory = useVictory(v);
+  const winning = g.phase === "end" && g.won > 0;
   const active = g.phase === "bet",
     done = ended(g.phase),
     think = g.phase === "think";
@@ -205,7 +208,8 @@ export default function Arena({
   const kept = done ? g.piles[g.correct] : 0;
   const lost = g.total - kept;
   const fall = lost - left;
-  const aside = voice.taunt?.text || voice.objectLine || (done && voice.animated && g.curtain && g.quip);
+  const aside =
+    voice.taunt?.text || voice.objectLine || (!winning && done && voice.animated && g.curtain && g.quip);
   return (
     <main className={"playfield " + g.phase + (drag ? " dragging" : "")} {...bindings}>
       {room.offline && <div className="connection">Reconnexion au salon…</div>}
@@ -248,53 +252,69 @@ export default function Arena({
           )}
         </div>
       ) : (
-        <div className="board wrap">
-          <div className="hud" data-zone="progress">
-            <Course g={g} />
-            {!done && <Gauge g={g} seconds={seconds} />}
-            <div className="treasure">
-              <Coin />
-              <div>
-                <small>{done ? "Or sauvé" : "Trésor"}</small>
-                <b>{amount(done ? g.won : g.total)}</b>
+        <div className={victory ? "board wrap victory" : "board wrap"}>
+          {!victory && (
+            <div className="hud" data-zone="progress">
+              <Course g={g} />
+              {!done && <Gauge g={g} seconds={seconds} />}
+              <div className="treasure">
+                <Coin />
+                <div>
+                  <small>{done ? "Or sauvé" : "Trésor"}</small>
+                  <b>{amount(done ? g.won : g.total)}</b>
+                </div>
+                {g.seal && (
+                  <span className="medal" title={g.n < 5 ? "Sceau du shōgun" : "Gain doublé en finale"}>
+                    <Mon />
+                    {g.n >= 5 ? "×2" : ""}
+                  </span>
+                )}
               </div>
-              {g.seal && (
-                <span className="medal" title={g.n < 5 ? "Sceau du shōgun" : "Gain doublé en finale"}>
-                  <Mon />
-                  {g.n >= 5 ? "×2" : ""}
-                </span>
-              )}
             </div>
-          </div>
-          <div key="presenter" className="speaker" data-zone="question">
+          )}
+          <div key="presenter" className={victory ? "ceremony" : "speaker"} data-zone="question">
             <Presenter
               voice={voice}
               phase={g.phase}
+              celebration={victory}
               episode={episodeOf(g, v.now)}
               carrying={carrying}
               mood={done ? (g.won ? (kept === g.total ? 0.69 : (0.67 * kept) / g.total - 0.25) : -0.61) : 0}
               piles={g.phase === "bet" ? g.piles : undefined}
               verdict={done ? g.correct / Math.max(1, g.options.length - 1) : undefined}
             />
-            <div className="actorGap" aria-hidden="true" />
-            <section className="bubble">
-              <div
-                className="source"
-                data-ending={g.phase === "end" && aside ? true : undefined}
-                data-tease={
-                  aside ? voice.taunt?.kind || (voice.objectLine ? "accessoire" : g.curtain?.kind) : undefined
-                }
-              >
-                <b className="speakerName">Maître Genzō</b> {speech}
-                {g.theme && !aside && <span>{g.theme}</span>}
-                <em className="quip" role="status" aria-atomic="true">
-                  {aside && <strong key={voice.taunt?.at ?? g.round}>{aside}</strong>}
-                </em>
-              </div>
-              <h1>{theme ? g.quip : g.question}</h1>
-              {done && <p>{g.fact}</p>}
-            </section>
-            {!done && <Gauge g={g} seconds={seconds} />}
+            {victory ? (
+              <Victory
+                g={g}
+                spoken={voice.spoken}
+                quit={quit}
+                replay={host ? () => act({ action: "reset" }) : undefined}
+              />
+            ) : (
+              <>
+                <div className="actorGap" aria-hidden="true" />
+                <section className="bubble">
+                  <div
+                    className="source"
+                    data-ending={g.phase === "end" && aside ? true : undefined}
+                    data-tease={
+                      aside
+                        ? voice.taunt?.kind || (voice.objectLine ? "accessoire" : g.curtain?.kind)
+                        : undefined
+                    }
+                  >
+                    <b className="speakerName">Maître Genzō</b> {speech}
+                    {g.theme && !aside && <span>{g.theme}</span>}
+                    <em className="quip" role="status" aria-atomic="true">
+                      {aside && <strong key={voice.taunt?.at ?? g.round}>{aside}</strong>}
+                    </em>
+                  </div>
+                  <h1>{theme ? g.quip : g.question}</h1>
+                  {done && <p>{g.fact}</p>}
+                </section>
+                {!done && <Gauge g={g} seconds={seconds} />}
+              </>
+            )}
           </div>
           {theme && (
             <section className="themePanel">
@@ -330,7 +350,7 @@ export default function Arena({
             </section>
           )}
           {/* Keep one rendering context through the votes and all eight questions. */}
-          <section className="felt" hidden={theme} aria-label="Plateau de mise" data-zone="felt">
+          <section className="felt" hidden={theme || victory} aria-label="Plateau de mise" data-zone="felt">
             <span className="sr" role="status">
               {active ? rally(last) : ""}
             </span>
@@ -521,26 +541,14 @@ export default function Arena({
               </div>
             ) : null}
           </section>
-          {done && (
+          {done && !winning && (
             <section className={"verdict " + (!g.won ? "defeat" : "")}>
               <div className="resultTitle">
-                {g.phase === "end" ? (
-                  g.won ? (
-                    <Trophy />
-                  ) : (
-                    <Coins />
-                  )
-                ) : g.skip ? (
-                  <SkipForward />
-                ) : (
-                  <HandCoins />
-                )}
+                {g.phase === "end" ? <Coins /> : g.skip ? <SkipForward /> : <HandCoins />}
                 <div>
                   <h2>
                     {g.phase === "end"
-                      ? g.won
-                        ? "Victoire ! " + amount(g.won) + " kōbans"
-                        : "Trésor perdu"
+                      ? "Trésor perdu"
                       : g.skip
                         ? "Coup parfait · Question " + (g.n + 1) + " sautée"
                         : wonAll
@@ -602,20 +610,10 @@ export default function Arena({
               {g.seal && g.n <= 4 && <span> Touche le sceau pour le fixer.</span>}
             </div>
           ) : null}
-          {g.phase === "end" && scoreNotice}
-          {g.phase === "end" && (
-            <div className="recap">
-              {g.history.map((r) => (
-                <div key={r.n}>
-                  <b>
-                    {r.n} · {r.theme}
-                  </b>
-                  {amount(r.saved)}
-                </div>
-              ))}
-            </div>
+          {g.phase === "end" && (!winning || victory) && (
+            <History key={g.round} g={g} scoreNotice={scoreNotice} />
           )}
-          {!solo && (
+          {!solo && !victory && (
             <div className="activity">
               {players}
               {g.moves.length > 0 && (

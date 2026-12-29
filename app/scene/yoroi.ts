@@ -240,7 +240,8 @@ export function armor(p: T.Object3D) {
       -0.144 + (0.657 + 0.061 * v) * Math.cos(a),
     ];
   };
-  skin(bust, neck, throatLine, 29, 14);
+  const neckSkin = group(bust);
+  skin(neckSkin, neck, throatLine, 29, 14);
   const highCollar: Surface = (u, v) => [
     -1.02 + u * 2.03,
     -0.862 + 0.231 * Math.sin(u * 3.4) + 0.176 * u - 0.733 * v,
@@ -440,6 +441,41 @@ export function armor(p: T.Object3D) {
         -0.013 * i,
       );
     skin(bust, i === 0 ? black : plates, piece, i ? lineCount : 32, 6);
+    // The full width of the ribs is visible when both arms lift. Wrap
+    // short side lames under the breastplate, right up to the backplate.
+    for (const s of [-1, 1]) {
+      const side: Surface = (u, v) => {
+        const a = s < 0 ? 1 - u : u;
+        const [x, y, z] = piece(s < 0 ? 0.007 : 0.993, v);
+        const turn = 1.38 * a;
+        const end = 1.624 - 0.032 * (i + v);
+        const depth = 0.226 + 0.024 * v;
+        return [
+          x + (s * end - x) * Math.sin(turn),
+          y + (s < 0 ? 0.099 : -0.164) * a + 0.024 * Math.sin(a * Math.PI),
+          depth + (z - depth) * Math.cos(turn) - 0.011 + 0.012 * Math.sin(v * Math.PI),
+        ];
+      };
+      skin(bust, i ? plates : black, side, 19, 4);
+      edge(
+        bust,
+        run((u) => tip(side(u, 0.98), 0.009), 9),
+        0.014,
+      );
+      const strap = s < 0 ? 0.724 : 0.466;
+      const tie = run((v) => tip(side(strap + 0.019 * Math.sin(Math.PI * v), v), 0.032), 6);
+      strand(bust, ink, tie, 0.034, 1, 7, 6);
+      strand(
+        bust,
+        "*#ad2816",
+        tie.map((a) => tip(a, 0.014)),
+        0.022,
+        1,
+        7,
+        6,
+      );
+      for (const u of [0.125, 0.635]) pin(bust, tip(side(u, 0.22), 0.013), 0.019);
+    }
     edge(
       bust,
       run((t) => tip(piece(t, 0.979), 0.01), 18),
@@ -485,5 +521,13 @@ export function armor(p: T.Object3D) {
   const fist = group(p, 0.742, -3.62, 1.673);
   const joints = hands(arm, fist);
   gild(bust);
-  return { arm, ...joints, tassels, fist, shoulders, kit: { cloth, crimson, plates, black } };
+  return {
+    arm,
+    ...joints,
+    tassels,
+    fist,
+    shoulders,
+    throat: neckSkin,
+    kit: { cloth, crimson, plates, black },
+  };
 }

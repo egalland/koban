@@ -20,7 +20,11 @@ export type Pointer = Point & { player: string; at: number };
 export type Session = { room: string; key: string };
 export type Listing = { id: string; title: string; count: number; locked: boolean; phase: Phase };
 export type Log = { id: string; name: string; color: number; what: string };
+export type Tally = Pick<Board, "total" | "question" | "options" | "correct" | "piles" | "fact"> & {
+  sealOn?: number;
+};
 export type Round = {
+  tally?: Tally;
   acts?: Prop[];
   n: number;
   theme: string;

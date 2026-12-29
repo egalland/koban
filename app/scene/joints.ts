@@ -5,6 +5,7 @@ import { ramp, bridge, type Steps } from "../../lib/stagecraft";
 import type { Act } from "../../lib/acting";
 import { sleeves, backplate, type Fabrics } from "./tailor";
 import { gaiters, sash, floor } from "./hakama";
+import type { skeleton, Impulse } from "./skeleton";
 import { gild } from "./engraving";
 
 export type Drive = { load: number; line: T.Vector3; across: T.Vector3; pivot: T.Group };
@@ -77,8 +78,10 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
         return { s, thigh, shin, foot, shadow, material, walk: chain(thigh, shin, 2.52, 2.436) };
       })
     : [];
-  const belt = long ? sash(base, kit) : undefined;
+  const waist = group(actor);
+  const belt = long ? sash(waist, kit) : undefined;
   const joints = [
+    waist,
     ...arms.flatMap((arm) => [arm.upper, arm.fore]),
     ...legs.flatMap((leg) => [leg.thigh, leg.shin, leg.foot, leg.shadow]),
     ...(belt?.panels ?? []),
@@ -88,8 +91,7 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
     elbow = v(),
     palm = v(),
     knee = v(),
-    pelvis = v(),
-    pivotPoint = v();
+    pelvis = v();
   const drag = spring(1.31, 0.629),
     rebound = spring(1.056, 0.593);
   const cuff = new T.Vector3(-0.218, -0.264, 0.044);
@@ -97,6 +99,7 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
   const elbowTurn = [spring(2.42, 0.77), spring(2.19, 0.67)];
   gild(base);
   gild(legsRoot);
+  gild(waist);
   // A small second mark on the other side of the dais, for a player who
   // is moving a pile. Commit a whole step even if the pointer changes.
   let mark = 0,
@@ -134,23 +137,18 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
   }
   // Body transforms must be final before solving either hand. A wrist
   // touching a fixed object must not inherit the breath of the chest.
-  function stance(time: number, act: Act, m: Steps, dir: number, quiet: boolean) {
-    crossing(time, dir, quiet, m);
-    const bow = act.bow + m.bend;
-    body.rotation.order = "YXZ";
-    body.rotation.x = bow;
-    body.rotation.y += act.turn * 0.64 + m.turn + 0.034 * (pace.right - pace.left);
-    body.rotation.z += 0.028 * act.weight + m.slant + 0.045 * (m.riseL - m.riseR);
-    pivotPoint.set(0, -3.464, 0).applyQuaternion(body.quaternion);
-    body.position.x += act.weight * 0.206 - pivotPoint.x + m.bodyX + mark;
-    body.position.y -=
-      3.464 +
-      pivotPoint.y +
-      0.174 * act.bend +
-      0.202 * m.stoop +
-      m.bounce +
-      0.091 * (pace.riseLeft + pace.riseRight);
-    body.position.z += m.bodyZ - pivotPoint.z;
+  function stance(
+    time: number,
+    dt: number,
+    act: Act,
+    m: Steps,
+    dir: number,
+    quiet: boolean,
+    rig: ReturnType<typeof skeleton>,
+    impulse: Impulse,
+  ) {
+    crossing(time, dir, quiet || impulse.reset, m);
+    rig.stance(dt, act, m, pace, mark, impulse, quiet);
   }
   const thumbDirection = v(),
     upperDirection = v(),
@@ -162,8 +160,6 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
     axisNow = v(),
     acrossNow = v(),
     transport = new T.Quaternion();
-  const short = v(),
-    baseJoint = v();
   const move = (
     time: number,
     dt: number,
@@ -174,6 +170,8 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
     fist: T.Group,
     m: Steps,
     drives: Drive[],
+    rig: ReturnType<typeof skeleton>,
+    impulse: Impulse,
   ) => {
     const step = act.step;
     const bow = act.bow + m.bend;
@@ -182,27 +180,13 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
     for (const [i, link] of arms.entries()) {
       const { s, reach } = link;
       const bone = s < 0 ? arm : fist;
-      shift.set(s * 1.49, s < 0 ? -1.549 : -1.298, s < 0 ? -0.161 : -0.062);
       palm
         .copy(s < 0 ? cuff : free)
         .multiply(bone.scale)
         .applyQuaternion(bone.quaternion)
         .add(bone.position);
-      // Clavicle leads the reach. It can lift and slide forwards under
-      // the shoulder plate without pulling the upper arm out of its socket.
-      const distance = short.subVectors(palm, shift).length();
       const high = clamp((palm.y + 3.46) * 0.556);
-      const lift = 0.147 * clamp((palm.y + 1.603) * 0.731);
-      shift.y += lift;
-      baseJoint.copy(shift);
-      shift.addScaledVector(short.normalize(), clamp((distance - 2.423) * 0.586, 0, 0.435));
-      const badge = shoulders.find((b) => Math.sign(b.position.x) === s);
-      if (badge) {
-        badge.position.y += lift * 0.89 + 0.632 * (shift.y - baseJoint.y);
-        badge.rotation.x = -0.114 * high - 0.082 * m.stoop;
-        badge.rotation.y = s * (0.084 * high + 0.296 * (shift.z - baseJoint.z));
-        badge.rotation.z += s * 0.114 * clamp((Math.abs(palm.x) - 1.75) * 0.83);
-      }
+      shift.copy(rig.collars[i].place(palm, impulse, act, m, dt, quiet || impulse.reset));
       elbow.set(s * (0.724 - 0.418 * high + 0.18 * act.spread), -0.391 - 0.732 * high, -0.327 + 0.31 * high);
       // The pole stays below and outside the ribs during transfers.
       // Let the elbow trail the hand as he brings it up to his mouth.
@@ -261,6 +245,7 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
       orientation.setFromAxisAngle(axis, turn);
       link.fore.quaternion.multiply(orientation);
       link.upper.quaternion.multiply(rotate.setFromAxisAngle(axis, turn * 0.392 + s * 0.205 * load));
+      rig.collars[i].solve();
     }
     for (const { s, foot, walk, shadow, material } of legs) {
       const onFoot = clamp(s * step);
@@ -289,18 +274,20 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
       material.opacity = 0.648 - 1.144 * lift;
       pelvis
         .set(s * 0.663, -4.162, 0)
-        .applyQuaternion(body.quaternion)
-        .add(body.position);
+        .add(waist.position)
+        .applyQuaternion(rig.hips.quaternion)
+        .add(rig.hips.position);
       knee.set(s * 0.436 + 0.63 * m.turn, -0.079, 1);
       walk(pelvis, foot.position, knee, s * 0.199);
     }
+    rig.plant();
     if (!belt) return;
     for (const [i, panel] of belt.panels.entries()) {
       const a = (i * Math.PI) / 4;
       panel.rotation.order = "YXZ";
       const skimming = 0.5 + 0.5 * Math.cos(a);
       panel.rotation.x =
-        -bow * 0.69 -
+        -rig.hips.rotation.x * 0.69 -
         0.06 * inertia -
         0.043 -
         0.031 * skimming * act.bend -
@@ -318,5 +305,5 @@ export function tailoring(actor: T.Group, body: T.Group, shoulders: T.Group[], k
       );
     }
   };
-  return { joints, stance, move, arms, legs, free, cuff };
+  return { joints, stance, move, arms, legs, free, cuff, waist };
 }

@@ -1,3 +1,4 @@
+import { honours } from "../../lib/victory.ts";
 import { curtainWords } from "../../lib/curtain.ts";
 import { taunts } from "../../lib/banter.ts";
 import { asides, propLines } from "../../lib/interlude.ts";
@@ -50,6 +51,7 @@ for (const text of Object.values(asides)) add(text, "apartes", "quip");
 for (const text of Object.values(propLines).flat()) add(text, "accessoires", "quip");
 for (const text of Object.values(taunts).flat()) add(text, "chambrage", "quip");
 for (const text of Object.values(curtainWords).flat()) add(text, "trappes", "quip");
+for (const text of Object.values(honours).flat()) add(text, "victoires", "quip");
 for (let n = 1; n <= 50; n++) {
   add(cash(n), "tresor", "cash");
   add(cash(2 * n), "tresor", "cash");

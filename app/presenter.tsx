@@ -18,6 +18,7 @@ export function Presenter({
   carrying,
   verdict,
   portrait = false,
+  celebration = false,
   episode,
 }: {
   voice: Voice;
@@ -28,6 +29,7 @@ export function Presenter({
   carrying?: Direction["carrying"];
   verdict?: number;
   portrait?: boolean;
+  celebration?: boolean;
   episode?: Episode;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
@@ -41,6 +43,7 @@ export function Presenter({
   const state = useRef<Direction>({
     onSound,
     onRemark,
+    celebration,
     taunt: voice.taunt,
     curtain: voice.curtain,
     noCoin: !voice.lobby,
@@ -58,6 +61,7 @@ export function Presenter({
     state.current = {
       onSound,
       onRemark,
+      celebration,
       taunt: voice.taunt,
       curtain: voice.curtain,
       noCoin: !voice.lobby,
@@ -77,6 +81,7 @@ export function Presenter({
     carrying,
     onSound,
     onRemark,
+    celebration,
     voice.taunt,
     voice.curtain,
     voice.lobby,
@@ -147,14 +152,14 @@ export function Presenter({
     life.onload = () => {
       el.dataset.life = "true";
     };
-    base.src = "./genzo-poses.webp?v=19";
+    base.src = "./genzo-poses.webp?v=20";
     const loadExtra = () => {
-      if (!reduced.matches && !finale.src) finale.src = "./genzo-verdict.webp?v=19";
-      if (!reduced.matches && !extra.src) extra.src = "./genzo-gestes.webp?v=19";
-      if (!reduced.matches && !approach.src) approach.src = "./genzo-approche.webp?v=19";
-      if (!reduced.matches && !leave.src) leave.src = "./genzo-retour.webp?v=19";
-      if (!reduced.matches && !curl.src) curl.src = "./genzo-moustache.webp?v=19";
-      if (!reduced.matches && !life.src) life.src = "./genzo-vivant.webp?v=19";
+      if (!reduced.matches && !finale.src) finale.src = "./genzo-verdict.webp?v=20";
+      if (!reduced.matches && !extra.src) extra.src = "./genzo-gestes.webp?v=20";
+      if (!reduced.matches && !approach.src) approach.src = "./genzo-approche.webp?v=20";
+      if (!reduced.matches && !leave.src) leave.src = "./genzo-retour.webp?v=20";
+      if (!reduced.matches && !curl.src) curl.src = "./genzo-moustache.webp?v=20";
+      if (!reduced.matches && !life.src) life.src = "./genzo-vivant.webp?v=20";
     };
     loadExtra();
     reduced.addEventListener("change", loadExtra);
@@ -194,7 +199,7 @@ export function Presenter({
       // visible until it has loaded, including on a slow connection.
       if (movement.reading !== undefined && movement.prop && detail.dataset.tool !== movement.prop) {
         detail.dataset.tool = movement.prop;
-        detail.src = "./lecture/" + movement.prop + ".webp?v=19";
+        detail.src = "./lecture/" + movement.prop + ".webp?v=20";
       }
       const close =
         detail.complete && detail.naturalWidth && movement.prop === detail.dataset.tool
@@ -224,9 +229,15 @@ export function Presenter({
           ? sample(seconds, direction.taunt, direction.talking, speakingPose)
           : undefined;
       const breathing = coin && breath !== undefined && breath < 36 ? breath + 120 : breath;
-      const twirl = movement.twirlAge !== undefined && movement.twirlAge > 0.125 &&
-        curl.complete && curl.naturalWidth && !direction.taunt && !direction.talking
-        ? (coin ? 12 : 0) + Math.min(11, Math.round(movement.twirlAge * 4) - 1) : undefined;
+      const twirl =
+        movement.twirlAge !== undefined &&
+        movement.twirlAge > 0.125 &&
+        curl.complete &&
+        curl.naturalWidth &&
+        !direction.taunt &&
+        !direction.talking
+          ? (coin ? 12 : 0) + Math.min(11, Math.round(movement.twirlAge * 4) - 1)
+          : undefined;
       el.classList.toggle("twirl", twirl !== undefined);
       if (twirl !== undefined) {
         if (last !== 2000 + twirl) {

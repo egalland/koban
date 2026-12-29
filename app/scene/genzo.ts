@@ -3,6 +3,7 @@ import { isEnding } from "../../lib/hosting";
 import { saya } from "./blades";
 import { accents } from "./accents";
 import { performanceAt, flourishAt } from "../../lib/acting";
+import { skeleton } from "./skeleton";
 import { tailoring } from "./joints";
 import { presence } from "../../lib/presence";
 import { spring } from "../../lib/gesture";
@@ -76,6 +77,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     tassels,
     fist,
     shoulders,
+    throat,
     pose: grip,
     thumb,
     finger,
@@ -85,8 +87,8 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     knuckle,
     thenar,
   } = armor(body);
-  const handle = full ? saya(body) : undefined;
   const anatomy = tailoring(actor, body, shoulders, kit, full);
+  const handle = full ? saya(anatomy.waist) : undefined;
   const gesture = accents(head, arm, wrist, thumb, finger, fist, anatomy.cuff, anatomy.free, spreadHands);
   bind(
     actor,
@@ -106,6 +108,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
       knuckle,
       thenar,
       fist,
+      throat,
       ...shoulders,
       ...tassels,
       ...brows,
@@ -121,11 +124,6 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     ]),
   );
   const hanging = tassels.map((m) => m.rotation.z);
-  const resting = shoulders.map((m) => ({
-    angle: m.rotation.z,
-    level: m.position.y,
-    side: Math.sign(m.position.x),
-  }));
   batch(actor);
   const scatter = petals(actor);
   const styleBeard = grooming();
@@ -141,6 +139,17 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     anatomy.arms[1].fore,
     styleBeard.pose,
     styleTip.pose,
+  );
+  const rig = skeleton(
+    actor,
+    body,
+    head,
+    throat,
+    [arm, fist],
+    shoulders,
+    anatomy.waist,
+    anatomy.arms,
+    anatomy.legs,
   );
   let perform = gestures(seed);
   const marks = carousel();
@@ -166,6 +175,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
       thenar,
       palm,
       grasp,
+      sockets: rig.collars.map((c) => c.socket),
       free: anatomy.free,
       cuff: anatomy.cuff,
     },
@@ -201,6 +211,8 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     oldPhase = "",
     age = 0;
   const run = (time: number, state: Expression) => {
+    const reset =
+      !now || time < now || time - now > 0.46 || !!(state.exhibition && (state.take ?? -1) !== take);
     const dt = Math.min(0.09, Math.max(0, time - now));
     now = time;
     if (state.exhibition && (state.take ?? -1) !== take) {
@@ -337,7 +349,42 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
       0.217 * brush.spark - 0.072 * brush.touch + 0.076 * lean - 0.056 * chinTurn - 0.076 * q.startle * free;
     body.position.z = 0.059 * easeIn - 0.084 * q.startle * free + 0.058 * cheek;
     body.position.x = 0.049 * lean;
-    anatomy.stance(t, play, route, carrier > 0.47 && Math.abs(watching) > 0.185 ? watching : 0, quiet);
+    // The collar leads a reach. The solved wrist takes over as the
+    // elbow unfolds, including unscripted reactions to a player's hand.
+    const leftArm = Math.max(brush.weight, curl.weight, cover, play.left);
+    const rightArm = Math.max(
+      play.right,
+      flight.attention,
+      showCoin,
+      liftCoin,
+      route.wheel.lean,
+      0.67 * route.reach - 0.47 * route.carry,
+      handLift,
+    );
+    const address =
+      !prop && !play.active && !quiet
+        ? cue("choice") * (0.5 - (acting?.target ?? 0.5)) - 0.37 * cue("present") - 0.46 * ask
+        : 0;
+    const impulse = {
+      lead: leftArm - rightArm + address,
+      raise: Math.max(leftArm, rightArm, act.lift, play.spread),
+      breath: 0.64 * Math.sin(t * 2.35) + 0.48 * slow,
+      voice: quiet ? 0 : 0.57 * beat + 0.69 * effort + 0.51 * surprise - 0.46 * hurry,
+      shrug: free * (q.startle + q.shrug) + 0.44 * play.shock,
+      lean:
+        lean + 0.61 * easeIn + 0.59 * listen + 0.58 * salute - 0.64 * surprise + 0.54 * ask - 0.39 * hurry,
+      reset,
+    };
+    anatomy.stance(
+      t,
+      dt,
+      play,
+      route,
+      carrier > 0.47 && Math.abs(watching) > 0.185 ? watching : 0,
+      quiet,
+      rig,
+      impulse,
+    );
     head.position.y = mix(
       head.position.y,
       0.072 +
@@ -356,7 +403,8 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     const textLook = readingLine ? 0.07 + 0.086 * motion : 0;
     head.rotation.y = mix(
       head.rotation.y,
-      textLook +
+      textLook -
+        rig.compensation +
         0.058 * curl.study -
         0.076 * curl.smile +
         turn +
@@ -424,6 +472,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
         0.69 * act.tilt,
       5,
     );
+    rig.look();
     const gust = quiet
       ? 0
       : clamp(
@@ -431,7 +480,13 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
           -1.9,
           2.38,
         );
-    const angle = head.rotation.z - 0.51 * head.rotation.y + 0.37 * head.rotation.x;
+    const angle =
+      head.rotation.z -
+      0.51 * head.rotation.y +
+      0.37 * head.rotation.x +
+      0.66 * body.rotation.z -
+      0.32 * body.rotation.y +
+      0.41 * body.rotation.x;
     const catchUp = knot(angle, dt, quiet) - angle;
     const lag = strand(gust, dt, quiet);
     bun.rotation.z = -0.137 + 0.44 * catchUp + 0.038 * lag;
@@ -463,8 +518,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
       ),
     );
     whiskers.position.y = -0.322 + 0.042 * act.cup + (height - 0.315) * 0.024;
-    whiskers.rotation.z =
-      beat * 0.008 + mirth * emphasis * 0.015 + 0.005 * lag + 0.018 * play.tilt;
+    whiskers.rotation.z = beat * 0.008 + mirth * emphasis * 0.015 + 0.005 * lag + 0.018 * play.tilt;
     jaw.position.y = -0.683 - (height - 0.315) * 0.097;
     goatee.rotation.x = mix(
       goatee.rotation.x,
@@ -645,29 +699,6 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     // in the actor's frame and solve for local position until the catch.
     metal.position.set(-5.3 * roll, 5.2 * roll, 0);
     metal.rotation.set(0.02 - 0.096 * roll, -0.1 + 0.107 * roll, -0.069 - 0.67 * roll);
-    if (flight.height > 0) {
-      grip.updateWorldMatrix(true, false);
-      if (!wasUp) {
-        grip.getWorldPosition(start);
-        actor.worldToLocal(start);
-        grip.getWorldQuaternion(axis).multiply(metal.quaternion);
-      }
-      grip.getWorldPosition(flightPoint);
-      actor.worldToLocal(flightPoint);
-      const arc = flight.turns;
-      const handoff = arc ** 3 * (4 - 3 * arc);
-      flightPoint.lerpVectors(start, flightPoint, handoff);
-      flightPoint.x -= 0.113 * flight.height;
-      flightPoint.y += 1.322 * flight.height;
-      flightPoint.z += 0.194 * flight.height;
-      actor.localToWorld(flightPoint);
-      metal.position.copy(grip.worldToLocal(flightPoint));
-      grip.getWorldQuaternion(inverse);
-      rotation.copy(axis).slerp(metal.quaternion.premultiply(inverse), handoff);
-      metal.quaternion.setFromAxisAngle(spinAxis, Math.PI * 2 * arc);
-      metal.quaternion.premultiply(rotation).premultiply(inverse.invert());
-    }
-    wasUp = flight.height > 0;
     const bend = cover * cover * (3 - 2 * cover);
     metal.visible = lobby;
     // The lobby is the only scene where the kōban is in his fingers.
@@ -752,29 +783,31 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     cap.scale.set(1 - 0.036 * tuck, 1 - 0.112 * tuck, 1 - 0.086 * tuck);
     bun.visible = ties.visible = wear < 0.789;
     breeze.scale.set(1 - 0.731 * tuck, 1 - 0.347 * tuck, 1 - 0.178 * tuck);
-    for (const [i, joint] of shoulders.entries()) {
-      const { side, angle, level } = resting[i];
-      const reach =
-        side > 0
-          ? 0.78 * raise + l * 0.694
-          : 0.563 * handLift + 0.26 * act.lift + 0.58 * flight.attention + 0.5 * showCoin + 0.31 * roll;
-      joint.position.y =
-        level +
-        0.046 * slow +
-        (0.081 * q.startle + 0.137 * q.shrug) * free +
-        0.057 * side * easeIn +
-        0.076 * reach +
-        (quiet ? 0 : 0.012 * Math.sin(2.35 * t + i * 0.51) + 0.018 * beat);
-      joint.rotation.z =
-        angle +
-        side *
-          (0.097 * reach +
-            0.033 * slow +
-            (0.041 * q.startle + 0.094 * q.shrug) * free +
-            0.014 * beat +
-            0.009 * Math.sin(2.29 * t));
+    anatomy.move(t, dt, quiet, play, gust, arm, fist, route, props.drives, rig, impulse);
+    // World-space effects sample the solved hand, including the clavicle.
+    if (flight.height > 0) {
+      grip.updateWorldMatrix(true, false);
+      if (!wasUp) {
+        grip.getWorldPosition(start);
+        actor.worldToLocal(start);
+        grip.getWorldQuaternion(axis).multiply(metal.quaternion);
+      }
+      grip.getWorldPosition(flightPoint);
+      actor.worldToLocal(flightPoint);
+      const arc = flight.turns;
+      const handoff = arc ** 3 * (4 - 3 * arc);
+      flightPoint.lerpVectors(start, flightPoint, handoff);
+      flightPoint.x -= 0.113 * flight.height;
+      flightPoint.y += 1.322 * flight.height;
+      flightPoint.z += 0.194 * flight.height;
+      actor.localToWorld(flightPoint);
+      metal.position.copy(grip.worldToLocal(flightPoint));
+      grip.getWorldQuaternion(inverse);
+      rotation.copy(axis).slerp(metal.quaternion.premultiply(inverse), handoff);
+      metal.quaternion.setFromAxisAngle(spinAxis, Math.PI * 2 * arc);
+      metal.quaternion.premultiply(rotation).premultiply(inverse.invert());
     }
-    anatomy.move(t, dt, quiet, play, gust, arm, fist, route, props.drives);
+    wasUp = flight.height > 0;
     props.finish(route, lobby, state.wings ?? 0);
     fabric(t, dt, quiet, head, height - 0.315, gust, raise + l);
     tassels.forEach((m, i) => {
@@ -787,7 +820,9 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
             0.074 * nod +
             0.091 * flourish +
             0.063 * lean +
-            0.049 * gust);
+            0.049 * gust +
+            0.45 * rig.collars[i < tassels.length / 2 ? 0 : 1].lag +
+            0.19 * (body.rotation.y - rig.hips.rotation.y));
     });
     return {
       ...route,
@@ -820,6 +855,7 @@ export function genzo(p: T.Object3D, compact = false, seed = Math.random(), full
     fist,
     metal,
     anatomy,
+    rig,
     stage: props.stage,
     grip,
     goatee,

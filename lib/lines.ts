@@ -1,3 +1,4 @@
+import { curtainRise, proclamation } from "./victory.ts";
 import { intonation } from "./curtain.ts";
 import type { Board } from "./types.ts";
 import { amount } from "./types.ts";
@@ -130,6 +131,18 @@ export function reading(g: Board, solo: boolean, perform = true): Line[] {
   if (g.phase === "suspense") return suspense;
   if (g.phase === "think" || g.phase === "bet")
     return [line(g.question, 1.027, 0.94, 232, "question"), ...choices(g.options)];
+  if (g.phase === "end" && g.won > 0) {
+    // Finish “La bonne réponse est…” over the open doors. The call
+    // starts with the title or just after a long name, never over it.
+    const answer = lookAt(line(g.options[g.correct], 1, 0.96, 173, "approve"), g.correct, g.options.length);
+    return [
+      ...(perform ? [answer] : []),
+      { ...line(proclamation(g), 1, 0.96, 330, "rally"), delay: perform ? curtainRise : 0 },
+      line(solo ? "Tu conserves…" : "Vous conservez…", 1, 0.87, 95, "aside"),
+      line(cash(g.won), 0.99, 0.9, 370, "coin"),
+      line(g.fact, 1.049, 0.88, 188, "explain"),
+    ];
+  }
   // Only the optional line is timed to the fall. The actual answer,
   // amount and fact are always read, even when reactions are off.
   const cue = g.curtain;

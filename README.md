@@ -43,11 +43,19 @@ De temps en temps, Genzō te chambre. Vide le coffre d’un coup et tu l’enten
 
 À l’ouverture des trappes, Genzō peut retenir son souffle pour l’ultime pièce, se pencher sur le coffre vide ou s’incliner devant un duo. Son regard suit la chute puis revient vers les joueurs qui ont placé les pièces sauvées. Chaque résultat précise la somme conservée, même quand le maître garde le silence.
 
-En fin de partie, Genzō cherche l’or disparu, se couvre les yeux puis invite les joueurs à prendre leur revanche. En cas de victoire, il lève les bras, s’incline et présente le gain. Le geste et les pétales changent pour un sceau doublé ou un demi-million. Les commandes de fin de partie restent disponibles pendant son numéro.
+En cas de défaite, Genzō cherche l’or disparu, se couvre les yeux puis invite les joueurs à prendre leur revanche.
 
 Les piques s’affichent à la place du thème pendant quelques secondes. La question et les trappes restent en place. Avec la voix de Genzō, elles sont aussi doublées. Coupe la voix pour garder le texte et les gestes. Désactive **Rires et réactions** pour couper les piques tout en gardant la lecture des questions.
 
 Dans les réglages de l’accueil, **Écouter un extrait** enchaîne deux thèmes, une question, les quatre propositions et le verdict. La lecture vocale est désactivée à la première visite.
+
+## Victoire et parcours du trésor
+
+Quand la dernière trappe s’ouvre, Genzō donne la bonne réponse. Il apparaît ensuite en grand, lève les bras et annonce « Victoire ! » avec une réplique liée au thème de la finale. Le maître s’incline et présente le gain. Le geste et les pétales changent pour un sceau doublé ou un demi-million. Tous les joueurs du salon reçoivent la même réplique. Avec la voix coupée, le texte reste à l’écran.
+
+À la fin de chaque partie, **Parcours du trésor** retrace le nombre de pièces après chaque question. Choisis un numéro joué pour retrouver la question, les mises sur les trappes, la bonne réponse et son explication. Les pièces tombées et les pièces oubliées dans la réserve sont comptées séparément. La courbe indique les questions sautées et suit les pièces physiques. Le sceau double uniquement la somme gagnée.
+
+Les détails de chaque tour restent côté serveur jusqu’à la fin de la partie. Chacun peut ensuite consulter une question différente, y compris après reconnexion. Pour les manches jouées avant l’ajout de cet historique, seuls les totaux enregistrés sont affichés. L’hôte peut relancer une partie sans attendre la fin du salut.
 
 ## Lumières du dojo
 
@@ -152,7 +160,9 @@ Dans `app/scene/`, `complexion.ts` sculpte les traits et place les ombres et les
 
 `yoroi.ts`, `pigments.ts` et `odoshi.ts` posent les lames d’armure indigo, les motifs de la robe, les bordures, les tresses et les glands rouges. `hand.ts` et `engraving.ts` donnent du relief aux deux mains et à la pièce pincée entre le pouce et l’index. Le revers du kōban porte un chrysanthème, visible quand la pièce tourne en l’air. Genzō ferme les yeux et porte sa main libre à sa bouche quand il tousse.
 
-`joints.ts`, `tailor.ts` et `hakama.ts` relient les épaules, les coudes, les poignets, le bassin, les genoux et les pieds. La direction de la paume et du pouce guide le coude et la rotation de l’avant-bras. Les manches suivent les bras et les sandales prennent appui au sol. `lib/acting.ts` et `accents.ts` définissent les réactions à l’ouverture des trappes. `lib/hosting.ts` coordonne les bras, l’appui et le regard en fin de partie. `petals.ts` accompagne les saluts. Ces séquences écrites à l’avance sont adaptées à chaque image aux événements du jeu et aux places des joueurs. Le jeu n’utilise ni capture vidéo ni caméra du joueur.
+`skeleton.ts` relie 19 os du bassin jusqu’aux mains, aux pieds et à la tête. Le bassin transfère le poids vers la jambe d’appui. Le dos pivote, la cage thoracique se soulève et chaque clavicule accompagne la hauteur et la portée de la main. Les épaulières suivent avec un léger retard. Le cou compense la rotation du buste pour conserver le regard vers les joueurs.
+
+`joints.ts`, `tailor.ts` et `hakama.ts` règlent les appuis et les plis autour des articulations. La direction de la paume et du pouce guide le coude et la rotation de l’avant-bras. Les manches suivent les bras et les sandales prennent appui au sol. `lib/acting.ts` et `accents.ts` définissent les réactions à l’ouverture des trappes. `lib/hosting.ts` coordonne les bras, l’appui et le regard en fin de partie. `petals.ts` accompagne les saluts. Ces séquences écrites à l’avance sont adaptées à chaque image aux événements du jeu et aux places des joueurs. Le jeu n’utilise ni capture vidéo ni caméra du joueur.
 
 `lib/gesture.ts` coordonne le regard, l’élan du poignet, le vol de la pièce et le mouvement des doigts à la réception. `lib/presence.ts` règle les changements de regard, les haussements d’épaules et les mimiques. Les mèches, la nuque et le chignon ont leurs propres articulations. Dans `drape.ts`, une ondulation part de la racine des mèches. L’amplitude varie selon la longueur et l’épaisseur de chaque mèche, l’inertie de la tête, la voix et le vent de l’éventail.
 
@@ -174,14 +184,14 @@ Les 23 bruitages originaux ont été créés avec Sound, montés et mixés en mo
 
 ## Voix de Genzō
 Les dialogues sont écrits à l’avance. Les 101 petites phrases de `lib/repliques.ts` varient selon le mode de jeu, l’épreuve, la mise et le résultat. Les 36 apartés se répartissent entre `public/voix/apartes.mp3` et `public/voix/accessoires.mp3`. Pour chacune des douze scènes, Genzō dispose de trois répliques brèves. Il en glisse au plus une par question, uniquement si le geste se joue et qu’une pause le permet. Il garde le silence sur ses accessoires en finale. Les 54 commentaires des trappes sont dans `public/voix/trappes.mp3`. Les 28 piques de `lib/banter.ts` ont chacune leur prise dans `public/voix/chambrage.mp3`. Si le gong ou la validation arrive juste après le dépôt, la pique peut occuper le créneau du suspense. La réponse garde son horaire. Tous les joueurs d’un salon entendent les mêmes textes selon leurs préférences de lecture. Le jeu récupère seulement les pistes utiles à la manche. Il ne demande ni microphone ni clé de service vocal.
-Les 1 264 extraits ont été produits hors ligne avec [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2). La voix de ce personnage fictif a été créée à partir d’une description écrite. Le même timbre sert aux dix noms de thèmes, aux 160 questions et à leurs explications, aux 602 propositions distinctes, aux 75 montants, aux annonces et aux réactions. Le son est livré en MP3 mono, à 32 kHz et 80 kbit/s. Aucune synthèse en ligne n’est requise pendant une partie.
+Les 1 284 extraits ont été produits hors ligne avec [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2). La voix de ce personnage fictif a été créée à partir d’une description écrite. Le même timbre sert aux dix noms de thèmes, aux 160 questions et à leurs explications, aux 602 propositions distinctes, aux 75 montants, aux annonces et aux réactions. Les vingt proclamations de `lib/victory.ts` figurent dans `public/voix/victoires.mp3`, avec deux variantes par thème. Le son est livré en MP3 mono, à 32 kHz et 80 kbit/s. Aucune synthèse en ligne n’est requise pendant une partie.
 Les fichiers de `public/voix/` regroupent les prises par usage. La partition `partition.json` associe à chaque texte ses positions en octets, ses poses de bouche et ses niveaux d’intensité à 30 images par seconde. Le minutage des 33 prises de `maitre.mp3`, dont les 12 réactions facultatives, figure aussi dans `scripts/voix/maitre.json`. Les mouvements suivent l’horloge de Web Audio. Au débit normal, chaque question avec ses quatre propositions et les pauses tient dans les 12 secondes de réflexion. Si la lecture prend du retard ou si un joueur ouvre les mises plus tôt, l’annonce des mises est prioritaire.
 
 ### Ajouter une réplique
 
 Les fichiers audio et les partitions sont déjà prêts à jouer. Une réorganisation des textes conserve le son et les poses déjà montés, même si une question change de bloc. Avec Node.js 24 et Python 3, exécute `python scripts/voix/preparer.py` pour reconstruire les pistes. Si un texte est inédit, la commande liste les prises à créer et laisse le montage intact.
 
-Pour écrire une nouvelle ligne, modifie `lib/lines.ts`, `lib/repliques.ts`, `lib/interlude.ts`, `lib/curtain.ts`, `lib/banter.ts` ou `lib/questions.ts`. Les corrections de diction dans `scripts/voix/diction.py` servent uniquement au doublage. `node scripts/voix/catalogue.mjs` donne les clés des textes.
+Pour écrire une nouvelle ligne, modifie `lib/lines.ts`, `lib/victory.ts`, `lib/repliques.ts`, `lib/interlude.ts`, `lib/curtain.ts`, `lib/banter.ts` ou `lib/questions.ts`. Les corrections de diction dans `scripts/voix/diction.py` servent uniquement au doublage. `node scripts/voix/catalogue.mjs` donne les clés des textes.
 
 Pour générer les WAV manquants, utilise un environnement Python 3.13 séparé. Installe [PyTorch](https://pytorch.org/) et torchaudio 2.8 pour ton matériel, puis les dépendances ci-dessous. Le script utilise uniquement la synthèse locale de VoxCPM, sans interface ni débruitage. Télécharge les fichiers de [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2/tree/7936080b41163874f38610f46f438e2c0757f9fd) dans un dossier de travail accessible en écriture. L’option `--phonemes` accepte le modèle local [wav2vec2 pour les phonèmes](https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft) pour caler la bouche. Sans ce modèle, les poses suivent l’intensité du son.
 

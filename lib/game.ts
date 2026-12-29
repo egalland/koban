@@ -123,6 +123,7 @@ function bet(g: Hidden, t: number) {
 }
 function result(g: Hidden, t: number, people: Person[]) {
   const saved = g.piles[g.correct];
+  const sealOn = g.seal && g.n <= 4 ? g.on : undefined;
   if (g.n <= 4 && g.on !== g.correct) g.seal = false;
   g.won = saved * (g.seal && g.n === 8 ? 2 : 1);
   g.skip = saved === g.total && g.n < 7;
@@ -153,6 +154,15 @@ function result(g: Hidden, t: number, people: Person[]) {
     n: g.n,
     theme: g.theme,
     saved: g.won,
+    tally: {
+      total: g.total,
+      question: g.question,
+      options: [...g.options],
+      piles: [...g.piles],
+      correct: g.correct,
+      fact: g.fact,
+      sealOn,
+    },
     skip: g.skip,
     ...(encore ? { encore } : {}),
   });
@@ -183,6 +193,15 @@ export function reveal(g: Hidden, now?: number): Board {
   delete shown.deck;
   delete shown.used;
   delete shown.said;
+  // Detailed bets are useful only at the end. Keep them out of the
+  // stream of pointer and coin updates during the following questions.
+  if (g.phase !== "end") {
+    shown.history = g.history.map((entry) => {
+      const row = { ...entry };
+      delete row.tally;
+      return row;
+    });
+  }
   if (!ended(g.phase)) {
     delete shown.curtain;
     shown.correct = -1;

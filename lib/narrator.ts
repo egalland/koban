@@ -24,7 +24,7 @@ type Score = Record<string, Entry>;
 const parts = new Map<string, Promise<ArrayBuffer>>();
 let index: Promise<Score> | undefined;
 async function asset(name: string) {
-  const r = await fetch("./voix/" + name + (name === "partition.json" ? "?v=15" : "?v=9"), {
+  const r = await fetch("./voix/" + name + (name === "partition.json" ? "?v=20" : "?v=9"), {
     signal: AbortSignal.timeout(6000),
   });
   if (!r.ok) throw Error("Piste indisponible");
@@ -74,6 +74,7 @@ export class Narrator {
   }
   prepareMise(final: boolean) {
     if (this.voice) return;
+    if (final) void pack("victoires").catch(() => {});
     void score()
       .then((sheet) => {
         const entry = sheet[lineKey(mise(final)[0].text)];
@@ -260,7 +261,12 @@ export class Narrator {
         }
       };
       const ctx = this.ctx;
-      if (!ctx || this.voice) return device();
+      if (!ctx || this.voice) {
+        const wait = (l.delay ?? 0) - (performance.now() - begin);
+        if (wait > 0) this.timer = window.setTimeout(device, wait);
+        else device();
+        return;
+      }
       const play = async () => {
         const sheet = await score();
         if (!ok()) return;
@@ -308,7 +314,7 @@ export class Narrator {
         // Measure from the reveal, including fetch and decoding. The staged
         // line lands with the falling stack and is cancelled by a new cue.
         const wait = (l.delay ?? 0) - (performance.now() - begin);
-        if (l.delay && wait < -1650) return next();
+        if (l.extra && l.delay && wait < -1650) return next();
         if (ctx.state === "running") {
           if (wait > 0) this.timer = window.setTimeout(launch, wait);
           else launch();

@@ -21,6 +21,7 @@ export type Direction = {
   curtain?: Curtain;
   noCoin?: boolean;
   full?: boolean;
+  celebration?: boolean;
   carrying?: Stage["carrying"];
   verdict?: number;
   tossId?: number;
@@ -383,7 +384,7 @@ export function theatre(
     px += (x - px) * delta;
     py += (y - py) * delta;
     const t = (now - offset) * 0.001;
-    const middle = !portrait && centred && space > 5.72;
+    const middle = !data.celebration && !portrait && centred && space > 5.72;
     const wings = middle
       ? 0
       : (1 - framing) * clamp((centre + width * 0.5) / (0.73 * closeScale) - 1.167, 1.99, 10);
@@ -404,7 +405,10 @@ export function theatre(
     const compact = clamp((5.15 - space) / 1.44);
     const handScale = Math.min(0.504 + 0.043 * contact, space / (10.37 - (2.07 - 1.27 * compact) * contact));
     const reaction = route.present * (route.hostEnding ? 1 : data.curtain?.kind === "clean" ? 0.867 : 0.573);
-    const shotSize = Math.min(closeScale, Math.max(0.499, Math.min(0.648, space / 6.765)));
+    const shotSize = Math.min(
+      closeScale,
+      Math.max(0.499, Math.min(data.celebration ? 0.737 : 0.648, space / 6.765)),
+    );
     const reactionSize = closeScale + (shotSize - closeScale) * reaction;
     const tall = route.tool === "katana" || route.tool === "kabuto";
     const show = route.reading && !tall ? over : 0;

@@ -351,7 +351,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       n.stop();
       on(false);
       save("voice", "0");
-    } else perform(v ? reading(v.game, v.solo) : welcome);
+    } else perform(v ? reading(v.game, v.solo, v.game.phase !== "end" || !v.game.won) : welcome);
   }
   const cue = v ? v.id + v.game.round + v.game.phase : "";
   const reveal = v && (v.game.phase === "answer" || v.game.phase === "end") ? v.game.curtain : undefined;
@@ -518,6 +518,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
     curtain: animated && showId && unfolding === showId ? reveal : undefined,
     taunt: animated && teaseId && caption === teaseId ? quip : undefined,
     rehearsal: !v && !!spoken && quizPreview.includes(spoken),
+    spoken,
     choice: spoken?.act === "choice" ? spoken.text : undefined,
     pose: n.pose,
     direction: n.direction,
@@ -551,7 +552,7 @@ export function useVoice(v: View | null, seconds: number, notify: (s: string) =>
       pick(name);
       n.configure(n.speed, name);
       save("speaker", name);
-      if (enabled) n.speak(v ? reading(v.game, v.solo) : welcome);
+      if (enabled) n.speak(v ? reading(v.game, v.solo, v.game.phase !== "end" || !v.game.won) : welcome);
     },
   };
 }

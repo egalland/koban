@@ -1,0 +1,768 @@
+/* Final tableau. The same stage stays mounted from the last bet. */
+.playfield .victory {
+  padding: clamp(13px, 2.2dvh, 30px) 0 7px;
+  --line: #e6b36066;
+  --cream: #fff3d4;
+  color: var(--cream);
+}
+.ceremony {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  align-items: stretch;
+  min-height: clamp(366px, 53dvh, 572px);
+  overflow: hidden;
+  border-radius: 8px;
+  border: 2px solid #6c3e1a;
+  box-shadow:
+    0 0 0 1px #e4ad55,
+    0 5px 0 #090b18,
+    0 12px 25px #05081880;
+  --spot: 47%;
+  background: #27192a;
+  animation: screenOpen 0.54s cubic-bezier(0.15, 0.86, 0.27, 1) both;
+}
+.ceremony::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 3px;
+  border: 1px solid #ffdc8db8;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 3px #371506b0,
+    inset 0 0 16px #2815045e;
+}
+.ceremony .theatre .actorSpace {
+  left: 1%;
+}
+.ceremony .theatre.flat .cel {
+  height: min(100cqh, 84cqw);
+}
+.proclamation {
+  align-self: stretch;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 47% 53%;
+  align-items: center;
+  background: linear-gradient(
+    101deg,
+    transparent 41%,
+    #080e20a8 50%,
+    #091328f5 57%,
+    #0c172eee 89%,
+    #091225df
+  );
+}
+.proclamation::before {
+  content: "";
+  z-index: -1;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(105deg, transparent 58%, #a6531e3d),
+    radial-gradient(ellipse at 74% 40%, #ffa72c26 0, transparent 44%),
+    url(/seigaiha.svg) right bottom / 112px 56px;
+  mask-image: linear-gradient(108deg, transparent 52%, #0008 79%, #000);
+}
+.honour {
+  grid-column: 2;
+  width: 100%;
+  max-width: 720px;
+  justify-self: center;
+  padding: clamp(26px, 4dvh, 52px) 7% clamp(22px, 3.8dvh, 42px) 0;
+  text-align: center;
+}
+.finalTheme,
+.goldCount,
+.victoryActions,
+.honour footer,
+.ledgerIntro p,
+.ledgerIntro p span,
+.ledgerIntro p b,
+.inspectRound,
+.lastWagers strong,
+.roundNumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.finalTheme {
+  color: #ffda84;
+  font-weight: 780;
+  letter-spacing: 0.19em;
+  font-size: clamp(0.72rem, 1.05vw, 0.98rem);
+  gap: 0.82em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px #240706;
+}
+.finalTheme i {
+  height: 1px;
+  width: 12%;
+  background: linear-gradient(90deg, transparent, #ffca72);
+}
+.finalTheme i:last-child {
+  transform: scaleX(-1);
+}
+.honour h1 {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 68dvh);
+  max-width: 574px;
+  min-width: min(365px, 100%);
+  margin: clamp(14px, 2.1dvh, 26px) auto 0;
+  transform: rotate(-3deg);
+  outline: none;
+  animation: victoryCall 0.61s cubic-bezier(0.17, 0.81, 0.24, 1.19) both;
+}
+.honour h1::before,
+.honour h1::after {
+  position: absolute;
+  inset: -14% -6% -8%;
+  content: "";
+  z-index: -1;
+  background:
+    repeating-linear-gradient(178deg, #59050021 0 1px, transparent 2px 4px),
+    linear-gradient(106deg, #7a180e, #dc3e17 28%, #ba2d12 63%, #881307);
+  clip-path: polygon(
+    0 26%,
+    9% 19%,
+    4% 18%,
+    36% 9%,
+    2% 12%,
+    66% 0,
+    57% 5%,
+    99% 3%,
+    96% 17%,
+    100% 15%,
+    97% 29%,
+    100% 46%,
+    96% 47%,
+    99% 59%,
+    94% 73%,
+    99% 78%,
+    83% 82%,
+    97% 86%,
+    67% 88%,
+    74% 93%,
+    54% 92%,
+    8% 100%,
+    11% 95%,
+    0 96%,
+    4% 86%,
+    1% 80%,
+    6% 71%,
+    1% 68%,
+    3% 50%,
+    0 46%,
+    3% 35%
+  );
+}
+.honour h1::after {
+  inset: -14% -7% -9%;
+  z-index: -2;
+  background: #f7bd4cba;
+  transform: rotate(1.7deg);
+}
+.victoryStamp {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(1px 5px 3px #3310069c);
+}
+.foilLight {
+  transform: translateX(550px);
+  animation: foilLight 1s 0.38s ease-out backwards;
+}
+.goldCount {
+  margin: clamp(17px, 2.7dvh, 32px) 0 0;
+  gap: 0.35em;
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 2.1vw, 2rem);
+  line-height: 1;
+  color: #ffdf92;
+  text-shadow: 0 2px 5px #090407;
+}
+.goldCount .coin {
+  width: 1.75em;
+  height: 1.75em;
+  filter: drop-shadow(0 0 10px #ffae3456);
+}
+.goldCount strong {
+  font:
+    800 2.06em/1 DM,
+    sans-serif;
+  letter-spacing: -0.04em;
+  color: #fff1b1;
+  font-variant-numeric: tabular-nums;
+}
+.honour blockquote {
+  margin: clamp(13px, 1.9dvh, 26px) auto 0;
+  width: 95%;
+}
+.honour blockquote p {
+  display: grid;
+  align-items: center;
+  min-height: 2.43em;
+  max-width: 38ch;
+  margin-inline: auto;
+  font: 800 clamp(1.15rem, 1.85vw, 1.68rem) / 1.21 var(--serif);
+  text-wrap: balance;
+  color: #fff5da;
+  text-shadow: 0 2px 5px #0f080c;
+}
+.honour blockquote p span {
+  grid-area: 1 / 1;
+}
+.honour blockquote p span[aria-hidden] {
+  visibility: hidden;
+}
+.honour footer {
+  position: relative;
+  margin: 0.6em auto 0;
+  gap: 0.6em;
+  color: #fac979;
+  font-size: clamp(0.77rem, 1.02vw, 0.95rem);
+  font-weight: 720;
+  width: fit-content;
+}
+.honour footer svg {
+  position: absolute;
+  left: calc(100% + 0.55em);
+}
+.honour footer::before,
+.honour footer::after {
+  width: 1.3em;
+  height: 1px;
+  content: "";
+  background: currentColor;
+}
+.victoryActions {
+  gap: clamp(18px, 2vw, 34px);
+  margin-top: clamp(16px, 2.6dvh, 31px);
+}
+.victoryActions .ink {
+  min-height: 48px;
+  min-width: 155px;
+}
+.victoryActions .backHome {
+  color: #f9e5c4;
+  min-height: 44px;
+  padding: 0 0.4em;
+}
+.victoryActions .backHome:hover,
+.ledger button:not(:disabled):hover,
+.playfield .victory .recordLink:is(:focus-visible, :hover) {
+  color: #ffe49e;
+}
+.victory :is(button:focus-visible, .ink:focus-visible),
+.ledger button:focus-visible {
+  outline: 3px solid #ffe586;
+  outline-offset: 2px;
+}
+.victoryActions .waiting {
+  color: #ffda8b;
+}
+
+/* The route of the physical pieces stays independent of the x2 prize. */
+.ledger {
+  color: #fff0d3;
+  margin-top: clamp(16px, 2.7dvh, 32px);
+  padding: clamp(13px, 1.9dvh, 23px) clamp(14px, 2.2vw, 34px) 10px;
+  border-block: 1px solid #deba7270;
+  background: linear-gradient(90deg, transparent, #081128d6 7%, #0c172ee3 93%, transparent);
+}
+.ledgerIntro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ledgerIntro h2 {
+  font-size: clamp(1.36rem, 2.1vw, 1.9rem);
+}
+.ledgerIntro p {
+  gap: 0.5em 1em;
+  flex-wrap: wrap;
+  font-weight: 640;
+  color: #edddc5;
+  font-size: clamp(0.84rem, 1.12vw, 1rem);
+}
+.ledgerIntro p :is(span, b) {
+  gap: 0.4em;
+}
+.ledgerIntro p span:first-child,
+.ledgerIntro p b {
+  color: #ffda81;
+}
+.ledgerIntro p .coin {
+  width: 1.38em;
+  height: 1.38em;
+}
+.ledgerIntro p span + span::before {
+  content: "";
+  border-left: 1px solid #caac7996;
+  height: 1em;
+  margin-right: 0.6em;
+}
+.journey {
+  display: grid;
+  grid-template-columns: repeat(var(--rounds), minmax(0, 1fr));
+  position: relative;
+  isolation: isolate;
+  margin: clamp(12px, 1.65dvh, 19px) auto 5px;
+  --label: 26px;
+  --chart: clamp(52px, 6.6dvh, 72px);
+  max-width: min(100%, calc(var(--rounds) * 195px));
+}
+.evolution {
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--label) + 21px);
+  width: 100%;
+  height: var(--chart);
+  overflow: visible;
+  mask-image: linear-gradient(90deg, transparent 0, #000 4% 96%, transparent);
+}
+.victory .evolution {
+  animation: traceLine 1.1s 0.28s ease both;
+}
+button.milestone {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  padding: 0 2px;
+  color: inherit;
+  font-size: clamp(0.75rem, 1.03vw, 0.945rem);
+  border-radius: 4px;
+}
+button.milestone:not(:disabled):is(:hover, [aria-expanded="true"]) {
+  background: #ffe5a117;
+  color: #ffd782;
+}
+.roundNumber {
+  height: var(--label);
+  gap: 0.45em;
+  font-weight: 650;
+}
+.roundNumber i {
+  display: inline-grid;
+  place-items: center;
+  color: #e8c48a;
+  font-style: normal;
+  font-size: 0.84em;
+  width: 1.58em;
+  height: 1.58em;
+  border-radius: 50%;
+  border: 1px solid #ddb75c66;
+}
+.bypass .roundNumber {
+  color: #b8c2d0;
+}
+.trace {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--chart);
+  margin: 5px 0 0;
+}
+.trace b {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: #2c160c;
+  top: var(--balance);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 2px solid #ffeeb1;
+  border-radius: 50%;
+  background: linear-gradient(120deg, #ffefaa, #edb446);
+  width: 32px;
+  height: 32px;
+  box-shadow:
+    inset 0 0 0 2px #c68d34,
+    0 2px 0 1px #69320c,
+    0 0 11px #ffbd4338;
+  font:
+    800 0.95rem/1 DM,
+    sans-serif;
+}
+.milestone:is(:hover, [aria-expanded="true"]) .trace b {
+  filter: brightness(1.15);
+}
+.bypass .trace b {
+  background: #12233e;
+  color: #b6bfd1;
+  border: 1px dashed #e2c58b;
+  box-shadow: none;
+}
+.bypass .trace svg {
+  width: 0.95em;
+  height: 0.95em;
+}
+.milestone small {
+  margin: 13px 0 8px;
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: #96d6bd;
+  height: 1.35em;
+}
+.milestone small.debit {
+  color: #ffac91;
+}
+.bypass small {
+  color: #c6c5cc;
+  font-size: 0.77rem;
+  visibility: hidden;
+}
+.inspectRound {
+  font-size: clamp(0.86rem, 1.03vw, 0.97rem);
+  gap: 6px 1.5em;
+  flex-wrap: wrap-reverse;
+  color: #e4d7bd;
+}
+.inspectRound button {
+  min-height: 36px;
+  color: #ffda8f;
+  font-size: inherit;
+}
+.inspectRound button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.distribution {
+  padding: 16px 21px;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 5%;
+  align-items: center;
+  margin: 11px 0 6px;
+  background: #080f1ead;
+  border: 1px solid #e8bc6457;
+  border-radius: 5px;
+}
+.distribution h3 {
+  font-size: clamp(1.1rem, 1.6vw, 1.4rem);
+  text-wrap: balance;
+  margin: 0.42em 0;
+}
+.roundTopic {
+  color: #ffd98b;
+  font-weight: 760;
+}
+.roundFact,
+.lastWagers p {
+  font-size: 0.92rem;
+  color: #ddd5be;
+}
+.lastWagers > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  color: #efd9be;
+}
+.lastWagers > div > span:first-child {
+  width: 1.35em;
+  text-align: center;
+}
+.lastWagers > div.goodWager {
+  color: #9fe0bb;
+}
+.lastWagers .mon {
+  color: #ffcf77;
+}
+.lastWagers strong {
+  margin-left: auto;
+  gap: 0.45em;
+}
+.lastWagers .coin {
+  width: 1.32em;
+  height: 1.32em;
+}
+.lastWagers p {
+  border-top: 1px solid #ffdc8342;
+  padding-top: 0.5em;
+  margin-top: 0.4em;
+  text-align: right;
+}
+.board.victory .recordLink {
+  background: transparent;
+  margin: clamp(5px, 1.05dvh, 14px) auto 0;
+  border: 0;
+  color: #ffdd92;
+}
+.board.victory .recordLink:is(:hover, :focus-visible) {
+  background: #ffdca212;
+}
+.victory .recordLink > span,
+.victory .spectator {
+  color: #efe3cd;
+}
+.victory .recordLink > svg:first-child {
+  color: #e9ba62;
+}
+
+@keyframes screenOpen {
+  from {
+    clip-path: inset(5% 0 5% 0);
+    filter: brightness(1.26);
+  }
+  to {
+    clip-path: inset(-30px);
+    filter: brightness(1);
+  }
+}
+@keyframes victoryCall {
+  from {
+    transform: perspective(750px) rotate(-8deg) rotateX(27deg) scale(1.42);
+    opacity: 0;
+  }
+  68% {
+    transform: perspective(750px) rotate(-2.6deg) rotateX(0) scale(0.965);
+    opacity: 1;
+  }
+}
+@keyframes foilLight {
+  from {
+    transform: translateX(-490px);
+  }
+  to {
+    transform: translateX(560px);
+  }
+}
+@keyframes traceLine {
+  from {
+    clip-path: inset(-7px 100% 0 0);
+  }
+  to {
+    clip-path: inset(-7px 0 0 0);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 980px) {
+  .honour {
+    padding-right: 6%;
+  }
+  .ceremony {
+    min-height: 345px;
+  }
+  .honour h1 {
+    width: 92%;
+    min-width: 0;
+  }
+  .victoryActions {
+    gap: 15px;
+  }
+  .victoryActions .ink {
+    min-width: 125px;
+  }
+  .honour blockquote p {
+    min-height: 3.64em;
+  }
+  .roundNumber {
+    gap: 0.26em;
+  }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  .ceremony {
+    min-height: 316px;
+  }
+  .honour {
+    padding-block: 20px;
+  }
+  .honour h1 {
+    width: min(92%, 58dvh);
+  }
+  .goldCount {
+    font-size: 1.45rem;
+    margin-top: 14px;
+  }
+  .honour blockquote {
+    margin-top: 10px;
+  }
+  .honour blockquote p {
+    font-size: 1.19rem;
+  }
+  .victoryActions {
+    margin-top: 12px;
+  }
+  .ledger {
+    margin-top: 16px;
+    padding-block: 12px 4px;
+  }
+  .journey {
+    --chart: 48px;
+    margin-top: 8px;
+  }
+  .milestone small {
+    margin-bottom: 1px;
+  }
+}
+@media (max-width: 820px) {
+  .ledgerIntro {
+    justify-content: center;
+    text-align: center;
+  }
+  .roundNumber span {
+    display: none;
+  }
+  .roundNumber i {
+    font-size: 0.95rem;
+    border: 0;
+  }
+  .bypass small {
+    visibility: visible;
+    font-size: 0.67rem;
+  }
+  .ledgerIntro h2 {
+    width: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .playfield .victory {
+    padding-top: 10px;
+  }
+  .ceremony {
+    --portrait-size: clamp(192px, min(58vw, 32dvh), 312px);
+    --spot: 100%;
+    padding-top: var(--portrait-size);
+    min-height: auto;
+    background: #101a31;
+  }
+  .ceremony .theatre {
+    height: calc(var(--portrait-size) + 12px);
+    bottom: auto;
+  }
+  .ceremony .theatre .actorSpace {
+    left: 0;
+  }
+  .proclamation {
+    display: block;
+    background: linear-gradient(180deg, #0d162a, #101b30);
+    border-top: 1px solid #c69149;
+  }
+  .proclamation::before {
+    mask-image: linear-gradient(transparent, #0008 100%);
+  }
+  .honour {
+    padding: 0 4% 17px;
+  }
+  .finalTheme {
+    font-size: 0.73rem;
+    position: relative;
+    padding-top: clamp(24px, 6vw, 40px);
+  }
+  .honour h1 {
+    position: absolute;
+    width: min(75%, 368px);
+    min-width: 0;
+    top: 0;
+    left: 50%;
+    translate: -50% -69%;
+    margin: 0;
+  }
+  .goldCount {
+    margin-top: 7px;
+    font-size: clamp(1.1rem, 4.7vw, 1.48rem);
+  }
+  .honour blockquote {
+    margin-top: 9px;
+  }
+  .honour blockquote p {
+    font-size: clamp(1.01rem, 4.3vw, 1.26rem);
+    min-height: 2.44em;
+  }
+  .honour footer {
+    font-size: 0.75rem;
+    margin-top: 0.36em;
+  }
+  .victoryActions {
+    margin-top: 12px;
+  }
+  .victoryActions .ink {
+    min-height: 44px;
+    min-width: 123px;
+  }
+  .ledger {
+    padding: 12px 0 4px;
+    margin-top: 12px;
+  }
+  .ledgerIntro h2 {
+    font-size: 1.29rem;
+  }
+  .ledgerIntro p {
+    font-size: 0.79rem;
+    gap: 4px 10px;
+  }
+  .ledgerIntro p span + span::before {
+    display: none;
+  }
+  .ledgerIntro p span:nth-child(2) {
+    width: 100%;
+    order: 1;
+  }
+  .journey {
+    margin: 8px auto 0;
+    --label: 22px;
+    --chart: 47px;
+  }
+  .trace b {
+    width: 28px;
+    height: 28px;
+    font-size: 0.81rem;
+  }
+  .evolution {
+    top: calc(var(--label) + 19px);
+  }
+  .milestone small {
+    font-size: 0.77rem;
+    margin-top: 11px;
+    margin-bottom: 3px;
+  }
+  .inspectRound {
+    padding: 4px 8px 0;
+    gap: 0 1.1em;
+    font-size: 0.8rem;
+  }
+  .distribution {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .roundFact,
+  .lastWagers p {
+    font-size: 0.83rem;
+  }
+  .lastWagers > div {
+    font-size: 0.9rem;
+  }
+  .victory .recordLink {
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 390px) {
+  .milestone small {
+    font-size: 0.73rem;
+  }
+  .bypass small {
+    font-size: 0.605rem;
+  }
+  .honour blockquote p {
+    font-size: 0.99rem;
+  }
+  .victoryActions {
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ceremony,
+  .honour h1,
+  .foilLight,
+  .victory .evolution {
+    animation: none;
+  }
+}

@@ -21,6 +21,7 @@ export type PlayersHands = {
   metal: T.Group;
   thumb: T.Group;
   finger: T.Group;
+  sockets: readonly T.Vector3[];
   cuff: T.Vector3;
   fist: T.Group;
   palm: T.Group;
@@ -96,7 +97,9 @@ export function business(
     const isLeft = side === 1;
     const [x, y, z] = heel(g);
     anchor.set(x, y, z);
-    shoulder.set(side * 1.49, isLeft ? -1.298 : -1.549, isLeft ? -0.062 : -0.161);
+    // The wrist follows the working socket, including its glide round
+    // the ribs on the previous frame. The actual grip stays on the prop.
+    shoulder.copy(h.sockets[isLeft ? 1 : 0]);
     reach.copy(point).sub(body.position).applyQuaternion(inv).sub(shoulder);
     const d = Math.max(0.31, reach.length());
     reach.normalize();
@@ -282,7 +285,6 @@ export function business(
       hand.applyQuaternion(body.quaternion).add(body.position);
       toolHand(s, hand, showPalm, f.weight, f.open, "resolve", Math.sin(f.weight * Math.PI) * 0.426);
     }
-    mount();
   }
   function coinHand(t: number, amount: number, isTouch: boolean) {
     const lower = ramp(t, 0.047, 0.89) * amount,
@@ -416,15 +418,16 @@ export function business(
     if (prop === "beard") combBeard();
     else if (!prop && curl.weight > 0) twirlTip();
     // Landing and steam are sampled after the final hand and cup transforms.
-    if (prop === "butterfly") stage.fly(m.age, cue, h.finger);
-    if (resting) mount();
+    butterfly = prop === "butterfly" ? cue : undefined;
     return helmet;
   };
+  let butterfly: Cue | undefined;
   function finish(m: Steps, coin: boolean, wings: number) {
     // Foreground parallax only on close-ups, after a tool has left
     // its shoe. The tray is stationary throughout all contact beats.
     const slide = wings * (1 - m.frame);
-    if (slide && (!coin || m.t >= 0.902)) mount(slide);
+    if (!coin || m.t >= 0.902) mount(slide);
+    if (butterfly) stage.fly(m.age, butterfly, h.finger);
     const { base, wheel } = stage.table;
     base.position.x = wheel.position.x = tableX - slide;
     for (const { node, key } of stage.items) if (key !== m.tool || m.t < m.contact) node.position.x -= slide;

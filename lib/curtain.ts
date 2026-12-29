@@ -1,3 +1,4 @@
+import { curtainRise } from "./victory.ts";
 import type { Board } from "./types.ts";
 import type { Acting } from "./lines.ts";
 
@@ -149,7 +150,8 @@ function castResult(g: PresenterTable, seats: readonly { id: string }[], random:
   const cue: Curtain = {
     kind,
     focus: (index === -1 ? g.correct : index) / Math.max(g.piles.length - 1, 1),
-    impact: 0.274 + first * 0.138,
+    // The triumphant upswing peaks just as the proclamation appears.
+    impact: g.n === 8 && saved ? curtainRise / 1000 - 0.27 : 0.274 + first * 0.138,
     players,
     amplitude: saved === g.total ? 0.9 + (0.1 * saved) / 50 : 0.57 + 0.43 * (1 - saved / g.total),
     variant: Math.floor(random() * 4),
